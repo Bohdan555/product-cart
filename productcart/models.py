@@ -101,6 +101,7 @@ class Profile:
     menu_budget: float | None = None
     menu: list[str] = field(default_factory=list)          # поточне меню (id рецептів) після замін
     menu_skip: list[str] = field(default_factory=list)     # нещодавно замінені страви — не пропонувати знову одразу
+    menu_hist: dict[str, list] = field(default_factory=dict)  # «⇄ Інша»: день → [[була, стала], …] — щоб повернути попередню
     pantry_buy: list[str] = field(default_factory=list)    # запаси, які вдома закінчились — додати в кошик
     menu_week: str | None = None                           # тиждень (ISO), на який складено меню
     menu_prev: list[str] = field(default_factory=list)     # меню минулого тижня — цього тижня пропонуємо інше

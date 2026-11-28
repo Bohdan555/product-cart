@@ -64,6 +64,9 @@
       {% if d.id in photos %}<img src="{{ photos[d.id] }}" alt="" {% if i > 1 %}loading="lazy"{% endif %}>{% else %}<span class="eat-em" aria-hidden="true">{{ d.emoji }}</span>{% endif %}
       <span class="eat-t"><b>{{ d.title }}</b><small class="wk-meta"><b class="eat-dn">{{ day_full[i] }}</b> · {{ d.minutes }} хв · ≈ {{ (d.used / m.people)|round|int }} ₴ порція{% if d.recipe.mine %} · моя{% endif %}</small>{% if d.home %}<small class="eat-home">✓ є вдома: {{ d.home|join(', ') }}</small>{% endif %}</span>
     </button>
+    {% set steps = (p.menu_hist or {}).get(i|string) or [] %}
+    {% if steps and steps[-1][1] == d.id %}<form method="post" action="/menu/swap" class="wk-backf"><input type="hidden" name="csrf" value="{{ user.csrf if user else '' }}"><input type="hidden" name="i" value="{{ i }}"><input type="hidden" name="back" value="1">
+      <button type="submit" class="wk-back" aria-label="Повернути попередню страву"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg><span>Попередня</span></button></form>{% endif %}
     <form method="post" action="/menu/swap"><input type="hidden" name="csrf" value="{{ user.csrf if user else '' }}"><input type="hidden" name="i" value="{{ i }}">
       <button type="submit" class="eat-swap wk-swap" aria-label="Замінити: {{ d.title }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9h13l-3-3M20 15H7l3 3"/></svg><span>Інша</span></button></form>
   </li>

@@ -59,7 +59,7 @@ MEALS = {"dinner": "Обід / вечеря", "breakfast": "Сніданок", "
 PANTRY_ON = False
 GUEST_KEYS = ("household", "dinners", "max_minutes", "menu", "menu_skip", "pantry_buy", "menu_week", "menu_prev",
               "dish_likes", "menu_days", "menu_budget", "likes", "dislikes", "cooking", "kitchen", "taste_done",
-              "food_likes", "food_dislikes", "tastes_seen", "dish_snooze")
+              "food_likes", "food_dislikes", "tastes_seen", "dish_snooze", "menu_hist")
 # Конструктор меню: що можна любити / виключити (теги інгредієнтів)
 SETUP_TASTES = [("meat", "🍗", "М'ясо й птиця"), ("fish", "🐟", "Риба й морепродукти"), ("vegetables", "🥦", "Овочі"),
                 ("grains", "🌾", "Крупи й гарніри"), ("dairy", "🧀", "Молочне"), ("eggs", "🍳", "Яйця"),
@@ -1531,6 +1531,17 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
             return HTMLResponse("Неправильна страва.", status_code=400)
         _, _, offers, _, _ = await menu_offers(u, p)
         current = p.menu or menu.plan(offers, p, dinners=p.dinners, max_minutes=p.max_minutes).ids
+        hist = {k: v for k, v in (p.menu_hist or {}).items() if isinstance(v, list)}
+        if form.get("back"):                     # «‹ Попередня»: повертаємо страву, яку замінили останньою
+            steps = hist.get(str(i)) or []
+            if not (0 <= i < len(current)) or not steps or steps[-1][1] != current[i] or steps[-1][0] not in menu.RECIPE_BY_ID:
+                return go("/menu#d%d" % max(i, 0))
+            prev = steps.pop()[0]
+            p.menu = current[:i] + [prev] + current[i + 1:]
+            hist[str(i)] = steps
+            p.menu_hist = hist
+            analytics.track(conn, u["id"] if u else None, "menu_swap_back", dish_to=prev, guest=not u)
+            return menu_done(u, p, health, f"/menu?swapped={i}#d{i}")
         new = menu.swap(offers, p, current, i, max_minutes=p.max_minutes, skip=p.menu_skip)
         if new is None:
             return go("/menu#d%d" % max(i, 0))
@@ -1538,6 +1549,8 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
         seen = [current[i], new[i]] + [x for x in p.menu_skip if x not in (current[i], new[i])]
         p.menu_skip = seen[:200 if u else 40]
         p.menu = new
+        hist[str(i)] = ((hist.get(str(i)) or []) + [[current[i], new[i]]])[-10:]
+        p.menu_hist = hist
         analytics.track(conn, u["id"] if u else None, "menu_swap", dish_from=current[i], dish_to=new[i], guest=not u)
         return menu_done(u, p, health, f"/menu?swapped={i}#d{i}")
 

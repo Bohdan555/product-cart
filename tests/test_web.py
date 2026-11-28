@@ -1170,3 +1170,17 @@ def test_snooze_hides_dish_and_similar_for_a_while(client):
     mid = Profile(dish_snooze={"plov": (date.today() - timedelta(days=menu.SNOOZE_SIMILAR_DAYS)).isoformat()})
     assert menu.snoozed(plov, mid) and not menu.snoozed(menu.RECIPE_BY_ID[sim[0]], mid)
     assert client.post("/dish/snooze", data={"csrf": token, "id": "evil"}).status_code == 400
+
+
+def test_menu_swap_back_restores_previous(client):
+    token = register(client)
+    first = re.findall(r'<span class="eat-t"><b>([^<]+)</b>', client.get("/menu").text)
+    assert "Попередня" not in client.get("/menu").text
+    client.post("/menu/swap", data={"csrf": token, "i": "1"})
+    client.post("/menu/swap", data={"csrf": token, "i": "1"})
+    page = client.get("/menu").text
+    assert re.findall(r'<span class="eat-t"><b>([^<]+)</b>', page)[1] != first[1] and "Попередня" in page
+    client.post("/menu/swap", data={"csrf": token, "i": "1", "back": "1"})
+    client.post("/menu/swap", data={"csrf": token, "i": "1", "back": "1"})
+    page = client.get("/menu").text
+    assert re.findall(r'<span class="eat-t"><b>([^<]+)</b>', page) == first and "Попередня" not in page

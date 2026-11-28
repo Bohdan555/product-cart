@@ -2191,3 +2191,7 @@ body:has(.rc-hero) header.top{position:relative;z-index:30}
 .dock a{font-size:12px}
 /* Картка страви під час свайпу не зсуває сторінку вбік */
 body:has(.sw-deck),body:has(.ts-deck){overflow-x:clip}
+.wk-back{position:absolute;top:14px;left:14px;z-index:2;height:40px;padding:0 14px 0 8px;border:0;border-radius:20px;display:flex;align-items:center;gap:2px;
+  background:var(--glass);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);font:600 15px var(--body);color:var(--ink);cursor:pointer}
+.wk-back svg{width:20px;height:20px}
+.wk-card .eat-em{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;margin:0!important;display:grid!important;place-items:center;font-size:110px;line-height:1;padding-bottom:70px;background:var(--soft);border-radius:0}
