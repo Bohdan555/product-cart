@@ -59,7 +59,7 @@ MEALS = {"dinner": "Обід / вечеря", "breakfast": "Сніданок", "
 PANTRY_ON = False
 GUEST_KEYS = ("household", "dinners", "max_minutes", "menu", "menu_skip", "pantry_buy", "menu_week", "menu_prev",
               "dish_likes", "menu_days", "menu_budget", "likes", "dislikes", "cooking", "kitchen", "taste_done",
-              "food_likes", "food_dislikes", "tastes_seen")
+              "food_likes", "food_dislikes", "tastes_seen", "dish_snooze")
 # Конструктор меню: що можна любити / виключити (теги інгредієнтів)
 SETUP_TASTES = [("meat", "🍗", "М'ясо й птиця"), ("fish", "🐟", "Риба й морепродукти"), ("vegetables", "🥦", "Овочі"),
                 ("grains", "🌾", "Крупи й гарніри"), ("dairy", "🧀", "Молочне"), ("eggs", "🍳", "Яйця"),
@@ -1575,6 +1575,30 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
 
     tpl.env.globals.update(likes_of=likes_of, recipe_ids=set(menu.RECIPE_BY_ID))
 
+    @app.post("/dish/snooze")
+    async def dish_snooze(request: Request):
+        """🥲 на картці страви: цю й схожі страви не показуємо якийсь час (не назавжди). undo=1 — повернути."""
+        form, u, p, health, bad = await menu_form(request)
+        if bad:
+            return JSONResponse({"error": "Оновіть сторінку"}, status_code=400)
+        rid = str(form.get("id", ""))
+        if rid not in menu.RECIPE_BY_ID:
+            return JSONResponse({"error": "Невідома страва"}, status_code=400)
+        today = date.today()
+        sn = {k: v for k, v in (p.dish_snooze or {}).items()               # старі позначки прибираємо
+              if k in menu.RECIPE_BY_ID and v[:10] >= (today - timedelta(days=menu.SNOOZE_DAYS)).isoformat()}
+        if form.get("undo"):
+            sn.pop(rid, None)
+        else:
+            sn[rid] = today.isoformat()
+        p.dish_snooze = dict(list(sn.items())[-150:])
+        analytics.track(conn, u["id"] if u else None, "dish_snooze", dish=rid, undo=bool(form.get("undo")), guest=not u)
+        resp = JSONResponse({"ok": True})
+        if u:
+            save_profile(u["id"], p, health)
+            return resp
+        return keep_guest(resp, p)
+
     @app.post("/recipe/vote")
     async def recipe_vote(request: Request):
         """👍 / 👎 рецепту (повторне натискання знімає голос). JSON, без перезавантаження."""
@@ -2180,7 +2204,8 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
         opts = menu.today(offers, p, have, max_minutes=t, n=30, meal=meal, soon=soon)   # 3 видно, решта — для «↻ Інша»
         analytics.track(conn, u["id"] if u else None, "today_dishes", have=len(have), minutes=t, people=n,
                         options=len(opts), guest=not u, meal=meal)
-        return render(request, "today_dishes.html", u, opts=opts, qs=today_qs(have, t, n), have=have, t=t, n=n,
+        sim = {o.dish.id: [q.dish.id for q in opts if q is not o and menu.similar(o.dish.recipe, q.dish.recipe)] for o in opts}
+        return render(request, "today_dishes.html", u, opts=opts, sim=sim, qs=today_qs(have, t, n), have=have, t=t, n=n,
                       meal=meal, meals=MEALS, kit=p.kitchen, cook_hint=menu.cook_hint,
                       is_demo=is_demo, store=(stores[0].get("address") or stores[0]["title"]) if stores else None,
                       shared=bool(stores and stores[0].get("shared")), photos=menu_photos())

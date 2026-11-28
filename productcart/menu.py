@@ -717,9 +717,47 @@ def cook_hint(rec: Recipe, kitchen) -> str | None:
     return None
 
 
+SNOOZE_DAYS, SNOOZE_SIMILAR_DAYS = 21, 10      # 🥲: саму страву — 3 тижні, схожі — 10 днів
+
+
+def main_ingredient(rec: Recipe) -> str | None:
+    """Головний продукт страви — найбільший за вагою, крім запасів (олія, сіль, борошно…)."""
+    keys = [k for k in rec.ingredients if k not in PANTRY] or list(rec.ingredients)
+    return max(keys, key=lambda k: rec.ingredients[k] * (60 if INGREDIENTS[k][1] == "pcs" else 1), default=None)   # 1 шт ≈ 60 г
+
+
+def similar(a: Recipe, b: Recipe) -> bool:
+    """Схожі страви: той самий головний продукт і чимало спільних інгредієнтів (котлети ↔ тефтелі, плов ↔ рис з куркою)."""
+    if a.id == b.id:
+        return True
+    sa, sb = set(a.ingredients) - PANTRY, set(b.ingredients) - PANTRY
+    return (main_ingredient(a) == main_ingredient(b) and _base(a) == _base(b) and _is_soup(a) == _is_soup(b)
+            and len(sa & sb) / max(1, len(sa | sb)) >= 0.5)
+
+
+def snoozed(rec: Recipe, profile: Profile, today: date | None = None) -> bool:
+    """Людина нещодавно сказала 🥲 цій чи схожій страві — поки не пропонуємо."""
+    sn = getattr(profile, "dish_snooze", None) or {}
+    if not sn:
+        return False
+    today = today or date.today()
+    for rid, d in sn.items():
+        try:
+            age = (today - date.fromisoformat(d)).days
+        except ValueError:
+            continue
+        if rid == rec.id and age < SNOOZE_DAYS:
+            return True
+        other = RECIPE_BY_ID.get(rid)
+        if other and age < SNOOZE_SIMILAR_DAYS and similar(other, rec):
+            return True
+    return False
+
+
 def allowed(rec: Recipe, profile: Profile, max_minutes: int) -> bool:
     return (rec.minutes <= max_minutes and not (recipe_tags(rec) & profile.excluded_tags())
-            and rec.id not in profile.dish_dislikes and can_cook(rec, getattr(profile, "kitchen", None))
+            and rec.id not in profile.dish_dislikes and not snoozed(rec, profile)
+            and can_cook(rec, getattr(profile, "kitchen", None))
             and not (set(rec.ingredients) & set(getattr(profile, "food_dislikes", None) or ())))   # «не їм» зі свайпів
 
 

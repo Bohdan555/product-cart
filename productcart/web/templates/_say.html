@@ -117,6 +117,7 @@ window.initSay = function (cfg) {
   function hint(t) { $('hvHint').textContent = t; }
   // ---- Дозвіл на мікрофон: пояснюємо до запиту браузера й підказуємо, як увімкнути, якщо заблоковано ----
   var sheet = $('micSheet'), micAfter = null;
+  if (sheet && sheet.parentNode !== document.body) document.body.appendChild(sheet);   // вікно дозволу — завжди видиме, навіть коли поле сховане
   var UA = navigator.userAgent || '';
   var IOS = /iPhone|iPad|iPod/.test(UA) || (/Macintosh/.test(UA) && 'ontouchend' in document);
   var SAMSUNG = /SamsungBrowser/.test(UA), ANDROID = /Android/.test(UA), INAPP = /Telegram|FBAN|FBAV|Instagram|; wv\)/.test(UA);
@@ -218,7 +219,7 @@ window.initSay = function (cfg) {
       else hint('Не почули 🙉 Натисніть 🎤 і скажіть ще раз.');
     }
     function session() {
-      var r;
+      var r, began = Date.now(), got = false;
       try { r = new SR(); r.lang = 'uk-UA'; r.interimResults = true; r.maxAlternatives = 1; r.continuous = true; }
       catch (e) { finish(); inp.focus(); hint('Натисніть 🎤 на клавіатурі телефона й скажіть, що є.'); return false; }
       seen = {};
@@ -229,18 +230,21 @@ window.initSay = function (cfg) {
           if (e.results[i].isFinal) { if (!seen[i]) { seen[i] = 1; take(t); } }   // Android інколи повторює готові фрази
           else interim += t;
         }
-        last = Date.now();
+        last = Date.now(); got = true;
         hint(interim ? 'Слухаю: «' + interim.trim() + '»' : 'Слухаю… ще щось?');
       };
       r.onerror = function (e) {
         if (e.error === 'not-allowed' || e.error === 'service-not-allowed' || e.error === 'audio-capture' || e.error === 'language-not-supported') { userStop = true; explain(e.error); return; }
         if (e.error === 'network') { userStop = true; hint('Розпізнаванню мови потрібен інтернет. Спробуйте ще раз.'); }
+        if (e.error !== 'no-speech' && e.error !== 'aborted') report('sr:' + e.error, 'said=' + said.length + ' restarts=' + restarts);
         // no-speech / aborted — не страшно: onend вирішить, слухати далі чи завершити
       };
       r.onend = function () {
         take(interim); interim = '';                                  // останні слова, які браузер не встиг «дописати»
         var quiet = Date.now() - last, total = Date.now() - t0;
-        if (!userStop && quiet < 4000 && total < 60000 && restarts < 30) {   // телефон обірвав сам — слухаємо далі
+        var short = !got && Date.now() - began < 1200;  // миттєвий кінець без жодного слова — перезапуск не допоможе
+        if (short) report('sr:short', 'said=' + said.length + ' restarts=' + restarts);
+        if (!userStop && !short && quiet < 4000 && total < 60000 && restarts < 30) {   // телефон обірвав сам — слухаємо далі
           restarts++; rec = session() || null; if (rec) return;
         }
         finish();

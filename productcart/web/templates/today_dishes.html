@@ -12,7 +12,7 @@
 <div class="card stack"><p><b>За цей час нічого не встигнемо</b></p><p><a class="btn" href="/today?{{ qs }}">Змінити час</a></p></div>
 {% else %}
 {% macro card(o, i) %}{% set d = o.dish %}{% set got = o.have|length %}
-  <article class="td-dish sw-card{% if d.id not in photos %} nophoto{% endif %}" data-dish="{{ d.id }}" data-href="/today/dish/{{ d.id }}?{{ qs }}&amp;meal={{ meal }}" style="--c:var(--{{ PAL[i % 6] }})"{% if i > 1 %} hidden{% endif %}>
+  <article class="td-dish sw-card{% if d.id not in photos %} nophoto{% endif %}" data-dish="{{ d.id }}" data-sim="{{ sim.get(d.id, [])|join(',') }}" data-href="/today/dish/{{ d.id }}?{{ qs }}&amp;meal={{ meal }}" style="--c:var(--{{ PAL[i % 6] }})"{% if i > 1 %} hidden{% endif %}>
     <div class="td-ph">
       {% if d.id in photos %}<img src="{{ photos[d.id] }}" alt="" {% if i > 1 %}loading="lazy"{% endif %} draggable="false">{% else %}<span class="e" aria-hidden="true">{{ d.emoji }}</span>{% endif %}
       <span class="sw-stamp no" aria-hidden="true">🥲</span><span class="sw-stamp yes" aria-hidden="true">😋</span>
@@ -46,6 +46,14 @@
     if (cs[1]) { var im = cs[1].querySelector('img'); if (im) im.removeAttribute('loading'); }
     document.getElementById('swEnd').hidden = cs.length > 0;
   }
+  function snooze(id, undo) {   // 🥲 — не назавжди: цю й схожі страви ховаємо на якийсь час
+    var fd = new FormData(); fd.append('csrf', deck.dataset.csrf); fd.append('id', id); if (undo) fd.append('undo', '1');
+    return fetch('/dish/snooze', { method: 'POST', body: fd, credentials: 'same-origin' }).catch(function () {});
+  }
+  function hideSimilar(id) {     // схожі на «не моє» — прибираємо з колоди одразу
+    var c = deck.querySelector('[data-dish="' + id + '"]'); if (!c || !c.dataset.sim) return;
+    c.dataset.sim.split(',').forEach(function (s) { var x = deck.querySelector('.sw-card[data-dish="' + s + '"]'); if (x && x !== c) x.remove(); });
+  }
   function vote(id, v) {
     var fd = new FormData(); fd.append('csrf', deck.dataset.csrf); fd.append('id', id); fd.append('vote', v);
     return fetch('/recipe/vote', { method: 'POST', body: fd, credentials: 'same-origin' }).catch(function () {});
@@ -53,9 +61,9 @@
   function undoToast(card) {
     var t = document.getElementById('undoToast');
     if (!t) { t = document.createElement('div'); t.id = 'undoToast'; t.className = 'ui-toast undo'; t.setAttribute('role', 'status'); document.body.appendChild(t); }
-    t.innerHTML = ''; var s = document.createElement('span'); s.textContent = 'Більше не покажемо'; t.appendChild(s);
+    t.innerHTML = ''; var s = document.createElement('span'); s.textContent = 'Поки не показуватимемо такого'; t.appendChild(s);
     var b = document.createElement('button'); b.type = 'button'; b.textContent = 'Повернути'; t.appendChild(b);
-    b.onclick = function () { t.classList.remove('on'); vote(card.dataset.dish, ''); card.classList.remove('out-l'); deck.insertBefore(card, deck.firstChild); layout(); };
+    b.onclick = function () { t.classList.remove('on'); snooze(card.dataset.dish, true); card.classList.remove('out-l'); deck.insertBefore(card, deck.firstChild); layout(); };
     t.classList.add('on'); clearTimeout(t._t); t._t = setTimeout(function () { t.classList.remove('on'); }, 4000);
   }
   function out(dir) {
@@ -63,7 +71,8 @@
     if (window.haptic) haptic(12);
     if (dir > 0) { vote(c.dataset.dish, 'up'); c.classList.add('out-r'); if (window.Turbo) Turbo.visit(c.dataset.href); else location.href = c.dataset.href; return; }
     c.classList.add('out-l');
-    vote(c.dataset.dish, 'down');
+    snooze(c.dataset.dish);
+    hideSimilar(c.dataset.dish);
     setTimeout(function () { c.remove(); c.style.transform = ''; layout(); undoToast(c); }, reduce ? 0 : 220);
   }
   deck.addEventListener('click', function (e) {

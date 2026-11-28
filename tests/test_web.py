@@ -1148,3 +1148,25 @@ def test_me_tiles_with_diets_and_kitchen(client):
                                   "kitchen": ["oven", "airfryer"]})
     me = client.get("/me")
     assert me.status_code == 200 and "без свинини" in me.text and "аерогриль" in me.text
+
+
+def test_snooze_hides_dish_and_similar_for_a_while(client):
+    from datetime import date, timedelta
+    from productcart import menu
+    from productcart.models import Profile
+    token = register(client)
+    plov = menu.RECIPE_BY_ID["plov"]
+    sim = [r.id for r in menu.RECIPES if r.id != "plov" and menu.similar(plov, r)]
+    assert sim and "kotlety" not in sim
+    assert client.post("/dish/snooze", data={"csrf": token, "id": "plov"}).json()["ok"]
+    q = {"have": "chicken_thigh,rice,carrot,onion", "t": "180", "n": "2", "meal": "dinner"}
+    ids = re.findall(r'data-dish="([^"]+)"', client.get("/today/dishes", params=q).text)
+    assert "plov" not in ids and not set(sim) & set(ids)
+    client.post("/dish/snooze", data={"csrf": token, "id": "plov", "undo": "1"})
+    assert "plov" in re.findall(r'data-dish="([^"]+)"', client.get("/today/dishes", params=q).text)
+    # через 3 тижні страва повертається, схожі — ще раніше
+    old = Profile(dish_snooze={"plov": (date.today() - timedelta(days=menu.SNOOZE_DAYS)).isoformat()})
+    assert not menu.snoozed(plov, old)
+    mid = Profile(dish_snooze={"plov": (date.today() - timedelta(days=menu.SNOOZE_SIMILAR_DAYS)).isoformat()})
+    assert menu.snoozed(plov, mid) and not menu.snoozed(menu.RECIPE_BY_ID[sim[0]], mid)
+    assert client.post("/dish/snooze", data={"csrf": token, "id": "evil"}).status_code == 400
