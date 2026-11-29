@@ -16,6 +16,7 @@
     <div class="td-ph">
       {% if d.id in photos %}<img src="{{ photos[d.id] }}" alt="" {% if i > 1 %}loading="lazy"{% endif %} draggable="false">{% else %}<span class="e" aria-hidden="true">{{ d.emoji }}</span>{% endif %}
     </div>
+    <span class="sw-band" aria-hidden="true"></span>
     <b class="t">{{ d.title }}</b>
     <div class="td-meta">
       {% set nb = o.lines|length %}<span class="td-pill td-buy{% if not nb %} ok{% endif %}">{% if not nb %}✓ Є все{% else %}{{ ic("cart", "sm") }} Докупити {{ nb }}{% if got %} · є {{ got }}{% endif %}{% endif %}</span>
@@ -79,7 +80,7 @@
   swipe(deck, {
     card: function (t) { var c = top(); return c && c.contains(t) && !c.classList.contains('out-r') ? c : null; },
     top: function () { var c = top(); return c && !c.classList.contains('out-r') ? c : null; },
-    emoji: ['🥲', '😋'], btns: '#dkBtns', undo: undo, canUndo: function () { return gone.length > 0; },
+    emoji: ['Не моє', 'Готую'], btns: '#dkBtns', undo: undo, canUndo: function () { return gone.length > 0; },
     start: function () { try { localStorage.setItem('sw-swiped', '1'); } catch (err) {} deck.classList.add('known'); document.body.classList.add('sw-known'); },
     move: function (c, dx) { c.style.setProperty('--no', Math.max(0, Math.min(1, -dx / 90))); c.style.setProperty('--yes', Math.max(0, Math.min(1, dx / 90))); },
     done: function (c, d) { out(d === 'r' ? 1 : -1); },

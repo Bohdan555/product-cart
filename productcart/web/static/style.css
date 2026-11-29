@@ -2421,3 +2421,46 @@ body:has(.rc-hero) .rc-act .cm-open{position:static;margin:0}
 /* Низька картка (малий телефон): прибираємо другорядний рядок «Треба купити», щоб назва не вилазила за край */
 .sw-deck[style*="--card-h"] .sw-card{container-type:size}
 @container (max-height:300px){.sw-card .td-need{display:none}.sw-card .t{font-size:22px}.sw-card .td-meta{margin-bottom:48px}}
+/* ===== Варіант A (обрав власник): кнопки на фото, під ними матове розмиття ===== */
+/* смуга розмиття внизу картки: фото плавно переходить у «матове скло» */
+.sw-band,.sw-card>.sw-band,.wk-card>.sw-band,.hm-hero-card>.sw-band{position:absolute;left:0;right:0;bottom:0;top:auto;height:min(46%,210px);margin:0;z-index:0;pointer-events:none;
+  border-radius:0 0 inherit inherit;-webkit-backdrop-filter:blur(22px) saturate(1.4);backdrop-filter:blur(22px) saturate(1.4);
+  -webkit-mask-image:linear-gradient(180deg,transparent 0,#000 42%);mask-image:linear-gradient(180deg,transparent 0,#000 42%);
+  background:linear-gradient(180deg,rgba(0,0,0,0),rgba(0,0,0,.42))}
+.wk-card>.sw-band,.hm-hero-card>.sw-band{z-index:-1}
+.sw-card.nophoto>.sw-band{background:linear-gradient(180deg,rgba(255,255,255,0),rgba(255,255,255,.35))}
+@media (prefers-reduced-transparency:reduce){.sw-band{-webkit-backdrop-filter:none;backdrop-filter:none;background:linear-gradient(180deg,rgba(0,0,0,0),rgba(0,0,0,.6))}}
+/* кнопки: три окремі скляні «пігулки» на нижньому краї фото */
+.sw-cap{--sx:0;--ok:#1D3B2F;--no:#2a2928;position:relative;z-index:6;display:flex;gap:8px;align-items:center;width:auto;max-width:none;
+  margin:-68px 12px 14px;padding:0;border-radius:0;background:none!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;pointer-events:none}
+.sw-cap .sw-sep{display:none}
+.sw-cap .sw-seg{pointer-events:auto;flex:1 1 0;min-width:0;height:54px;min-height:54px;padding:0 10px;gap:0;border-radius:999px;
+  font:600 16px/1 var(--display,var(--body));letter-spacing:-.01em;white-space:nowrap;
+  -webkit-backdrop-filter:blur(18px) saturate(1.5);backdrop-filter:blur(18px) saturate(1.5);
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.28),0 8px 22px -12px rgba(0,0,0,.5);
+  background:color-mix(in srgb, #fff calc(var(--p) * 100%), rgba(255,255,255,.16));
+  color:color-mix(in srgb, var(--k) calc(var(--p) * 100%), #fff);transform:scale(calc(1 + var(--p) * .04))}
+.sw-cap .sw-seg.l{--k:var(--no);--p:max(0, var(--sx) * -1)}
+.sw-cap .sw-seg.r{--k:var(--ok);--p:max(0, var(--sx))}
+.sw-cap .sw-seg.mid{flex:0 0 54px;width:54px;padding:0;--p:0;color:#fff}
+.sw-cap .sw-seg.mid .ico{width:22px;height:22px;stroke-width:2.3;--ic:transparent}
+.sw-cap .sw-seg:disabled{opacity:.45}
+.sw-cap .sw-seg:active:not(:disabled){transform:scale(.95)}
+/* картка без фото (світла) — кнопки темні */
+.sw-cap.light .sw-seg{background:color-mix(in srgb, #fff calc(var(--p) * 100%), rgba(255,255,255,.5));color:color-mix(in srgb, var(--k) calc(var(--p) * 100%), #151413);box-shadow:inset 0 0 0 1px rgba(0,0,0,.08),0 8px 22px -14px rgba(0,0,0,.4)}
+.sw-cap.light .sw-seg.mid{color:#151413}
+@media (prefers-reduced-transparency:reduce){.sw-cap .sw-seg{-webkit-backdrop-filter:none;backdrop-filter:none;background:color-mix(in srgb, #fff calc(var(--p) * 100%), rgba(30,30,30,.7))}}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .sw-cap{--ok:#1D3B2F}}
+/* слово на фото замість смайлика; фото трохи тьмяніє */
+.sw-fx .sw-tint{background:#000!important}
+.sw-fx .sw-tint.l{opacity:calc(max(0, var(--sx, 0) * -1) * .28)}
+.sw-fx .sw-tint.r{opacity:calc(max(0, var(--sx, 0)) * .28)}
+.sw-fx .sw-e{top:18%;left:0!important;right:0!important;text-align:center;transform:none!important;filter:none;
+  font:800 clamp(34px,11vw,48px)/1 var(--display,var(--body));letter-spacing:-.035em;color:#fff;text-shadow:0 4px 30px rgba(0,0,0,.55)}
+.sw-fx .sw-e.r{opacity:min(1, max(0, var(--sx, 0)) * 1.8)}
+.sw-fx .sw-e.l{opacity:min(1, max(0, var(--sx, 0) * -1) * 1.8)}
+/* текст картки — над кнопками */
+.sw-deck .sw-card .td-need,.ts-card .ts-n{margin-bottom:84px}
+.hm-pick .hm-hc-t{bottom:84px}
+.wk-reel .wk-card .eat-t{bottom:84px}
+@container (max-height:300px){.sw-card .td-meta{margin-bottom:84px}}

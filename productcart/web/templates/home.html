@@ -7,6 +7,7 @@
 <div class="hm-pick" id="hmPick" data-fit="#hmBtns" data-fit-max="400" data-id="{{ pick.id }}" data-csrf="{{ user.csrf if user else '' }}">
 <a class="hm-hero-card" href="/today/dish/{{ pick.id }}?meal={{ meal }}">
   <img src="{{ hero }}" alt="" fetchpriority="high">
+  <span class="sw-band" aria-hidden="true"></span>
   <span class="hm-hc-t"><small>Сьогодні радимо · {{ pick.minutes }} хв</small><b>{{ pick.title }}</b></span>
 </a>
 </div>
@@ -64,7 +65,7 @@
   card.setAttribute('draggable', 'false'); img.setAttribute('draggable', 'false');
   swipe(box, {
     card: function (x) { return !busy && card.contains(x) ? card : null; },
-    top: function () { return card; }, emoji: ['🥲', '😋'], btns: '#hmBtns',
+    top: function () { return card; }, emoji: ['Не хочу', 'Смачно'], btns: '#hmBtns',
     undo: back, canUndo: function () { return hist.length > 0 && !busy; },
     start: function () { try { localStorage.setItem('hm-swiped', '1'); } catch (e) {} box.classList.add('known'); },
     done: function (c, d) { if (d === 'l') skip(true); else like(); }

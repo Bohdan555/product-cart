@@ -9,6 +9,7 @@
     <div class="td-ph">
       {% if c.photo %}<img src="{{ c.photo }}" alt="" {% if loop.index0 > 1 %}loading="lazy"{% endif %} draggable="false">{% else %}<span class="e" aria-hidden="true">{{ c.emoji }}</span>{% endif %}
     </div>
+    <span class="sw-band" aria-hidden="true"></span>
     <b class="t">{{ c.title }}</b>
     <p class="ts-n"></p>
   </article>
@@ -62,7 +63,7 @@
   swipe(deck, {
     up: true,
     card: function (t) { var c = top(); return c && c.contains(t) ? c : null; },
-    top: top, emoji: ['🥲', '😋'], btns: '#tsBtns', undo: undo, canUndo: function () { return hist.length > 0; },
+    top: top, emoji: ['Не їм', 'Смакує'], btns: '#tsBtns', undo: undo, canUndo: function () { return hist.length > 0; },
     start: known,
     move: function (c, dx) { c.style.setProperty('--no', Math.max(0, Math.min(1, -dx / 90))); c.style.setProperty('--yes', Math.max(0, Math.min(1, dx / 90))); },
     done: function (c, d) { answer(d === 'r' ? 'like' : d === 'l' ? 'no' : 'skip'); }

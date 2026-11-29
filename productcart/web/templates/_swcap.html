@@ -1,11 +1,11 @@
-{# Скляна капсула під карткою: «🥲 Не моє · ↺ Назад · 😋 Смачно» (варіант B). Працює разом із window.swipe (o.btns = '#id').
+{# Скляні кнопки на нижній, розмитій частині фото: «Не моє · ↺ · Смачно» (обрав власник: варіант A). Працює разом із window.swipe (o.btns = '#id').
    Виклик: {% from "_swcap.html" import swcap with context %}{{ swcap("dkBtns", "Не моє", "Готую") }} #}
 {% macro swcap(id, no="Не моє", yes="Смачно", no_aria="", yes_aria="") %}
 <div class="sw-cap" id="{{ id }}" role="group" aria-label="Оцінка страви">
-  <button type="button" class="sw-seg l" data-sw="l"{% if no_aria %} aria-label="{{ no_aria }}"{% endif %}><i aria-hidden="true">🥲</i><span>{{ no }}</span></button>
+  <button type="button" class="sw-seg l" data-sw="l"{% if no_aria %} aria-label="{{ no_aria }}"{% endif %}><span>{{ no }}</span></button>
   <span class="sw-sep" aria-hidden="true"></span>
-  <button type="button" class="sw-seg mid" data-sw="back" aria-label="Назад — повернути попередню">{{ ic("undo") }}<span>Назад</span></button>
+  <button type="button" class="sw-seg mid" data-sw="back" aria-label="Назад — повернути попередню">{{ ic("undo") }}</button>
   <span class="sw-sep" aria-hidden="true"></span>
-  <button type="button" class="sw-seg r" data-sw="r"{% if yes_aria %} aria-label="{{ yes_aria }}"{% endif %}><i aria-hidden="true">😋</i><span>{{ yes }}</span></button>
+  <button type="button" class="sw-seg r" data-sw="r"{% if yes_aria %} aria-label="{{ yes_aria }}"{% endif %}><span>{{ yes }}</span></button>
 </div>
 {% endmacro %}

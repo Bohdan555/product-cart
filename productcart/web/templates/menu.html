@@ -62,6 +62,7 @@
   <li class="eat-row{% if swapped and swapped|int == i %} fresh{% endif %}" id="d{{ i }}" data-dish="{{ d.id }}"{% if i != sel %} hidden{% endif %}>
     <button type="button" class="eat-open wk-card" data-open="rec{{ i }}" aria-label="Рецепт: {{ d.title }}">
       {% if d.id in photos %}<img src="{{ photos[d.id] }}" alt="" {% if i > 1 %}loading="lazy"{% endif %}>{% else %}<span class="eat-em" aria-hidden="true">{{ d.emoji }}</span>{% endif %}
+      <span class="sw-band" aria-hidden="true"></span>
       <span class="eat-t"><b>{{ d.title }}</b><small class="wk-meta"><b class="eat-dn">{{ day_full[i] }}</b> · {{ d.minutes }} хв · ≈ {{ (d.used / m.people)|round|int }} ₴ порція{% if d.recipe.mine %} · моя{% endif %}</small>{% if d.home %}<small class="eat-home">✓ є вдома: {{ d.home|join(', ') }}</small>{% endif %}</span>
     </button>
     {% set steps = (p.menu_hist or {}).get(i|string) or [] %}
@@ -97,7 +98,7 @@
   swipe(reel, {
     card: function (t) { var c = t.closest('.eat-row:not([hidden]) .wk-card'); return c && !c.classList.contains('out-l') && !c.classList.contains('out-r') ? c : null; },
     top: function () { var c = reel.querySelector('.eat-row:not([hidden]) .wk-card'); return c && !c.classList.contains('out-l') && !c.classList.contains('out-r') ? c : null; },
-    emoji: ['🥲', '😋'], btns: '#wkBtns',
+    emoji: ['Не хочу', 'Смачно'], btns: '#wkBtns',
     canUndo: function () { var c = this.top(); return !!c && !!c.closest('.eat-row').querySelector('.wk-backf'); },
     undo: function () {           // «↺ Назад» — повернути попередню страву на цей день
       var c = this.top(); if (!c) return; var f = c.closest('.eat-row').querySelector('.wk-backf'); if (!f) return;

@@ -22,7 +22,7 @@
    Тягнеш — картка нахиляється, на фото проступає емодзі й відтінок, а кнопка того боку під карткою росте й зафарбовується.
    Напрямок фіксуємо за першими 10 px; рахується і довгий свайп (28% ширини), і швидкий змах. Не дотягнув — картка вертається.
    o.card(target) → картка під пальцем або null · o.top() → поточна картка (для кнопок) · o.up — дозволити ↑
-   o.emoji = ['🥲', '😋'] (←, →) · o.btns — селектор капсули (_swcap.html): [data-sw=l|r|back]
+   o.emoji = ['Не моє', 'Смачно'] — слово на фото (←, →) · o.btns — селектор капсули (_swcap.html): [data-sw=l|r|back]
    o.undo() / o.canUndo() — «↺ Назад» · o.start(c) · o.move(c, dx, dy) · o.done(c, 'l'|'r'|'u') · o.tap(c) */
 // Висота картки під екран будь-якого телефона: від верху картки до нижнього меню, мінус те, що під карткою
 // (капсула, «Що купити»). <div data-fit="#кнопки,.інше" data-fit-max="380">. Перераховуємо при зміні розміру.
@@ -63,22 +63,37 @@ window.swipe = function (root, o) {
     c.appendChild(f);
   }
   function lean(c, k) { if (c) c.style.setProperty('--sx', k); var b = btns(); if (b) b.style.setProperty('--sx', k); }
+  // кнопки лежать на фото — під час тягання їдуть разом із карткою (обертаємо навколо центру картки)
+  function carry(c, tf) {
+    var b = btns(); if (!b) return;
+    if (!tf) { b.style.transform = ''; b.style.transformOrigin = ''; b.style.transition = ''; return; }
+    if (!b.style.transformOrigin) {
+      var cr = c.getBoundingClientRect(), br = b.getBoundingClientRect();
+      b.style.transformOrigin = (cr.left + cr.width / 2 - br.left) + 'px ' + (cr.top + cr.height / 2 - br.top) + 'px';
+    }
+    b.style.transition = 'none'; b.style.transform = tf;
+  }
   function paint() {
     s.raf = 0; var c = s.c, d = s.dx, up = 0;
     if (s.axis === 'x' && d > 0 && o.back && !o.back(c)) d *= .25;
     if (s.axis === 'y') { up = Math.min(0, s.dy); d = 0; }
     c.style.transform = 'translate(' + d + 'px,' + up + 'px) rotate(' + d / 20 + 'deg)';
+    carry(c, c.style.transform);
     lean(c, Math.max(-1, Math.min(1, d / 110)).toFixed(3));
     if (o.move) o.move(c, d, up);
   }
-  function reset(c) { c.classList.remove('drag'); c.style.transform = ''; lean(c, 0); if (o.move) o.move(c, 0, 0); }
+  function reset(c) {
+    c.classList.remove('drag'); c.style.transform = ''; lean(c, 0); if (o.move) o.move(c, 0, 0);
+    var b = btns(); if (b) { b.style.transition = 'transform .25s cubic-bezier(.2,.8,.2,1)'; b.style.transform = ''; setTimeout(function () { carry(c, ''); }, 260); }
+  }
   function refresh() {           // «Назад» неактивна, коли повертати нічого; без картки — капсули немає
     var b = btns(); if (!b) return; var c = o.top && o.top(), k = b.querySelector('[data-sw=back]');
     b.hidden = !c;
+    b.classList.toggle('light', !!c && c.classList.contains('nophoto'));   // картка без фото — світла: темні кнопки
     if (k) { var ok = !!(o.canUndo && o.canUndo()); k.disabled = !ok; }
     [].forEach.call(b.querySelectorAll('[data-sw=l],[data-sw=r]'), function (x) { x.disabled = !c; });
   }
-  function go(c, dir) { lastDrag = Date.now(); lean(c, dir === 'l' ? -1 : dir === 'r' ? 1 : 0);
+  function go(c, dir) { lastDrag = Date.now(); lean(c, dir === 'l' ? -1 : dir === 'r' ? 1 : 0); carry(c, '');   // картка відлітає, кнопки — на місці для наступної
     setTimeout(function () { var b = btns(); if (b) b.style.setProperty('--sx', 0); }, 260);
     o.done(c, dir); setTimeout(refresh, 450); setTimeout(refresh, 1500); }
   root.addEventListener('pointerdown', function (e) {
