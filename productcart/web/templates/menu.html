@@ -65,13 +65,14 @@
       <span class="eat-t"><b>{{ d.title }}</b><small class="wk-meta"><b class="eat-dn">{{ day_full[i] }}</b> · {{ d.minutes }} хв · ≈ {{ (d.used / m.people)|round|int }} ₴ порція{% if d.recipe.mine %} · моя{% endif %}</small>{% if d.home %}<small class="eat-home">✓ є вдома: {{ d.home|join(', ') }}</small>{% endif %}</span>
     </button>
     {% set steps = (p.menu_hist or {}).get(i|string) or [] %}
-    {% if steps and steps[-1][1] == d.id %}<form method="post" action="/menu/swap" class="wk-backf"><input type="hidden" name="csrf" value="{{ user.csrf if user else '' }}"><input type="hidden" name="i" value="{{ i }}"><input type="hidden" name="back" value="1">
+    {% if steps and steps[-1][1] == d.id %}<form method="post" action="/menu/swap" class="wk-backf" hidden><input type="hidden" name="csrf" value="{{ user.csrf if user else '' }}"><input type="hidden" name="i" value="{{ i }}"><input type="hidden" name="back" value="1">
       <button type="submit" class="wk-back" aria-label="Повернути попередню страву"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg><span>Попередня</span></button></form>{% endif %}
-    <form method="post" action="/menu/swap"><input type="hidden" name="csrf" value="{{ user.csrf if user else '' }}"><input type="hidden" name="i" value="{{ i }}">
+    <form method="post" action="/menu/swap" class="wk-swapf" hidden><input type="hidden" name="csrf" value="{{ user.csrf if user else '' }}"><input type="hidden" name="i" value="{{ i }}">
       <button type="submit" class="eat-swap wk-swap" aria-label="Замінити: {{ d.title }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9h13l-3-3M20 15H7l3 3"/></svg><span>Інша</span></button></form>
   </li>
 {% endfor %}
 </ol>
+<p class="wk-hint" aria-hidden="true">Свайп ← інша страва · → попередня</p>
 {% set nbuy = m.promo_lines|length + m.other_lines|length + m.extras|length %}
 <a class="wk-bar" href="/buy" data-n="{{ nbuy }}" data-key="skip:{{ m.ids|join(',') }}:{{ m.people }}"><span><b>Що купити · {{ nbuy }}</b><small>≈ {{ uah(m.total|round) }}{% if m.saving >= 1 %} · економія {{ uah(m.saving|round) }}{% endif %}{% if is_demo %} · демо{% endif %}</small></span><em aria-hidden="true">›</em></a>
 <script>
@@ -90,14 +91,39 @@
     if (save) try { sessionStorage.setItem(KEY, i); } catch (e) {}
   }
   nav.addEventListener('click', function (e) { var b = e.target.closest('[data-day]'); if (!b) return; pick(+b.dataset.day, true); if (window.haptic) haptic(8); });
-  // свайп по страві — сусідній день
-  var x0 = null;
-  reel.addEventListener('touchstart', function (e) { x0 = e.touches[0].clientX; }, { passive: true });
-  reel.addEventListener('touchend', function (e) {
-    if (x0 === null) return; var dx = e.changedTouches[0].clientX - x0; x0 = null; if (Math.abs(dx) < 50) return;
-    var n = reel.querySelectorAll('.eat-row').length, cur = +(nav.querySelector('.on') || { dataset: { day: 0 } }).dataset.day;
-    pick(Math.max(0, Math.min(n - 1, cur + (dx < 0 ? 1 : -1))), true);
+  // свайп по страві: ← інша страва, → попередня (якщо міняли). Дні — лише смужкою вгорі.
+  if (reel._swipe) return; reel._swipe = true;   // після «Інша» список той самий елемент — не вішати обробники вдруге
+  var x0 = null, y0 = 0, dx = 0, drag = false, card = null, moved = false;
+  var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  reel.addEventListener('pointerdown', function (e) {
+    card = e.target.closest('.eat-row:not([hidden]) .wk-card'); if (!card) return;
+    x0 = e.clientX; y0 = e.clientY; dx = 0; drag = false; moved = false;
   });
+  reel.addEventListener('pointermove', function (e) {
+    if (x0 === null) return; dx = e.clientX - x0;
+    if (!drag && Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(e.clientY - y0)) { drag = true; card.classList.add('drag'); try { card.setPointerCapture(e.pointerId); } catch (err) {} }
+    if (!drag) return; moved = true;
+    var row = card.closest('.eat-row'), canBack = !!row.querySelector('.wk-backf');
+    var d = dx > 0 && !canBack ? dx * .25 : dx;                    // попередньої немає — картка «пружинить»
+    card.style.transform = 'translateX(' + d + 'px) rotate(' + d / 22 + 'deg)';
+    row.style.setProperty('--sw', Math.max(-1, Math.min(1, d / 110)));
+  });
+  function release() {
+    if (x0 === null) return; x0 = null; if (!card) return;
+    var row = card.closest('.eat-row'), back = row.querySelector('.wk-backf'), fwd = row.querySelector('.wk-swapf');
+    card.classList.remove('drag'); row.style.removeProperty('--sw');
+    var go = drag && Math.abs(dx) > 90 ? (dx < 0 ? fwd : back) : null;
+    if (go) {
+      card.classList.add(dx < 0 ? 'out-l' : 'out-r'); if (window.haptic) haptic(12);
+      try { localStorage.setItem('wk-swiped', '1'); } catch (e) {} reel.classList.add('known');
+      setTimeout(function () { go.requestSubmit ? go.requestSubmit() : go.submit(); }, reduce ? 0 : 180);
+    } else card.style.transform = '';
+    drag = false;
+  }
+  reel.addEventListener('pointerup', release);
+  reel.addEventListener('pointercancel', function () { x0 = null; drag = false; if (card) { card.classList.remove('drag'); card.style.transform = ''; } });
+  reel.addEventListener('click', function (e) { if (moved && e.target.closest('.wk-card')) { e.preventDefault(); e.stopImmediatePropagation(); moved = false; } }, true);
+  try { if (localStorage.getItem('wk-swiped')) reel.classList.add('known'); } catch (e) {}
   {% if not swapped %}try { var s = sessionStorage.getItem(KEY); if (s !== null && +s < reel.children.length) pick(+s); } catch (e) {}{% endif %}
 })();
 </script>

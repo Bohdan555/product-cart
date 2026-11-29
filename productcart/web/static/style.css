@@ -2307,3 +2307,13 @@ body:has(.tv) main{padding-top:0}
 @media (prefers-reduced-transparency:reduce){.hm-skip{background:var(--card)}}
 .hm-pick .hm-hero-card{transition:opacity .25s ease,transform .25s ease}
 @media (prefers-reduced-motion:reduce){.hm-pick .hm-hero-card{transition:none}}
+/* Тиждень: свайп по страві замість «Інша» */
+.wk-reel .wk-card{touch-action:pan-y;user-select:none;-webkit-user-select:none;transition:transform .25s ease,opacity .25s ease}
+.wk-reel .wk-card.drag{transition:none}
+.wk-reel .wk-card.out-l{transform:translateX(-120%) rotate(-8deg);opacity:0}
+.wk-reel .wk-card.out-r{transform:translateX(120%) rotate(8deg);opacity:0}
+.wk-reel .eat-row.fresh .wk-card{animation:wkIn .35s cubic-bezier(.2,.9,.3,1.1)}
+@keyframes wkIn{from{transform:scale(.94);opacity:0}}
+@media (prefers-reduced-motion:reduce){.wk-reel .wk-card,.wk-reel .eat-row.fresh .wk-card{transition:none;animation:none}}
+.wk-hint{margin:10px 0 0;text-align:center;font-size:13px;color:var(--muted)}
+.wk-reel.known~.wk-hint{display:none}
