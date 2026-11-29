@@ -1184,3 +1184,14 @@ def test_menu_swap_back_restores_previous(client):
     client.post("/menu/swap", data={"csrf": token, "i": "1", "back": "1"})
     page = client.get("/menu").text
     assert re.findall(r'<span class="eat-t"><b>([^<]+)</b>', page) == first and "Попередня" not in page
+
+
+def test_home_recommends_dish_once_tastes_known(client):
+    token = register(client)
+    home = client.get("/").text
+    assert "Сьогодні радимо" not in home and "Підібрати страву" in home       # смаків ще не знаємо — щоденне фото
+    client.post("/tastes", data={"csrf": token, "like": ["chicken", "potato"], "no": ["fish"]})
+    home = client.get("/").text
+    rid = re.search(r'href="/today/dish/([\w-]+)\?meal=', home)
+    assert "Сьогодні радимо" in home and rid and 'href="/today">' in home
+    assert client.get("/").text == home or rid.group(1) in client.get("/").text        # протягом дня — та сама страва

@@ -528,21 +528,38 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
         deals = [] if is_demo else sorted((o for o in offers if o.discount_pct and is_food(o)),
                                           key=lambda o: -(o.discount_pct or 0))[:8]
         meal = default_meal()
-        ph = menu_photos()      # головне фото — найапетитніше з готових (Unsplash), інакше своє
-        hero = next((ph[k] for k in (("b-cottage-berries", "b-spinach-omelette") if meal == "breakfast"
-                                     else ("couscous-chicken", "lentil-dal", "herring-potato")) if ph.get(k, "").startswith("http")),
-                    "/static/dishes/kotlety.jpg")
+        ph = menu_photos()
+        pick, personal = home_pick(p, meal, ph, u["id"] if u else request.cookies.get(GUEST_COOKIE, ""))
+        hero = ph.get(pick.id, "/static/dishes/kotlety.jpg") if pick else "/static/dishes/kotlety.jpg"
         ip = ip_place(request)
         near_ip = near_stores(ip[0], ip[1], n=1) if ip else []
         soon = menu.expiring(p.fridge_since, p.fridge, within=1, until=p.fridge_until) if u else []
         soon_url = (f"/today/dishes?{today_qs(p.fridge, 60, p.household or 2)}" if soon else None)
         return render(request, "home.html", u, cooking=cooking_items(p)[:3], link=link, is_demo=is_demo, deals=deals,
-                      taste_ask=not p.tastes_seen, hero=hero,
+                      taste_ask=not p.tastes_seen, hero=hero, pick=pick if personal else None,
                       soon=[(k, menu.INGREDIENTS[k][0], menu.PANTRY_WORDS.get(k, ("", "🥫"))[1],
                              ("" if p.fridge_until.get(k) else "≈ ") + menu.when_label(d))     # ≈ — приблизно, за видом продукту
                             for k, d in soon], soon_url=soon_url, p_fridge_n=len(p.fridge) + len(p.fridge_other),
                       near=near_ip[0] if near_ip else None,
                       meal=meal, people=p.household or 2)
+
+    def home_pick(p: Profile, meal: str, photos: dict, who) -> tuple:
+        """Страва для головної: (рецепт, особиста?). Знаємо смаки — страва саме для людини (смаки з анкети, 😋,
+        без 🥲/«не їм», без нещодавно приготованого); інакше — щодня інше апетитне фото. Вибір стабільний протягом дня."""
+        pool = [r for r in menu.RECIPES if meal in r.meals and menu.allowed(r, p, 90) and str(photos.get(r.id, "")).startswith("http")]
+        pool = pool or [r for r in menu.RECIPES if meal in r.meals and r.id in photos]
+        if not pool:
+            return None, False
+        seed = int(hashlib.md5(f"{date.today().isoformat()}:{who}:{meal}".encode()).hexdigest(), 16)
+        personal = bool(p.tastes_seen or p.food_likes or p.dish_likes)
+        if personal:
+            recent = {c.get("id") for c in (p.cooking or [])}
+            likes = set(p.food_likes or ())
+            def score(r):
+                return (len(set(r.ingredients) & likes) + (2 if r.id in (p.dish_likes or ()) else 0)
+                        - (5 if r.id in recent else 0))
+            pool = sorted(pool, key=lambda r: (-score(r), r.id))[:8]          # 8 найкращих — щодня інша з них
+        return pool[seed % len(pool)], personal
 
     @app.get("/me", response_class=HTMLResponse)
     def me_page(request: Request):
