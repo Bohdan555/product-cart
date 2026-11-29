@@ -41,6 +41,7 @@
 - `substitute.py` — заміни, коли товару немає. `demo.py` — демо-товари (`chain = demo-*`). `silpo_mcp.py` — клієнт MCP.
 
 ## Інше в `web/`
+- `tts.py` — озвучка кроків рецепта (ElevenLabs, кеш `tts_cache`, лише текст рецептів); голос пристрою — запасний, у `_cookmode.html`.
 - `taste_text.py` — фраза про смаки → ключі (Claude у межах довідника, запасний розбір кодом).
 - `unsplash.py` — фото страв (`QUERIES`, `FIX` застосовується останнім, `pick()`).
 - `db.py` — таблиці (SQLite локально, Neon на Vercel). `analytics.py`, `posthog.py`, `logs.py` — події й логи (без особистих даних).

@@ -87,6 +87,8 @@ CREATE TABLE IF NOT EXISTS taste_log (
   note TEXT
 );
 CREATE INDEX IF NOT EXISTS ix_taste_log_user ON taste_log (user_id, ts);
+-- Озвучка рецептів (ElevenLabs): один раз згенерований mp3 на текст і голос, base64.
+CREATE TABLE IF NOT EXISTS tts_cache (h TEXT PRIMARY KEY, audio TEXT NOT NULL, chars INTEGER NOT NULL, ts TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS tg_sent (
   user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   key TEXT NOT NULL,

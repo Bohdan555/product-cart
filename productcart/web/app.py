@@ -34,7 +34,7 @@ from ..render import CHAIN_NAMES, uah
 from ..sources import demo, silpo, silpo_cart
 from starlette.background import BackgroundTask, BackgroundTasks
 
-from . import analytics, db, fridge, icons, logs, posthog, recipe_import, security, silpo_identity, taste_text, unsplash, webpush
+from . import analytics, db, fridge, icons, logs, posthog, recipe_import, security, silpo_identity, taste_text, tts, unsplash, webpush
 from .analytics import verify_click
 from .google_oauth import GoogleAuth
 from .telegram import Telegram
@@ -2078,6 +2078,20 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
         analytics.track(conn, u["id"], event, placed=len(res["placed"]), missing=len(res["missing"]),
                         had=res["had"], total=res["total"], checkout=bool(res["checkout"]), saving=round(saving, 2), **extra)
         return remember_cart(render(request, "cart.html", u, res=res, **ctx), res["count"], u["id"])
+
+    @app.get("/tts")
+    def tts_audio(rid: str = "", t: str = ""):
+        """Озвучка кроку рецепта «живим» голосом (ElevenLabs, кеш). 404 — озвучки немає, сторінка читає голосом пристрою."""
+        rec = menu.RECIPE_BY_ID.get(rid)
+        if not rec or not tts.key():
+            return Response(status_code=404)
+        names = [menu.INGREDIENTS[k][0] for k in rec.ingredients if k in menu.INGREDIENTS]
+        if not tts.allowed(t, rec.steps, names, getattr(rec, "extras", ()) or ()):
+            return Response(status_code=403)
+        data = tts.audio(conn, t)
+        if not data:
+            return Response(status_code=503)
+        return Response(data, media_type="audio/mpeg", headers={"Cache-Control": "public, max-age=31536000, immutable"})
 
     @app.get("/photos", response_class=HTMLResponse)
     def photo_credits(request: Request):

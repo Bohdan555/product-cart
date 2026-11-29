@@ -1,7 +1,7 @@
 {# Режим «Готую»: кроки на весь екран, таймери з кроку, екран не гасне, озвучення й «далі» голосом.
    Виклик: {% from "_cookmode.html" import cookmode with context %}{{ cookmode(title, steps, ings) }}
    ings — список рядків «🥕 Морква — 150 г» (перший екран «Підготуйте»). #}
-{% macro cookmode(title, steps, ings) %}
+{% macro cookmode(title, steps, ings, rid="") %}
 <button type="button" class="btn cm-open" id="cmOpen">{{ ic("chef", "mid") }} Готувати покроково</button>
 <dialog class="cm" id="cm" aria-label="Покроковий режим: {{ title }}">
   <div class="cm-top">
@@ -20,7 +20,7 @@
     <button type="button" class="btn" id="cmNext">Далі</button>
   </div>
 </dialog>
-<script type="application/json" id="cmData">{{ {"title": title, "steps": steps|list, "ings": ings|list}|tojson }}</script>
+<script type="application/json" id="cmData">{{ {"title": title, "steps": steps|list, "ings": ings|list, "rid": rid}|tojson }}</script>
 <script>
 (function () {
   var D = JSON.parse(document.getElementById('cmData').textContent), $ = function (id) { return document.getElementById(id); };
@@ -58,7 +58,7 @@
     $('cmPrev').textContent = i === 0 ? 'До рецепта' : 'Назад';   // на першому екрані «назад» — вийти до рецепта
     $('cmNext').textContent = i === pages.length - 1 ? 'Готово 🎉' : 'Далі';
     body.classList.remove('in'); void body.offsetWidth; body.classList.add('in');
-    if (speak) say(p.ings ? 'Підготуйте. ' + p.ings.join('. ') : p.text);
+    if (speak) sayPage(p.ings ? 'Підготуйте. ' + p.ings.join('. ') : p.text);
   }
   function go(d) {
     if (i + d < 0) { close(); return; }
@@ -134,10 +134,20 @@
         return n + ' ' + w; })
       .replace(/\s+[—–-]\s+/g, ', ').replace(/\s+/g, ' ').trim();
   }
+  // «Живий» голос (ElevenLabs через /tts, один раз озвучене зберігається). Немає / не вийшло — голос пристрою.
+  var cloud = !!D.rid, snd = null;
+  function hush() { if (snd) try { snd.pause(); } catch (e) {} if (window.speechSynthesis) speechSynthesis.cancel(); }
+  function sayPage(text) {
+    if (!cloud) return say(text);
+    hush(); snd = snd || new Audio(); snd.preload = 'auto';
+    snd.onerror = function () { cloud = false; say(text); };      // озвучки немає — далі голосом пристрою
+    snd.src = '/tts?rid=' + encodeURIComponent(D.rid) + '&t=' + encodeURIComponent(text);
+    var pr = snd.play(); if (pr && pr.catch) pr.catch(function (e) { if (e && e.name !== 'AbortError') say(text); });
+  }
   function say(text) {
     if (!window.speechSynthesis) return;
     try {
-      speechSynthesis.cancel(); var v = bestVoice();
+      hush(); var v = bestVoice();
       // по реченню: довгий текст iOS інколи обриває на півслові
       spoken(text).split(/(?<=[.!?;])\s+/).filter(Boolean).forEach(function (part) {
         var u = new SpeechSynthesisUtterance(part); u.lang = 'uk-UA'; u.rate = .95; u.pitch = 1; if (v) u.voice = v; speechSynthesis.speak(u);
@@ -154,7 +164,7 @@
     rec.onresult = function (e) {
       var t = e.results[e.results.length - 1][0].transcript.toLowerCase();
       if (/дал|наступ|вперед/.test(t)) go(1); else if (/назад|попередн/.test(t)) go(-1);
-      else if (/повтор|ще раз/.test(t)) { var p = pages[i]; say(p.text || ''); } else if (/таймер|старт|засік/.test(t)) startTimer();
+      else if (/повтор|ще раз/.test(t)) { show(); } else if (/таймер|старт|засік/.test(t)) startTimer();
     };
     rec.onend = function () { if (listening && dlg.open) try { rec.start(); } catch (e) {} };
     rec.onerror = function (e) { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { listen(false); $('cmHint').textContent = 'Немає доступу до мікрофона'; } };
@@ -165,12 +175,12 @@
   function close() {
     if (dlg.open) dlg.close();
   }
-  dlg.addEventListener('close', function () { if (lock) { lock.release().catch(function () {}); lock = null; } listen(false); if (window.speechSynthesis) speechSynthesis.cancel(); });
+  dlg.addEventListener('close', function () { if (lock) { lock.release().catch(function () {}); lock = null; } listen(false); hush(); });
   $('cmOpen').onclick = open; $('cmX').onclick = close;
   $('cmPrev').onclick = function () { go(-1); }; $('cmNext').onclick = function () { go(1); };
   $('cmTimer').onclick = startTimer;
   $('cmSpeak').onclick = function () { speak = !speak; this.setAttribute('aria-pressed', speak ? 'true' : 'false');
-    try { localStorage.setItem('cm-speak', speak ? '1' : '0'); } catch (e) {} if (speak) { var p = pages[i]; say(p.text || D.title); } else if (window.speechSynthesis) speechSynthesis.cancel(); };
+    try { localStorage.setItem('cm-speak', speak ? '1' : '0'); } catch (e) {} if (speak) { var p = pages[i]; sayPage(p.ings ? 'Підготуйте. ' + p.ings.join('. ') : p.text); } else hush(); };
   $('cmMic').onclick = function () { listen(!listening); };
   // гортання пальцем
   var x0 = null;

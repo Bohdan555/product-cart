@@ -1258,3 +1258,27 @@ def test_home_pick_json(client):
     assert d["id"] and d["href"].startswith("/today/dish/" + d["id"]) and d["title"]
     client.post("/dish/snooze", data={"csrf": token, "id": d["id"]})
     assert client.get("/home/pick").json()["id"] != d["id"]
+
+
+def test_tts_recipe_voice_cached_and_only_recipe_text(client, monkeypatch):
+    """Озвучка рецепта: лише текст рецепта, один раз до ElevenLabs (далі кеш); без ключа — 404 (сторінка читає голосом пристрою)."""
+    from productcart import menu
+    from productcart.web import tts
+    rec = next(r for r in menu.RECIPES if r.steps and len(r.ingredients) > 1)
+    step = rec.steps[0]
+    assert client.get("/tts", params={"rid": rec.id, "t": step}).status_code == 404        # ключа немає
+    monkeypatch.setenv("ELEVENLABS_API_KEY", "test-key")
+    calls = []
+
+    class R:
+        status_code, content, text = 200, b"ID3mp3", ""
+    monkeypatch.setattr(tts.httpx, "post", lambda url, **kw: calls.append(kw["json"]["text"]) or R())
+    r = client.get("/tts", params={"rid": rec.id, "t": step})
+    assert r.status_code == 200 and r.content == b"ID3mp3" and r.headers["content-type"] == "audio/mpeg"
+    assert client.get("/tts", params={"rid": rec.id, "t": step}).content == b"ID3mp3" and len(calls) == 1   # кеш
+    k = next(iter(rec.ingredients)); name = menu.INGREDIENTS[k][0]
+    assert client.get("/tts", params={"rid": rec.id, "t": f"Підготуйте. 🥚 {name} — 400 г"}).status_code == 200
+    assert "400 грамів" in calls[-1]
+    assert client.get("/tts", params={"rid": rec.id, "t": "Будь-який чужий текст для озвучки"}).status_code == 403
+    assert client.get("/tts", params={"rid": rec.id, "t": "Підготуйте. Біткоїн — 1 шт"}).status_code == 403
+    assert tts.spoken("Яйця — 3 шт. Олія — 20 мл, 1,5 год") == "Яйця, 3 штуки. Олія, 20 мілілітрів, 1,5 години"
