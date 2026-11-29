@@ -4,7 +4,12 @@
 <section class="intro"><h1>Кошик у «Сільпо»</h1></section>
 
 {% if error %}
-<div class="card stack"><div class="err">{{ error }}</div><p><a class="btn alt" href="/menu#list">Назад до меню</a></p></div>
+<div class="card stack"><div class="err">{{ error }}</div>
+  {% if retry %}<form method="post" action="{{ cart_action or '/menu/silpo-cart' }}" data-turbo="false" class="row cretry">
+    <input type="hidden" name="csrf" value="{{ user.csrf }}"><input type="hidden" name="bought" value="{{ bought }}"><input type="hidden" name="confirm" value="1">
+    {% for k, v in (cart_hidden or {}).items() %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+    <button class="btn" type="submit" id="go">Спробувати ще раз</button><a class="btn alt" href="/silpo/cart">До кошика</a></form>
+  {% else %}<p><a class="btn alt" href="/menu#list">Назад до меню</a></p>{% endif %}</div>
 
 {% elif confirm %}
 <form class="card stack cconf" method="post" action="{{ cart_action or '/menu/silpo-cart' }}" data-turbo="false">
@@ -36,6 +41,6 @@
 </div>
 {% endif %}
 <script>
-var f = document.querySelector('.cconf'); if (f) f.addEventListener('submit', function () { var b = document.getElementById('go'); b.disabled = true; b.textContent = 'Додаємо…'; });
+document.querySelectorAll(".cconf, .cretry").forEach(function (f) { f.addEventListener('submit', function () { var b = document.getElementById('go'); b.disabled = true; b.textContent = 'Додаємо…'; }); });
 </script>
 {% endblock %}

@@ -2045,13 +2045,16 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
                     if branch.get("lat") is None:
                         known = {b["id"]: b for b in await silpo_branches(get_call)}
                         branch = {**known.get(branch["id"], {}), **{k: v for k, v in branch.items() if v is not None}}
-                res = await silpo_cart.build(call, wants, branch,
+                res = await silpo_cart.build(call, wants, branch, top_up=True,    # повтор не подвоює кошик
                                              branches={b["id"]: b for b in await silpo_branches(get_call)})
         except Exception as e:
             err = root_error(e)
             if isinstance(err, silpo_cart.CartError):
                 return render(request, "cart.html", u, error=str(err), **ctx)
             log.warning("Сільпо: кошик не зібрався: %s: %s", type(err).__name__, str(err)[:1500])
+            if silpo_cart.is_rate_limit(err):
+                return render(request, "cart.html", u, status=503, retry=True, **ctx,
+                              error="«Сільпо» просить трохи зачекати — забагато змін кошика поспіль. Спробуйте ще раз за хвилину.")
             return render(request, "cart.html", u, status=502, **ctx,
                           error=f"«Сільпо» відповіло помилкою: {str(err)[:200]}. Спробуйте ще раз за хвилину.")
         if res["placed"]:

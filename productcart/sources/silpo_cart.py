@@ -527,9 +527,33 @@ def _item_props(schema: dict) -> dict:
     return items.get("properties") or {}
 
 
-async def add_to_cart(call: Call, cart: CartState, found: list[tuple[Want, str, float, str, bool]]) -> list[Placed]:
-    """Додає, не видаляючи наявного. Нове — silpo_add_cart_products; те, що вже лежить, —
-    silpo_update_cart_products за id рядка кошика, кількість = наявна + наша."""
+RATE_WAITS = (1.5, 3.5, 6.0)   # «Сільпо» обмежує частоту змін кошика — чекаємо й повторюємо
+
+
+def is_rate_limit(e: BaseException) -> bool:
+    t = str(e).lower()
+    return "rate limit" in t or "too many requests" in t or "429" in t
+
+
+async def _calm(call: Call, name: str, args: dict):
+    """Виклик, що змінює кошик: на «Rate limit exceeded» — пауза й повтор (до 3 разів)."""
+    import asyncio
+    for i, wait in enumerate((0.0,) + RATE_WAITS):
+        if wait:
+            log.info("Сільпо: %s — ліміт запитів, повтор через %.1f с", name, wait)
+            await asyncio.sleep(wait)
+        try:
+            return await call(name, args)
+        except Exception as e:
+            if not is_rate_limit(e) or i == len(RATE_WAITS):
+                raise
+
+
+async def add_to_cart(call: Call, cart: CartState, found: list[tuple[Want, str, float, str, bool]],
+                      top_up: bool = False) -> list[Placed]:
+    """Додає, не видаляючи наявного. Нове — silpo_add_cart_products; те, що вже лежить, — silpo_update_cart_products.
+    top_up (замовлення з меню/рецепта): доводимо до потрібного — вистачає вже, не чіпаємо (повтор не подвоює кошик);
+    інакше (кнопка «+» на акції) — наявна кількість + наша."""
     merged: dict[str, Placed] = {}
     for w, pid, qty, name, weighted in found:
         if pid in merged:
@@ -539,7 +563,8 @@ async def add_to_cart(call: Call, cart: CartState, found: list[tuple[Want, str, 
     if not merged:
         return []
     new = [pl for pl in merged.values() if pl.product_id not in cart.products]
-    old = [pl for pl in merged.values() if pl.product_id in cart.products]
+    old = [pl for pl in merged.values() if pl.product_id in cart.products
+           and not (top_up and cart.products[pl.product_id] + 1e-6 >= pl.quantity)]   # уже лежить достатньо — не чіпаємо
     if new:
         add_schema = await tool_schema(call, "silpo_add_cart_products")
         if add_schema:
@@ -547,7 +572,7 @@ async def add_to_cart(call: Call, cart: CartState, found: list[tuple[Want, str, 
         products = [{"productId": pl.product_id, "companyId": cart.company_id or "", "branchId": cart.branch_id or "",
                      "quantity": pl.quantity} for pl in new]
         log.info("Сільпо: add_cart_products %d позицій у кошик %s", len(products), cart.cart_id)
-        res = await call("silpo_add_cart_products", {"shoppingCartId": cart.cart_id, "products": products})
+        res = await _calm(call, "silpo_add_cart_products", {"shoppingCartId": cart.cart_id, "products": products})
         log.debug("Сільпо: add_cart_products → %s", str(res)[:600])
     if old:
         upd_schema = await tool_schema(call, "silpo_update_cart_products")
@@ -561,12 +586,12 @@ async def add_to_cart(call: Call, cart: CartState, found: list[tuple[Want, str, 
             if not line_id:
                 log.warning("Сільпо: немає id рядка кошика для %s", pl.product_id)
                 continue
-            item = {id_key: line_id, "quantity": round(cart.products[pl.product_id] + pl.quantity, 3)}
+            item = {id_key: line_id, "quantity": round(pl.quantity if top_up else cart.products[pl.product_id] + pl.quantity, 3)}
             if "productId" in props:
                 item["productId"] = pl.product_id
             lines.append(item)
         if lines:
-            res = await call("silpo_update_cart_products", {"shoppingCartId": cart.cart_id, "products": lines})
+            res = await _calm(call, "silpo_update_cart_products", {"shoppingCartId": cart.cart_id, "products": lines})
             log.debug("Сільпо: update_cart_products → %s", str(res)[:600])
     return list(merged.values())
 
@@ -804,7 +829,8 @@ async def ensure_fresh_slot(call: Call, cart: "CartState", branches: dict | None
         return cart
 
 
-async def build(call: Call, wants: list[Want], branch: dict | None = None, branches: dict | None = None) -> dict:
+async def build(call: Call, wants: list[Want], branch: dict | None = None, branches: dict | None = None,
+                top_up: bool = False) -> dict:
     """Повний сценарій: кошик (або новий) → пошук → додавання → перечитати суму й посилання на оплату."""
     cart = await current_cart(call)
     created = None
@@ -815,7 +841,7 @@ async def build(call: Call, wants: list[Want], branch: dict | None = None, branc
     before = cart.count
     r = await resolve(call, cart, wants)
     found, missing = r["found"], r["missing"]
-    placed = await add_to_cart(call, cart, found)
+    placed = await add_to_cart(call, cart, found, top_up)
     after = parse_cart(await call("silpo_get_shopping_cart_by_id", {"shoppingCartId": cart.cart_id}) or {})
     return {"placed": placed, "missing": missing, "had": before, "total": after.total,
             "checkout": after.checkout, "count": after.count, "created": created, "replaced": r["replaced"],
