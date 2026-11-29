@@ -39,7 +39,7 @@
 (function () {
   var deck = document.getElementById('swDeck'); if (!deck || deck._bound) return; deck._bound = true;
   var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches, gone = [];
-  function cards() { return [].slice.call(deck.querySelectorAll('.sw-card')); }
+  function cards() { return [].slice.call(deck.querySelectorAll('.sw-card:not(.gone)')); }   // ті, що відлітають, — уже не в колоді
   function top() { return cards()[0]; }
   function layout() {
     var cs = cards();
@@ -64,44 +64,32 @@
     if (!t) { t = document.createElement('div'); t.id = 'undoToast'; t.className = 'ui-toast undo'; t.setAttribute('role', 'status'); document.body.appendChild(t); }
     t.innerHTML = ''; var s = document.createElement('span'); s.textContent = 'Поки не показуватимемо такого'; t.appendChild(s);
     var b = document.createElement('button'); b.type = 'button'; b.textContent = 'Повернути'; t.appendChild(b);
-    b.onclick = function () { t.classList.remove('on'); snooze(card.dataset.dish, true); card.classList.remove('out-l'); deck.insertBefore(card, deck.firstChild); layout(); };
+    b.onclick = function () { t.classList.remove('on'); snooze(card.dataset.dish, true); card.classList.remove('out-l', 'gone'); deck.insertBefore(card, deck.firstChild); layout(); };
     t.classList.add('on'); clearTimeout(t._t); t._t = setTimeout(function () { t.classList.remove('on'); }, 4000);
   }
+  function open(c) { if (window.Turbo) Turbo.visit(c.dataset.href); else location.href = c.dataset.href; }
   function out(dir) {
     var c = top(); if (!c) return;
     if (window.haptic) haptic(12);
-    if (dir > 0) { vote(c.dataset.dish, 'up'); c.classList.add('out-r'); if (window.Turbo) Turbo.visit(c.dataset.href); else location.href = c.dataset.href; return; }
-    c.classList.add('out-l');
+    if (dir > 0) { vote(c.dataset.dish, 'up'); c.classList.add('out-r'); open(c); return; }
+    c.classList.add('gone', 'out-l');
     snooze(c.dataset.dish);
     hideSimilar(c.dataset.dish);
-    setTimeout(function () { c.remove(); c.style.transform = ''; layout(); undoToast(c); }, reduce ? 0 : 220);
+    layout();                                  // наступна картка — одразу зверху, можна гортати не чекаючи
+    setTimeout(function () { c.remove(); c.style.transform = ''; undoToast(c); }, reduce ? 0 : 260);
   }
   deck.addEventListener('click', function (e) {
     var b = e.target.closest('.sw-b'); if (!b || !top() || !top().contains(b)) return;
     e.preventDefault(); out(b.classList.contains('yes') ? 1 : -1);
   });
-  // перетягування пальцем: картка нахиляється й показує «Не моє» / «Готую»
-  var x0 = null, y0 = 0, dx = 0, drag = false;
-  deck.addEventListener('pointerdown', function (e) {
-    var c = top(); if (!c || !c.contains(e.target) || e.target.closest('.sw-b')) return;
-    x0 = e.clientX; y0 = e.clientY; dx = 0; drag = false;
+  // перетягування пальцем: картка нахиляється й показує «Не моє» / «Готую»; дотик — лише відкрити рецепт
+  swipe(deck, {
+    card: function (t) { var c = top(); return c && c.contains(t) && !t.closest('.sw-b') && !c.classList.contains('out-r') ? c : null; },
+    start: function () { try { localStorage.setItem('sw-swiped', '1'); } catch (err) {} deck.classList.add('known'); document.body.classList.add('sw-known'); },
+    move: function (c, dx) { c.style.setProperty('--no', Math.max(0, Math.min(1, -dx / 90))); c.style.setProperty('--yes', Math.max(0, Math.min(1, dx / 90))); },
+    done: function (c, d) { out(d === 'r' ? 1 : -1); },
+    tap: open
   });
-  deck.addEventListener('pointermove', function (e) {
-    if (x0 === null) return; var c = top(); dx = e.clientX - x0;
-    if (!drag && Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(e.clientY - y0)) { drag = true; c.classList.add('drag'); try { c.setPointerCapture(e.pointerId); } catch (err) {} }
-    if (!drag) return;
-    c.style.transform = 'translateX(' + dx + 'px) rotate(' + dx / 18 + 'deg)';
-    c.style.setProperty('--no', Math.max(0, Math.min(1, -dx / 90))); c.style.setProperty('--yes', Math.max(0, Math.min(1, dx / 90)));
-  });
-  function end() {
-    if (x0 === null) return; var c = top(); x0 = null; if (!c) return;
-    c.classList.remove('drag'); c.style.removeProperty('--no'); c.style.removeProperty('--yes');
-    if (drag) { try { localStorage.setItem('sw-swiped', '1'); } catch (err) {} deck.classList.add('known'); document.body.classList.add('sw-known'); }
-    if (drag && Math.abs(dx) > 90) out(dx > 0 ? 1 : -1); else if (drag) c.style.transform = '';
-    else if (Math.abs(dx) < 8) { /* дотик без руху — лише відкриваємо рецепт, смаки не чіпаємо */ if (window.Turbo) Turbo.visit(c.dataset.href); else location.href = c.dataset.href; }
-    drag = false;
-  }
-  deck.addEventListener('pointerup', end); deck.addEventListener('pointercancel', function () { var c = top(); x0 = null; drag = false; if (c) { c.classList.remove('drag'); c.style.transform = ''; } });
   try { if (localStorage.getItem('sw-swiped')) { deck.classList.add('known'); document.body.classList.add('sw-known'); } } catch (e) {}
   // перший раз — легкий «натяк» гортанням, щоб було видно, що картку можна свайпнути
   try {

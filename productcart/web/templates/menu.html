@@ -93,36 +93,19 @@
   nav.addEventListener('click', function (e) { var b = e.target.closest('[data-day]'); if (!b) return; pick(+b.dataset.day, true); if (window.haptic) haptic(8); });
   // свайп по страві: ← інша страва, → попередня (якщо міняли). Дні — лише смужкою вгорі.
   if (reel._swipe) return; reel._swipe = true;   // після «Інша» список той самий елемент — не вішати обробники вдруге
-  var x0 = null, y0 = 0, dx = 0, drag = false, card = null, moved = false;
   var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  reel.addEventListener('pointerdown', function (e) {
-    card = e.target.closest('.eat-row:not([hidden]) .wk-card'); if (!card) return;
-    x0 = e.clientX; y0 = e.clientY; dx = 0; drag = false; moved = false;
-  });
-  reel.addEventListener('pointermove', function (e) {
-    if (x0 === null) return; dx = e.clientX - x0;
-    if (!drag && Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(e.clientY - y0)) { drag = true; card.classList.add('drag'); try { card.setPointerCapture(e.pointerId); } catch (err) {} }
-    if (!drag) return; moved = true;
-    var row = card.closest('.eat-row'), canBack = !!row.querySelector('.wk-backf');
-    var d = dx > 0 && !canBack ? dx * .25 : dx;                    // попередньої немає — картка «пружинить»
-    card.style.transform = 'translateX(' + d + 'px) rotate(' + d / 22 + 'deg)';
-    row.style.setProperty('--sw', Math.max(-1, Math.min(1, d / 110)));
-  });
-  function release() {
-    if (x0 === null) return; x0 = null; if (!card) return;
-    var row = card.closest('.eat-row'), back = row.querySelector('.wk-backf'), fwd = row.querySelector('.wk-swapf');
-    card.classList.remove('drag'); row.style.removeProperty('--sw');
-    var go = drag && Math.abs(dx) > 90 ? (dx < 0 ? fwd : back) : null;
-    if (go) {
-      card.classList.add(dx < 0 ? 'out-l' : 'out-r'); if (window.haptic) haptic(12);
-      try { localStorage.setItem('wk-swiped', '1'); } catch (e) {} reel.classList.add('known');
+  swipe(reel, {
+    card: function (t) { var c = t.closest('.eat-row:not([hidden]) .wk-card'); return c && !c.classList.contains('out-l') && !c.classList.contains('out-r') ? c : null; },
+    back: function (c) { return !!c.closest('.eat-row').querySelector('.wk-backf'); },   // попередньої немає — картка «пружинить»
+    start: function () { try { localStorage.setItem('wk-swiped', '1'); } catch (e) {} reel.classList.add('known'); },
+    move: function (c, dx) { var row = c.closest('.eat-row'); if (dx) row.style.setProperty('--sw', Math.max(-1, Math.min(1, dx / 110))); else row.style.removeProperty('--sw'); },
+    done: function (c, d) {
+      var row = c.closest('.eat-row'), go = row.querySelector(d === 'l' ? '.wk-swapf' : '.wk-backf'); row.style.removeProperty('--sw');
+      if (!go) { c.style.transform = ''; return; }
+      c.classList.add(d === 'l' ? 'out-l' : 'out-r'); if (window.haptic) haptic(12);
       setTimeout(function () { go.requestSubmit ? go.requestSubmit() : go.submit(); }, reduce ? 0 : 180);
-    } else card.style.transform = '';
-    drag = false;
-  }
-  reel.addEventListener('pointerup', release);
-  reel.addEventListener('pointercancel', function () { x0 = null; drag = false; if (card) { card.classList.remove('drag'); card.style.transform = ''; } });
-  reel.addEventListener('click', function (e) { if (moved && e.target.closest('.wk-card')) { e.preventDefault(); e.stopImmediatePropagation(); moved = false; } }, true);
+    }
+  });
   try { if (localStorage.getItem('wk-swiped')) reel.classList.add('known'); } catch (e) {}
   {% if not swapped %}try { var s = sessionStorage.getItem(KEY); if (s !== null && +s < reel.children.length) pick(+s); } catch (e) {}{% endif %}
 })();

@@ -32,7 +32,7 @@
   var deck = document.getElementById('tsDeck'); if (!deck || deck._bound) return; deck._bound = true;
   var total = deck.querySelectorAll('.ts-card').length, done = 0, n = { like: 0, no: 0 };
   var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  function cards() { return [].slice.call(deck.querySelectorAll('.ts-card')); }
+  function cards() { return [].slice.call(deck.querySelectorAll('.ts-card:not(.gone)')); }   // ті, що відлітають, — уже не в колоді
   function top() { return cards()[0]; }
   function layout() {
     var cs = cards();
@@ -54,30 +54,19 @@
     var c = top(); if (!c) return;
     if (window.haptic) haptic(10);
     save(c.dataset.id, a); if (n[a] !== undefined) n[a]++; done++;
-    c.classList.add(a === 'like' ? 'out-r' : a === 'no' ? 'out-l' : 'out-u');
-    setTimeout(function () { c.remove(); layout(); }, reduce ? 0 : 200);
+    c.classList.add('gone', a === 'like' ? 'out-r' : a === 'no' ? 'out-l' : 'out-u');
+    layout();                                   // наступна картка — одразу зверху, можна гортати не чекаючи
+    setTimeout(function () { c.remove(); }, reduce ? 0 : 260);
   }
   document.getElementById('tsActs').addEventListener('click', function (e) { var b = e.target.closest('[data-a]'); if (b) answer(b.dataset.a); });
-  var x0 = null, y0 = 0, dx = 0, dy = 0, drag = false;
-  deck.addEventListener('pointerdown', function (e) { var c = top(); if (!c || !c.contains(e.target)) return; x0 = e.clientX; y0 = e.clientY; dx = 0; dy = 0; drag = false; });
-  deck.addEventListener('pointermove', function (e) {
-    if (x0 === null) return; var c = top(); dx = e.clientX - x0;
-    dy = e.clientY - y0;
-    if (!drag && (Math.abs(dx) > 8 || dy < -8)) { drag = true; c.classList.add('drag'); try { c.setPointerCapture(e.pointerId); } catch (err) {} }
-    if (!drag) return;
-    var up = dy < 0 && Math.abs(dy) > Math.abs(dx) ? dy : 0;
-    c.style.transform = 'translate(' + dx + 'px,' + up + 'px) rotate(' + dx / 18 + 'deg)';
-    c.style.setProperty('--no', Math.max(0, Math.min(1, -dx / 90))); c.style.setProperty('--yes', Math.max(0, Math.min(1, dx / 90)));
+  function known() { try { localStorage.setItem('ts-swiped', '1'); } catch (err) {} deck.classList.add('known'); }
+  swipe(deck, {
+    up: true,
+    card: function (t) { var c = top(); return c && c.contains(t) ? c : null; },
+    start: known,
+    move: function (c, dx) { c.style.setProperty('--no', Math.max(0, Math.min(1, -dx / 90))); c.style.setProperty('--yes', Math.max(0, Math.min(1, dx / 90))); },
+    done: function (c, d) { answer(d === 'r' ? 'like' : d === 'l' ? 'no' : 'skip'); }
   });
-  function end() {
-    if (x0 === null) return; var c = top(); x0 = null; if (!c) return;
-    c.classList.remove('drag'); c.style.removeProperty('--no'); c.style.removeProperty('--yes');
-    if (drag && dy < -90 && Math.abs(dy) > Math.abs(dx)) answer('skip');
-    else if (drag && Math.abs(dx) > 90) answer(dx > 0 ? 'like' : 'no'); else c.style.transform = '';
-    if (drag) { try { localStorage.setItem('ts-swiped', '1'); } catch (err) {} deck.classList.add('known'); }
-    drag = false;
-  }
-  deck.addEventListener('pointerup', end); deck.addEventListener('pointercancel', function () { x0 = null; drag = false; var c = top(); if (c) { c.classList.remove('drag'); c.style.transform = ''; } });
   document.addEventListener('keydown', function (e) { if (e.key === 'ArrowRight') answer('like'); else if (e.key === 'ArrowLeft') answer('no'); else if (e.key === 'ArrowDown') answer('skip'); });
   // фото наступних карток — заздалегідь, щоб гортання було миттєвим
   var pre = function () { deck.querySelectorAll('img[loading=lazy]').forEach(function (im) { var x = new Image(); x.src = im.src; }); };

@@ -15,21 +15,29 @@
 <script>
 (function () {   // «Інша»: цю й схожі страви поки не пропонуємо (як 🥲 на картці) і показуємо наступну — без перезавантаження
   var box = document.getElementById('hmPick'), b = document.getElementById('hmSkip'); if (!box || !b || b._bound) return; b._bound = true;
+  var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
   var card = box.querySelector('.hm-hero-card'), img = card.querySelector('img'), t = card.querySelector('.hm-hc-t');
   function snooze(id, undo) {
     var fd = new FormData(); fd.append('csrf', box.dataset.csrf); fd.append('id', id); if (undo) fd.append('undo', '1');
     return fetch('/dish/snooze', { method: 'POST', body: fd, credentials: 'same-origin' });
   }
-  function show(d) {               // підвантажуємо фото, тоді плавно міняємо картку
-    if (!d.id) { box.classList.remove('out'); b.disabled = false; return; }
+  var busy = false, from = 'r';
+  function show(d) {               // підвантажуємо фото, тоді нова картка плавно «заїжджає» з протилежного боку
+    if (!d.id) { settle(); return; }
     var pre = new Image();
     pre.onload = pre.onerror = function () {
       box.dataset.id = d.id; card.href = d.href; img.src = d.photo;
       t.querySelector('small').textContent = 'Сьогодні радимо · ' + d.minutes + ' хв'; t.querySelector('b').textContent = d.title;
-      box.classList.remove('out'); b.disabled = false;
+      settle(true);
     };
     pre.src = d.photo;
   }
+  function settle(fresh) {
+    card.classList.remove('out-l', 'out-r'); card.style.transform = ''; box.classList.remove('out'); b.disabled = false; busy = false;
+    if (fresh && !reduce) { card.classList.add('in-' + from); void card.offsetWidth; card.classList.remove('in-' + from); }
+  }
+  function cur() { return { id: box.dataset.id, href: card.getAttribute('href'), photo: img.getAttribute('src'), title: t.querySelector('b').textContent,
+    minutes: (t.querySelector('small').textContent.match(/\d+/) || [''])[0] }; }
   function next() { return fetch('/home/pick', { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(show); }
   function toast(id) {
     var old = document.getElementById('hmUndo'); if (old) old.remove();
@@ -38,41 +46,31 @@
     var r = document.createElement('button'); r.type = 'button'; r.textContent = 'Повернути'; el.appendChild(r);
     document.body.appendChild(el);
     var hide = setTimeout(function () { el.classList.remove('on'); setTimeout(function () { el.remove(); }, 400); }, 4500);
-    r.onclick = function () { clearTimeout(hide); el.remove(); hist = hist.filter(function (x) { return x !== id; }); box.classList.add('out'); snooze(id, true).then(next); };
+    r.onclick = function () { if (busy) return; busy = true; from = 'l'; clearTimeout(hide); el.remove(); var d = hist.filter(function (x) { return x.id === id; })[0]; hist = hist.filter(function (x) { return x.id !== id; }); card.classList.add('out-r'); snooze(id, true).then(function () { return d ? show(d) : next(); }).catch(function () { settle(); }); };
   }
   var hist = [];                  // що сховали свайпом ← — свайп → повертає
-  function skip() {
-    var id = box.dataset.id; b.disabled = true; box.classList.add('out'); if (window.haptic) haptic(12);
-    hist.push(id);
-    snooze(id).then(next).then(function () { toast(id); }).catch(function () { b.disabled = false; box.classList.remove('out'); });
+  function skip(swiped) {
+    if (busy) return; busy = true; from = 'r';
+    var id = box.dataset.id, was = cur(); b.disabled = true; if (swiped) card.classList.add('out-l'); else box.classList.add('out');
+    if (window.haptic) haptic(12);
+    hist.push(was);
+    snooze(id).then(next).then(function () { toast(id); }).catch(function () { hist.pop(); settle(); });
   }
   function back() {
-    var id = hist.pop(); if (!id) return false;
-    box.classList.add('out'); var old = document.getElementById('hmUndo'); if (old) old.remove();
-    snooze(id, true).then(next); return true;
+    if (busy || !hist.length) return false; busy = true; from = 'l';
+    var d = hist.pop(); card.classList.add('out-r'); if (window.haptic) haptic(12);
+    var old = document.getElementById('hmUndo'); if (old) old.remove();
+    snooze(d.id, true).then(function () { show(d); }).catch(function () { hist.push(d); settle(); }); return true;
   }
-  b.onclick = skip;
-  // свайп по картці: ← інша страва, → повернути попередню; дотик — відкрити рецепт
-  var x0 = null, y0 = 0, dx = 0, drag = false, moved = false;
+  b.onclick = function () { skip(false); };
+  // свайп по картці: ← інша страва, → повернути попередню; дотик — відкрити рецепт (звичайне посилання)
   card.setAttribute('draggable', 'false'); img.setAttribute('draggable', 'false');
-  card.addEventListener('dragstart', function (e) { e.preventDefault(); });   // інакше браузер «тягне» посилання й обриває свайп
-  card.addEventListener('pointerdown', function (e) { x0 = e.clientX; y0 = e.clientY; dx = 0; drag = false; moved = false; });
-  card.addEventListener('pointermove', function (e) {
-    if (x0 === null) return; dx = e.clientX - x0;
-    if (!drag && Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(e.clientY - y0)) { drag = true; card.classList.add('drag'); try { card.setPointerCapture(e.pointerId); } catch (err) {} }
-    if (!drag) return; moved = true;
-    var d = dx > 0 && !hist.length ? dx * .25 : dx;
-    card.style.transform = 'translateX(' + d + 'px) rotate(' + d / 24 + 'deg)';
+  swipe(box, {
+    card: function (x) { return !busy && card.contains(x) ? card : null; },
+    back: function () { return hist.length > 0; },
+    start: function () { try { localStorage.setItem('hm-swiped', '1'); } catch (e) {} box.classList.add('known'); },
+    done: function (c, d) { if (d === 'l') skip(true); else back(); }
   });
-  function release() {
-    if (x0 === null) return; x0 = null; card.classList.remove('drag'); card.style.transform = '';
-    if (drag) { try { localStorage.setItem('hm-swiped', '1'); } catch (e) {} box.classList.add('known'); }
-    if (drag && dx < -90) skip(); else if (drag && dx > 90) back();
-    drag = false;
-  }
-  card.addEventListener('pointerup', release);
-  card.addEventListener('pointercancel', function () { x0 = null; drag = false; card.classList.remove('drag'); card.style.transform = ''; });
-  card.addEventListener('click', function (e) { if (moved) { e.preventDefault(); moved = false; } });
   try { if (localStorage.getItem('hm-swiped')) box.classList.add('known'); } catch (e) {}
 })();
 </script>

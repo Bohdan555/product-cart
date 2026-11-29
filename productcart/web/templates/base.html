@@ -18,6 +18,64 @@
 <script src="/static/vendor/turbo-8.0.12.js" defer></script>
 <script src="/static/ui.js?v={{ js_v }}" defer></script>
 <script>
+/* Спільний свайп карток (головна, тиждень, колода страв, анкета). Напрямок фіксуємо за першими 10 px руху;
+   рахується і довгий свайп (28% ширини), і швидкий «змах» пальцем. Не спрацював — картка плавно вертається.
+   o.card(target) → картка або null · o.up — дозволити ↑ · o.back(c) — чи є куди → (інакше пружинить)
+   o.start(c) · o.move(c, dx, dy) · o.done(c, 'l'|'r'|'u') · o.tap(c) — дотик без руху */
+window.swipe = function (root, o) {
+  var s = null, lastDrag = 0;
+  function paint() {
+    s.raf = 0; var c = s.c, d = s.dx, up = 0;
+    if (s.axis === 'x' && d > 0 && o.back && !o.back(c)) d *= .25;
+    if (s.axis === 'y') { up = Math.min(0, s.dy); d = 0; }
+    c.style.transform = 'translate(' + d + 'px,' + up + 'px) rotate(' + d / 20 + 'deg)';
+    if (o.move) o.move(c, d, up);
+  }
+  function reset(c) { c.classList.remove('drag'); c.style.transform = ''; if (o.move) o.move(c, 0, 0); }
+  root.addEventListener('pointerdown', function (e) {
+    if (!e.isPrimary || e.button > 0) return;
+    var c = o.card(e.target); if (!c) { s = null; return; }
+    s = { c: c, id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0, axis: null, vx: 0, vy: 0, lx: e.clientX, ly: e.clientY, lt: e.timeStamp, raf: 0 };
+  });
+  root.addEventListener('pointermove', function (e) {
+    if (!s || e.pointerId !== s.id) return;
+    s.dx = e.clientX - s.x; s.dy = e.clientY - s.y;
+    var dt = Math.max(1, e.timeStamp - s.lt);
+    s.vx = .6 * (e.clientX - s.lx) / dt + .4 * s.vx; s.vy = .6 * (e.clientY - s.ly) / dt + .4 * s.vy;
+    s.lx = e.clientX; s.ly = e.clientY; s.lt = e.timeStamp;
+    if (!s.axis) {
+      var ax = Math.abs(s.dx), ay = Math.abs(s.dy); if (ax < 10 && ay < 10) return;
+      s.axis = ax >= ay ? 'x' : (o.up && s.dy < 0 ? 'y' : 'no');
+      if (s.axis === 'no') { s = null; return; }          // вертикальний рух — це прокрутка сторінки
+      s.c.classList.add('drag'); try { s.c.setPointerCapture(e.pointerId); } catch (err) {}
+      if (o.start) o.start(s.c);
+    }
+    if (e.cancelable) e.preventDefault();
+    if (!s.raf) s.raf = requestAnimationFrame(paint);
+  });
+  root.addEventListener('pointerup', function (e) {
+    if (!s || e.pointerId !== s.id) return; var t = s; s = null;
+    if (t.raf) cancelAnimationFrame(t.raf);
+    if (!t.axis) { if (o.tap) o.tap(t.c, e); return; }
+    lastDrag = Date.now();
+    var w = t.c.offsetWidth || 320, far = Math.min(110, w * .28), dir = null;
+    if (t.axis === 'x') {
+      var fl = Math.abs(t.vx) > .5 && Math.abs(t.dx) > 30;
+      if (t.dx < 0 && (t.dx < -far || fl && t.vx < 0)) dir = 'l';
+      else if (t.dx > 0 && (t.dx > far || fl && t.vx > 0) && (!o.back || o.back(t.c))) dir = 'r';
+    } else if (t.dy < -far || t.vy < -.5 && t.dy < -30) dir = 'u';
+    if (dir) { t.c.classList.remove('drag'); o.done(t.c, dir); } else reset(t.c);
+  });
+  root.addEventListener('pointercancel', function (e) {
+    if (!s || e.pointerId !== s.id) return; var t = s; s = null; if (t.raf) cancelAnimationFrame(t.raf); reset(t.c);
+  });
+  root.addEventListener('click', function (e) {          // після свайпу «клік» не відкриває рецепт
+    if (Date.now() - lastDrag < 400) { e.preventDefault(); e.stopImmediatePropagation(); }
+  }, true);
+  root.addEventListener('dragstart', function (e) { e.preventDefault(); });   // браузер не «тягне» фото/посилання
+};
+</script>
+<script>
 // Turbo: переходи без перезавантаження + попереднє завантаження при наведенні/дотику.
 // Не завантажуємо наперед те, що ходить у «Сільпо» або має побічні дії.
 // Нижня панель постійна між переходами — підсвічуємо поточну вкладку самі

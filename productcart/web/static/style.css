@@ -2335,3 +2335,15 @@ body:has(.ts-deck) .ts-deck{margin-bottom:0}
 body.sw-known .dk-hint{display:none}
 .hm-pick:not(.known) .hm-hero-card{height:max(280px,calc(100dvh - 512px - env(safe-area-inset-bottom)))}
 body:not(.sw-known) .sw-deck .sw-card{height:max(300px,calc(100dvh - 404px - env(safe-area-inset-bottom,0px)))}
+/* Свайп: картка відлітає з того місця, де її відпустили (inline-transform під час тягання — перекриваємо);
+   на головній нова страва «заїжджає» з протилежного боку; довге натискання не відкриває меню посилання */
+.wk-reel .wk-card.out-l{transform:translateX(-120%) rotate(-8deg)!important;opacity:0}
+.wk-reel .wk-card.out-r{transform:translateX(120%) rotate(8deg)!important;opacity:0}
+.hm-pick .hm-hero-card.out-l{transform:translateX(-120%) rotate(-8deg)!important;opacity:0}
+.hm-pick .hm-hero-card.out-r{transform:translateX(120%) rotate(8deg)!important;opacity:0}
+.hm-pick .hm-hero-card.in-r{transform:translateX(36%)!important;opacity:0;transition:none}
+.hm-pick .hm-hero-card.in-l{transform:translateX(-36%)!important;opacity:0;transition:none}
+.hm-pick .hm-hero-card,.wk-reel .wk-card,.sw-card{-webkit-touch-callout:none}
+.hm-pick .hm-hero-card img,.wk-reel .wk-card img{pointer-events:none;-webkit-user-drag:none}
+.ts-card{touch-action:none}            /* анкета: ↑ «не знаю» — вертикальний жест не має прокручувати сторінку */
+.ts-card.drag,.sw-card.drag,.wk-reel .wk-card.drag,.hm-pick .hm-hero-card.drag{will-change:transform}
