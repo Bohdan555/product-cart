@@ -1,0 +1,51 @@
+# Карта коду — де що живе
+
+Щоб не шукати навмання. Посилання — на файл і функцію (не на рядки: вони зсуваються). Додав/переніс щось помітне — онови тут.
+
+## Екрани → шаблон → обробник (`productcart/web/app.py`)
+| Екран | Адреса | Шаблон | Що всередині |
+|---|---|---|---|
+| Головна «Готуємо» | `/` · `/home/pick` | `home.html` | рекомендація `home_pick()`, свайп ← інша / → попередня |
+| «Що є вдома» (голос) | `/today` | `today.html`, `_say.html` | розпізнавання мови, звук → продукти |
+| Колода страв | `/today/dishes` | `today_dishes.html` | свайп ← не моє (`/dish/snooze`) / → готую |
+| Рецепт | `/today/dish/{id}` | `today_dish.html`, `_cookmode.html`, `_vote.html` | нижня панель `.rc-act`, покроковий режим, `/today/cart` → «Сільпо» |
+| Тиждень | `/menu` (`/week` → сюди) | `menu.html` (view=week) | дні, свайп по страві → `/menu/swap` |
+| Кошик (наш список) | `/buy` | `menu.html` (view=buy) | галочки, «Очистити» (`skip:` у localStorage), «Замовити» → `/menu/silpo-cart` |
+| Кошик «Сільпо» | `/silpo/cart` | `silpo_cart.html`, `cart.html` | перегляд/зміна/очищення; `cart.html` — підтвердження й результат замовлення |
+| Акції | `/list` | `list.html` | «+» у кошик «Сільпо» → `/silpo/cart/add` |
+| Профіль | `/me` → `/profile`, `/notify`, `/dishes` | `me.html`, `profile.html`, `notify.html`, `dishes.html` | плитки; харчування, кухня, сповіщення, свої рецепти |
+| Смаки | `/tastes`, `/tastes/voice` | `tastes.html`, `tastes_voice.html` | анкета свайпом; «своїми словами» голосом |
+| Холодильник/запаси | `/fridge`, `/pantry` | `fridge.html`, `pantry.html` | фото холодильника → продукти (`web/fridge.py`) |
+| Підключення «Сільпо» | `/silpo`, `/auth/silpo/callback` | `silpo.html` | OAuth (`web/silpo_oauth.py`), вибір магазину |
+
+## Спільне для всіх сторінок
+- `templates/base.html` — шапка, нижнє меню (`.dock`), `markTab()`, історія «←» (`navstack`), значок кошика `setCartCount`, **свайп `window.swipe()`**.
+- `static/ui.js` — тости, вібрація `haptic`, «набігання» чисел, конфеті. `static/sw.js` — офлайн/PWA.
+- `static/style.css` — шарами: зверху база, далі «Liquid Glass» і **екранні шари в кінці файлу** (hm-* головна, rc-* рецепт, wk-* тиждень, ct-* кошик, tv-* голос смаків, sw-*/ts-* картки). Нове — дописувати в кінець.
+- `web/icons.py` — іконки інтерфейсу (`ic("cart")`).
+
+## Ключові функції в `web/app.py`
+- `render()` — рендер шаблону; `user_of()`, `need_user()` (вхід + csrf); `load_profile()`, `guest_profile()` (гість — у cookie, `GUEST_KEYS`).
+- `current_offers()` — акції «Сільпо»/демо для людини; `menu_photos()` — фото страв.
+- `put_in_silpo_cart()` — спільне «покласти в кошик «Сільпо»» (меню й рецепт): підтвердження, `top_up`, «Rate limit».
+- `taste_log()` — журнал смаків; `remember_cart()` — цифра на значку; `today_need()` — що треба докупити.
+
+## Ядро (без вебу)
+- `models.py` — `Profile` (смаки, `dish_snooze`, `menu_hist`, кухня…), `Offer`, `DIETS`.
+- `menu.py` — довідник `INGREDIENTS`, `PANTRY_WORDS`, `SEARCH_TERMS`; підбір: `today()` (Сьогодні), `plan()`/`swap()` (тиждень), `basket()` (що купити), `allowed()`/`snoozed()`/`similar()` (фільтри й «не моє»), `matches_ingredient()`/`_var_hit`/`OTHER_PRODUCT` (акція ↔ інгредієнт).
+- `recipes_*.py` — рецепти (`_r(id, назва, хв, …)`); `RECIPE_BY_ID`.
+- `tastes.py` — картки анкети смаків. `catalog.py` — `is_food`, назви. `matcher.py`, `planner.py`, `render.py` — старіше ядро (CLI).
+
+## «Сільпо» (`productcart/sources/`)
+- `silpo.py` — акції через офіційний MCP. `silpo_cart.py` — кошик: `current_cart`, `build` → пошук `_search` → `add_to_cart` (`_calm` — повтор на ліміт), `clear`, `wants_from_menu`.
+- `substitute.py` — заміни, коли товару немає. `demo.py` — демо-товари (`chain = demo-*`). `silpo_mcp.py` — клієнт MCP.
+
+## Інше в `web/`
+- `taste_text.py` — фраза про смаки → ключі (Claude у межах довідника, запасний розбір кодом).
+- `unsplash.py` — фото страв (`QUERIES`, `FIX` застосовується останнім, `pick()`).
+- `db.py` — таблиці (SQLite локально, Neon на Vercel). `analytics.py`, `posthog.py`, `logs.py` — події й логи (без особистих даних).
+- `webpush.py`, `telegram.py` — сповіщення. `recipe_import.py` — імпорт свого рецепта за посиланням. `security.py` — паролі, csrf.
+
+## Тести й перевірки
+- `tests/test_web.py` — сторінки й сценарії; `test_menu.py` — підбір; `test_silpo_cart.py`, `test_silpo_rate.py` — кошик «Сільпо»; решта — за назвою.
+- `tools/qa/` — Playwright: `smoke.js`, `swipe.js`, `cart_clear.js`, `recipe.js`.
