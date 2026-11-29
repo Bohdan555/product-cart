@@ -29,7 +29,7 @@
     {% else %}<p class="td-need">Нічого не треба купувати</p>{% endif %}
   </article>
 {% endmacro %}
-<p class="sw-hint dk-hint" aria-hidden="true">← не моє · готую →</p>
+<p class="sw-hint dk-hint" aria-hidden="true"><span class="l">← не моє</span> · <span class="r">готую →</span></p>
 <div class="sw-deck" id="swDeck" data-csrf="{{ user.csrf if user else '' }}" aria-live="polite">
   {% for o in opts %}{{ card(o, loop.index0) }}{% endfor %}
   <div class="sw-end card" id="swEnd" hidden><b>Це всі страви для цього набору</b><a class="btn" href="/today?{{ qs }}">Змінити продукти чи час</a></div>
@@ -88,16 +88,10 @@
     start: function () { try { localStorage.setItem('sw-swiped', '1'); } catch (err) {} deck.classList.add('known'); document.body.classList.add('sw-known'); },
     move: function (c, dx) { c.style.setProperty('--no', Math.max(0, Math.min(1, -dx / 90))); c.style.setProperty('--yes', Math.max(0, Math.min(1, dx / 90))); },
     done: function (c, d) { out(d === 'r' ? 1 : -1); },
-    tap: open
+    tap: open,
+    peek: { card: top, label: document.querySelector('.dk-hint'), known: function () { return deck.classList.contains('known'); } }
   });
   try { if (localStorage.getItem('sw-swiped')) { deck.classList.add('known'); document.body.classList.add('sw-known'); } } catch (e) {}
-  // перший раз — легкий «натяк» гортанням, щоб було видно, що картку можна свайпнути
-  try {
-    if (!localStorage.getItem('sw-nudge') && !reduce) {
-      localStorage.setItem('sw-nudge', '1');
-      var c = top(); if (c) setTimeout(function () { c.classList.add('nudge'); setTimeout(function () { c.classList.remove('nudge'); }, 1200); }, 600);
-    }
-  } catch (e) {}
   layout();
 })();
 </script>

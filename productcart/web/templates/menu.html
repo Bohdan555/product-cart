@@ -72,7 +72,7 @@
   </li>
 {% endfor %}
 </ol>
-<p class="wk-hint" aria-hidden="true">Свайп ← інша страва · → попередня</p>
+<p class="wk-hint" aria-hidden="true"><span class="l">← інша страва</span> · <span class="r">попередня →</span></p>
 {% set nbuy = m.promo_lines|length + m.other_lines|length + m.extras|length %}
 <a class="wk-bar" href="/buy" data-n="{{ nbuy }}" data-key="skip:{{ m.ids|join(',') }}:{{ m.people }}"><span><b>Що купити · {{ nbuy }}</b><small>≈ {{ uah(m.total|round) }}{% if m.saving >= 1 %} · економія {{ uah(m.saving|round) }}{% endif %}{% if is_demo %} · демо{% endif %}</small></span><em aria-hidden="true">›</em></a>
 <script>
@@ -104,7 +104,8 @@
       if (!go) { c.style.transform = ''; return; }
       c.classList.add(d === 'l' ? 'out-l' : 'out-r'); if (window.haptic) haptic(12);
       setTimeout(function () { go.requestSubmit ? go.requestSubmit() : go.submit(); }, reduce ? 0 : 180);
-    }
+    },
+    peek: { card: function () { return reel.querySelector('.eat-row:not([hidden]) .wk-card'); }, label: document.querySelector('.wk-hint'), known: function () { return reel.classList.contains('known'); } }
   });
   try { if (localStorage.getItem('wk-swiped')) reel.classList.add('known'); } catch (e) {}
   {% if not swapped %}try { var s = sessionStorage.getItem(KEY); if (s !== null && +s < reel.children.length) pick(+s); } catch (e) {}{% endif %}

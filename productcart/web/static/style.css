@@ -2361,3 +2361,19 @@ body:has(.rc-hero) .rc-act .cm-open{position:static;margin:0}
 .ct-empty .ct-e-t{font:700 22px/1.2 var(--display);margin:0 0 6px}
 .ct-empty .ct-e-s{color:var(--muted);margin:0 0 22px}
 .ct-empty .btn{min-height:48px;padding:0 24px;border-radius:999px}
+/* Підказка-анімація свайпу (поки ще не свайпали): картка з'їжджає ← і →, проступає 🥲/😋, у підказці світиться відповідний бік */
+@property --no{syntax:'<number>';inherits:true;initial-value:0}
+@property --yes{syntax:'<number>';inherits:true;initial-value:0}
+@keyframes sw-peek{0%,46%,92%,100%{transform:none;--no:0;--yes:0}
+  18%,30%{transform:translateX(-44px) rotate(-3deg);--no:.9;--yes:0}
+  64%,76%{transform:translateX(44px) rotate(3deg);--no:0;--yes:.9}}
+@keyframes sw-peek-l{0%,62%,86%,100%{transform:none;--no:0;--yes:0}22%,40%{transform:translateX(-44px) rotate(-3deg);--no:.9;--yes:0}
+  74%{transform:translateX(-10px);--no:0;--yes:0}}
+.sw-card.sw-peek,.wk-card.sw-peek,.hm-hero-card.sw-peek{animation:sw-peek 1.8s cubic-bezier(.45,0,.25,1)}
+.sw-card.sw-peek-l,.wk-card.sw-peek-l,.hm-hero-card.sw-peek-l{animation:sw-peek-l 1.8s cubic-bezier(.45,0,.25,1)}
+.sw-hint .l,.sw-hint .r,.wk-hint .l,.wk-hint .r{transition:color .25s,font-weight .25s}
+@keyframes sw-lit-l{0%,8%,52%,100%{color:inherit}18%,40%{color:var(--ink)}}
+@keyframes sw-lit-r{0%,50%,96%,100%{color:inherit}64%,84%{color:var(--ink)}}
+.sw-peek .l,.sw-peek-l .l{animation:sw-lit-l 1.8s ease}
+.sw-peek .r{animation:sw-lit-r 1.8s ease}
+@media (prefers-reduced-motion:reduce){.sw-peek,.sw-peek-l,.sw-peek .l,.sw-peek .r{animation:none!important}}

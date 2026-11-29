@@ -19,7 +19,7 @@
 | Підключення «Сільпо» | `/silpo`, `/auth/silpo/callback` | `silpo.html` | OAuth (`web/silpo_oauth.py`), вибір магазину |
 
 ## Спільне для всіх сторінок
-- `templates/base.html` — шапка, нижнє меню (`.dock`), `markTab()`, історія «←» (`navstack`), значок кошика `setCartCount`, **свайп `window.swipe()`**.
+- `templates/base.html` — шапка, нижнє меню (`.dock`), `markTab()`, історія «←» (`navstack`), значок кошика `setCartCount`, **свайп `window.swipe()`** (з анімацією-підказкою `peek`).
 - `static/ui.js` — тости, вібрація `haptic`, «набігання» чисел, конфеті. `static/sw.js` — офлайн/PWA.
 - `static/style.css` — шарами: зверху база, далі «Liquid Glass» і **екранні шари в кінці файлу** (hm-* головна, rc-* рецепт, wk-* тиждень, ct-* кошик, tv-* голос смаків, sw-*/ts-* картки). Нове — дописувати в кінець.
 - `web/icons.py` — іконки інтерфейсу (`ic("cart")`).

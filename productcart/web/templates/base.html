@@ -73,6 +73,21 @@ window.swipe = function (root, o) {
     if (Date.now() - lastDrag < 400) { e.preventDefault(); e.stopImmediatePropagation(); }
   }, true);
   root.addEventListener('dragstart', function (e) { e.preventDefault(); });   // браузер не «тягне» фото/посилання
+  // Підказка-анімація, поки людина ще не свайпала: картка злегка з'їжджає ← і →, підсвічується відповідна частина підказки.
+  // o.peek = { card() → картка, label → елемент підказки, known() → вже свайпали }; без «назад» — лише ←. До 3 разів, після дотику — більше ні.
+  var P = o.peek; if (!P || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
+  var times = 0, tm = 0, cur = null, cls = 'sw-peek';
+  function stop() { clearTimeout(tm); if (cur) cur.classList.remove(cls); if (P.label) P.label.classList.remove(cls); cur = null; }
+  function play() {
+    if (!root.isConnected || P.known() || times >= 3 || s) return;
+    if (document.hidden) { tm = setTimeout(play, 2000); return; }
+    cur = P.card(); if (!cur) return; times++;
+    cls = o.back && !o.back(cur) ? 'sw-peek-l' : 'sw-peek';        // назад нікуди — показуємо лише ←
+    cur.classList.add(cls); if (P.label) P.label.classList.add(cls);
+    tm = setTimeout(function () { stop(); tm = setTimeout(play, 5000); }, 1900);
+  }
+  root.addEventListener('pointerdown', function () { stop(); times = 3; }, true);
+  tm = setTimeout(play, 900);
 };
 </script>
 <script>

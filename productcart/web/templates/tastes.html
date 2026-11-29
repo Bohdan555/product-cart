@@ -21,7 +21,7 @@
     <a class="btn" href="{{ next_url }}">Готово</a>
   </div>
 </div>
-<p class="sw-hint ts-hint" aria-hidden="true">← не їм · ↑ не знаю · смакує →</p>
+<p class="sw-hint ts-hint" aria-hidden="true"><span class="l">← не їм</span> · ↑ не знаю · <span class="r">смакує →</span></p>
 <div class="ts-acts sr-only" id="tsActs">
   <button type="button" class="ts-b no" data-a="no" aria-label="Не їм">🥲</button>
   <button type="button" class="ts-b skip" data-a="skip">Не знаю</button>
@@ -65,7 +65,8 @@
     card: function (t) { var c = top(); return c && c.contains(t) ? c : null; },
     start: known,
     move: function (c, dx) { c.style.setProperty('--no', Math.max(0, Math.min(1, -dx / 90))); c.style.setProperty('--yes', Math.max(0, Math.min(1, dx / 90))); },
-    done: function (c, d) { answer(d === 'r' ? 'like' : d === 'l' ? 'no' : 'skip'); }
+    done: function (c, d) { answer(d === 'r' ? 'like' : d === 'l' ? 'no' : 'skip'); },
+    peek: { card: top, label: document.querySelector('.ts-hint'), known: function () { return deck.classList.contains('known'); } }
   });
   document.addEventListener('keydown', function (e) { if (e.key === 'ArrowRight') answer('like'); else if (e.key === 'ArrowLeft') answer('no'); else if (e.key === 'ArrowDown') answer('skip'); });
   // фото наступних карток — заздалегідь, щоб гортання було миттєвим

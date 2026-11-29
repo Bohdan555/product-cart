@@ -69,12 +69,13 @@
     card: function (x) { return !busy && card.contains(x) ? card : null; },
     back: function () { return hist.length > 0; },
     start: function () { try { localStorage.setItem('hm-swiped', '1'); } catch (e) {} box.classList.add('known'); },
-    done: function (c, d) { if (d === 'l') skip(true); else back(); }
+    done: function (c, d) { if (d === 'l') skip(true); else back(); },
+    peek: { card: function () { return busy ? null : card; }, label: document.querySelector('.hm-hint'), known: function () { return box.classList.contains('known'); } }
   });
   try { if (localStorage.getItem('hm-swiped')) box.classList.add('known'); } catch (e) {}
 })();
 </script>
-<p class="sw-hint hm-hint" aria-hidden="true">← інша страва · попередня →</p>
+<p class="sw-hint hm-hint" aria-hidden="true"><span class="l">← інша страва</span> · <span class="r">попередня →</span></p>
 <a class="hm-other" href="/today">{{ ic("mic", "sm") }} Підібрати з того, що є вдома</a>
 {% else %}
 <a class="hm-hero-card" href="/today">
