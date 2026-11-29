@@ -1127,7 +1127,7 @@ def test_tastes_swipe_saves_and_filters(client):
     """Свайп-анкета: 😋 — страви з продуктом вище, 🥲 — страв з ним не пропонуємо; гість теж може."""
     from productcart import menu, tastes
     page = client.get("/tastes").text
-    assert page.count('class="td-dish sw-card ts-card') == len(tastes.CARDS) and 'data-sw="u"' in page
+    assert page.count('class="td-dish sw-card ts-card') == len(tastes.CARDS) and 'data-sw="back"' in page
     token = register(client)
     assert "/tastes?next=/" in client.get("/").text                     # на головній — запрошення, поки не свайпав
     r = client.post("/tastes", data={"csrf": token, "like": ["chicken", "potato"], "no": ["liver", "fish"], "skip": ["tofu"]})
@@ -1140,6 +1140,11 @@ def test_tastes_swipe_saves_and_filters(client):
     client.post("/tastes", data={"csrf": token, "like": ["liver"]})
     assert "не їм 3" in client.get("/me").text
     assert client.post("/tastes", data={"csrf": "bad", "like": ["liver"]}).status_code == 400
+    # «↺ Назад»: відповідь на картку забуваємо — печінка ні «смакує», ні «не їм»
+    n_like = lambda: int(re.search(r"смакує (\d+)", client.get("/me").text).group(1))
+    before = n_like()
+    client.post("/tastes", data={"csrf": token, "undo": ["liver"]})
+    assert n_like() == before - len(tastes.BY_ID["liver"][3]) and "не їм 3" in client.get("/me").text
 
 
 def test_me_tiles_with_diets_and_kitchen(client):

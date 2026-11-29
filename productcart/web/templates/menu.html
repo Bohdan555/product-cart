@@ -72,7 +72,7 @@
   </li>
 {% endfor %}
 </ol>
-<div class="sw-btns" id="wkBtns"><button type="button" class="sw-btn l" data-sw="l" aria-label="Інша страва на цей день">{{ ic("shuffle") }}</button><button type="button" class="sw-btn r" data-sw="r" aria-label="Повернути попередню страву">{{ ic("undo") }}</button></div>
+{% from "_swcap.html" import swcap with context %}{{ swcap("wkBtns", "Не хочу", "Смачно", "Не хочу — інша страва на цей день", "Смачно — запам'ятати") }}
 {% set nbuy = m.promo_lines|length + m.other_lines|length + m.extras|length %}
 <a class="wk-bar" href="/buy" data-n="{{ nbuy }}" data-key="skip:{{ m.ids|join(',') }}:{{ m.people }}"><span><b>Що купити · {{ nbuy }}</b><small>≈ {{ uah(m.total|round) }}{% if m.saving >= 1 %} · економія {{ uah(m.saving|round) }}{% endif %}{% if is_demo %} · демо{% endif %}</small></span><em aria-hidden="true">›</em></a>
 <script>
@@ -97,14 +97,24 @@
   swipe(reel, {
     card: function (t) { var c = t.closest('.eat-row:not([hidden]) .wk-card'); return c && !c.classList.contains('out-l') && !c.classList.contains('out-r') ? c : null; },
     top: function () { var c = reel.querySelector('.eat-row:not([hidden]) .wk-card'); return c && !c.classList.contains('out-l') && !c.classList.contains('out-r') ? c : null; },
-    emoji: ['🤔', '🙂'], btns: '#wkBtns',
-    back: function (c) { return !!c.closest('.eat-row').querySelector('.wk-backf'); },   // попередньої немає — картка «пружинить»
+    emoji: ['🥲', '😋'], btns: '#wkBtns',
+    canUndo: function () { var c = this.top(); return !!c && !!c.closest('.eat-row').querySelector('.wk-backf'); },
+    undo: function () {           // «↺ Назад» — повернути попередню страву на цей день
+      var c = this.top(); if (!c) return; var f = c.closest('.eat-row').querySelector('.wk-backf'); if (!f) return;
+      c.classList.add('out-r'); setTimeout(function () { f.requestSubmit ? f.requestSubmit() : f.submit(); }, reduce ? 0 : 180);
+    },
     start: function () { try { localStorage.setItem('wk-swiped', '1'); } catch (e) {} reel.classList.add('known'); },
     move: function (c, dx) { var row = c.closest('.eat-row'); if (dx) row.style.setProperty('--sw', Math.max(-1, Math.min(1, dx / 110))); else row.style.removeProperty('--sw'); },
     done: function (c, d) {
-      var row = c.closest('.eat-row'), go = row.querySelector(d === 'l' ? '.wk-swapf' : '.wk-backf'); row.style.removeProperty('--sw');
-      if (!go) { c.style.transform = ''; return; }
-      c.classList.add(d === 'l' ? 'out-l' : 'out-r'); if (window.haptic) haptic(12);
+      var row = c.closest('.eat-row'); row.style.removeProperty('--sw');
+      if (d === 'r') {            // 😋 — смакує: страва лишається, запам'ятовуємо смак
+        c.style.transform = ''; c.style.removeProperty('--sx');
+        var fd = new FormData(); fd.append('csrf', '{{ user.csrf if user else '' }}'); fd.append('id', row.dataset.dish); fd.append('vote', 'up'); fd.append('src', 'week');
+        fetch('/recipe/vote', { method: 'POST', body: fd, credentials: 'same-origin' }).catch(function () {});
+        if (window.toast) toast('Запам\'ятали: смакує 😋'); return;
+      }
+      var go = row.querySelector('.wk-swapf'); if (!go) { c.style.transform = ''; return; }
+      c.classList.add('out-l');
       setTimeout(function () { go.requestSubmit ? go.requestSubmit() : go.submit(); }, reduce ? 0 : 180);
     }
   });

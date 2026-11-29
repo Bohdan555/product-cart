@@ -30,7 +30,7 @@
   {% for o in opts %}{{ card(o, loop.index0) }}{% endfor %}
   <div class="sw-end card" id="swEnd" hidden><b>Це всі страви для цього набору</b><a class="btn" href="/today?{{ qs }}">Змінити продукти чи час</a></div>
 </div>
-<div class="sw-btns" id="dkBtns"><button type="button" class="sw-btn l" data-sw="l" aria-label="Не моє — поки не показувати">{{ ic("x") }}</button><button type="button" class="sw-btn r" data-sw="r" aria-label="Готую — відкрити рецепт">{{ ic("heart") }}</button></div>
+{% from "_swcap.html" import swcap with context %}{{ swcap("dkBtns", "Не моє", "Готую", "Не моє — поки не показувати", "Готую — відкрити рецепт") }}
 <script>try { localStorage.setItem('saw-dishes', '1'); } catch (e) {}</script>
 <script>
 (function () {
@@ -48,21 +48,14 @@
     var fd = new FormData(); fd.append('csrf', deck.dataset.csrf); fd.append('id', id); if (undo) fd.append('undo', '1');
     return fetch('/dish/snooze', { method: 'POST', body: fd, credentials: 'same-origin' }).catch(function () {});
   }
-  function hideSimilar(id) {     // схожі на «не моє» — прибираємо з колоди одразу
-    var c = deck.querySelector('[data-dish="' + id + '"]'); if (!c || !c.dataset.sim) return;
-    c.dataset.sim.split(',').forEach(function (s) { var x = deck.querySelector('.sw-card[data-dish="' + s + '"]'); if (x && x !== c) x.remove(); });
+  function hideSimilar(id) {     // схожі на «не моє» — прибираємо з колоди одразу (повертаємо, якщо «↺ Назад»)
+    var c = deck.querySelector('[data-dish="' + id + '"]'), out = []; if (!c || !c.dataset.sim) return out;
+    c.dataset.sim.split(',').forEach(function (s) { var x = deck.querySelector('.sw-card[data-dish="' + s + '"]'); if (x && x !== c) { out.push(x); x.remove(); } });
+    return out;
   }
   function vote(id, v) {
     var fd = new FormData(); fd.append('csrf', deck.dataset.csrf); fd.append('id', id); fd.append('vote', v);
     return fetch('/recipe/vote', { method: 'POST', body: fd, credentials: 'same-origin' }).catch(function () {});
-  }
-  function undoToast(card) {
-    var t = document.getElementById('undoToast');
-    if (!t) { t = document.createElement('div'); t.id = 'undoToast'; t.className = 'ui-toast undo'; t.setAttribute('role', 'status'); document.body.appendChild(t); }
-    t.innerHTML = ''; var s = document.createElement('span'); s.textContent = 'Поки не показуватимемо такого'; t.appendChild(s);
-    var b = document.createElement('button'); b.type = 'button'; b.textContent = 'Повернути'; t.appendChild(b);
-    b.onclick = function () { t.classList.remove('on'); snooze(card.dataset.dish, true); card.classList.remove('out-l', 'gone'); deck.insertBefore(card, deck.firstChild); layout(); };
-    t.classList.add('on'); clearTimeout(t._t); t._t = setTimeout(function () { t.classList.remove('on'); }, 4000);
   }
   function open(c) { if (window.Turbo) Turbo.visit(c.dataset.href); else location.href = c.dataset.href; }
   function out(dir) {
@@ -71,15 +64,22 @@
     if (dir > 0) { vote(c.dataset.dish, 'up'); c.classList.add('out-r'); open(c); return; }
     c.classList.add('gone', 'out-l');
     snooze(c.dataset.dish);
-    hideSimilar(c.dataset.dish);
+    gone.push({ c: c, sim: hideSimilar(c.dataset.dish) });
     layout();                                  // наступна картка — одразу зверху, можна гортати не чекаючи
-    setTimeout(function () { c.remove(); c.style.transform = ''; undoToast(c); }, reduce ? 0 : 260);
+    setTimeout(function () { if (c.classList.contains('gone')) c.remove(); }, reduce ? 0 : 260);
+  }
+  function undo() {              // «↺ Назад»: остання «не моя» страва (і схожі на неї) — знову в колоді
+    var g = gone.pop(); if (!g) return;
+    snooze(g.c.dataset.dish, true);
+    var end = document.getElementById('swEnd');
+    g.sim.forEach(function (x) { deck.insertBefore(x, end); });
+    g.c.classList.remove('gone', 'out-l'); g.c.style.transform = ''; deck.insertBefore(g.c, deck.firstChild); layout();
   }
   // перетягування пальцем: картка нахиляється й показує «Не моє» / «Готую»; дотик — лише відкрити рецепт
   swipe(deck, {
     card: function (t) { var c = top(); return c && c.contains(t) && !c.classList.contains('out-r') ? c : null; },
     top: function () { var c = top(); return c && !c.classList.contains('out-r') ? c : null; },
-    emoji: ['🥲', '😋'], btns: '#dkBtns',
+    emoji: ['🥲', '😋'], btns: '#dkBtns', undo: undo, canUndo: function () { return gone.length > 0; },
     start: function () { try { localStorage.setItem('sw-swiped', '1'); } catch (err) {} deck.classList.add('known'); document.body.classList.add('sw-known'); },
     move: function (c, dx) { c.style.setProperty('--no', Math.max(0, Math.min(1, -dx / 90))); c.style.setProperty('--yes', Math.max(0, Math.min(1, dx / 90))); },
     done: function (c, d) { out(d === 'r' ? 1 : -1); },

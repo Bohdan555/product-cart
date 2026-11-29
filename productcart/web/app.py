@@ -850,6 +850,12 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
         no = [c for c in form.getlist("no") if c in tastes.BY_ID]
         skip = [c for c in form.getlist("skip") if c in tastes.BY_ID]
         seen = like + no + skip
+        undo = [c for c in form.getlist("undo") if c in tastes.BY_ID]   # «↺ Назад» — забути відповідь на картку
+        if undo:
+            gone = set(tastes.keys_of(undo))
+            p.food_likes = [k for k in p.food_likes if k not in gone]
+            p.food_dislikes = [k for k in p.food_dislikes if k not in gone]
+            p.tastes_seen = [c for c in p.tastes_seen if c not in undo]
         # оцінені зараз картки переписують попередні відповіді для своїх продуктів
         touched = set(tastes.keys_of(seen))
         p.food_likes = [k for k in p.food_likes if k not in touched] + tastes.keys_of(like)

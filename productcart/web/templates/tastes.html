@@ -20,7 +20,7 @@
     <a class="btn" href="{{ next_url }}">Готово</a>
   </div>
 </div>
-<div class="sw-btns" id="tsBtns"><button type="button" class="sw-btn l" data-sw="l" aria-label="Не їм">{{ ic("x") }}</button><button type="button" class="sw-btn s" data-sw="u" aria-label="Не знаю">?</button><button type="button" class="sw-btn r" data-sw="r" aria-label="Смакує">{{ ic("heart") }}</button></div>
+{% from "_swcap.html" import swcap with context %}{{ swcap("tsBtns", "Не їм", "Смакує") }}
 <script>
 (function () {
   var deck = document.getElementById('tsDeck'); if (!deck || deck._bound) return; deck._bound = true;
@@ -34,8 +34,8 @@
       c.querySelector('.ts-n').textContent = (done + 1) + ' з ' + total; });
     if (cs[1]) { var im = cs[1].querySelector('img'); if (im) im.removeAttribute('loading'); }
     document.getElementById('tsBar').style.width = (done / total * 100) + '%';
+    document.getElementById('tsEnd').hidden = cs.length > 0;
     if (!cs.length) {
-      document.getElementById('tsEnd').hidden = false;
       document.getElementById('tsSum').textContent = '😋 смакує: ' + n.like + ' · 🥲 не їм: ' + n.no;
       if (window.celebrate && !reduce) celebrate();
     }
@@ -47,16 +47,22 @@
   function answer(a) {
     var c = top(); if (!c) return;
     if (window.haptic) haptic(10);
-    save(c.dataset.id, a); if (n[a] !== undefined) n[a]++; done++;
+    save(c.dataset.id, a); if (n[a] !== undefined) n[a]++; done++; hist.push({ c: c, a: a });
     c.classList.add('gone', a === 'like' ? 'out-r' : a === 'no' ? 'out-l' : 'out-u');
     layout();                                   // наступна картка — одразу зверху, можна гортати не чекаючи
-    setTimeout(function () { c.remove(); }, reduce ? 0 : 260);
+    setTimeout(function () { if (c.classList.contains('gone')) c.remove(); }, reduce ? 0 : 260);
+  }
+  var hist = [];
+  function undo() {             // «↺ Назад» — попередня картка знову зверху, відповідь забуваємо
+    var h = hist.pop(); if (!h) return;
+    save(h.c.dataset.id, 'undo'); if (n[h.a] !== undefined) n[h.a]--; done--;
+    h.c.classList.remove('gone', 'out-l', 'out-r', 'out-u'); deck.insertBefore(h.c, deck.firstChild); layout();
   }
   function known() { try { localStorage.setItem('ts-swiped', '1'); } catch (err) {} deck.classList.add('known'); }
   swipe(deck, {
     up: true,
     card: function (t) { var c = top(); return c && c.contains(t) ? c : null; },
-    top: top, emoji: ['🥲', '😋'], btns: '#tsBtns',
+    top: top, emoji: ['🥲', '😋'], btns: '#tsBtns', undo: undo, canUndo: function () { return hist.length > 0; },
     start: known,
     move: function (c, dx) { c.style.setProperty('--no', Math.max(0, Math.min(1, -dx / 90))); c.style.setProperty('--yes', Math.max(0, Math.min(1, dx / 90))); },
     done: function (c, d) { answer(d === 'r' ? 'like' : d === 'l' ? 'no' : 'skip'); }

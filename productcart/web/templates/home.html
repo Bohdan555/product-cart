@@ -8,10 +8,9 @@
 <a class="hm-hero-card" href="/today/dish/{{ pick.id }}?meal={{ meal }}">
   <img src="{{ hero }}" alt="" fetchpriority="high">
   <span class="hm-hc-t"><small>Сьогодні радимо · {{ pick.minutes }} хв</small><b>{{ pick.title }}</b></span>
-  <span class="hm-hc-b">Готувати</span>
 </a>
 </div>
-<div class="sw-btns" id="hmBtns"><button type="button" class="sw-btn l" data-sw="l" aria-label="Інша страва">{{ ic("shuffle") }}</button><button type="button" class="sw-btn r" data-sw="r" aria-label="Повернути попередню страву">{{ ic("undo") }}</button></div>
+{% from "_swcap.html" import swcap with context %}{{ swcap("hmBtns", "Не хочу", "Смачно", "Не хочу цю — показати іншу", "Смачно — відкрити рецепт") }}
 <script>
 (function () {   // «Інша»: цю й схожі страви поки не пропонуємо (як 🥲 на картці) і показуємо наступну — без перезавантаження
   var box = document.getElementById('hmPick'); if (!box || box._bound) return; box._bound = true;
@@ -39,37 +38,33 @@
   function cur() { return { id: box.dataset.id, href: card.getAttribute('href'), photo: img.getAttribute('src'), title: t.querySelector('b').textContent,
     minutes: (t.querySelector('small').textContent.match(/\d+/) || [''])[0] }; }
   function next() { return fetch('/home/pick', { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(show); }
-  function toast(id) {
-    var old = document.getElementById('hmUndo'); if (old) old.remove();
-    var el = document.createElement('div'); el.id = 'hmUndo'; el.className = 'ui-toast undo on'; el.setAttribute('role', 'status');
-    el.innerHTML = '<span>Поки не пропонуватимемо такого</span>';
-    var r = document.createElement('button'); r.type = 'button'; r.textContent = 'Повернути'; el.appendChild(r);
-    document.body.appendChild(el);
-    var hide = setTimeout(function () { el.classList.remove('on'); setTimeout(function () { el.remove(); }, 400); }, 4500);
-    r.onclick = function () { if (busy) return; busy = true; from = 'l'; clearTimeout(hide); el.remove(); var d = hist.filter(function (x) { return x.id === id; })[0]; hist = hist.filter(function (x) { return x.id !== id; }); card.classList.add('out-r'); snooze(id, true).then(function () { return d ? show(d) : next(); }).catch(function () { settle(); }); };
-  }
-  var hist = [];                  // що сховали свайпом ← — свайп → повертає
+  var hist = [];                  // що сховали (← / 🥲) — «↺ Назад» повертає
   function skip(swiped) {
     if (busy) return; busy = true; from = 'r';
     var id = box.dataset.id, was = cur(); if (swiped) card.classList.add('out-l'); else box.classList.add('out');
     if (window.haptic) haptic(12);
     hist.push(was);
-    snooze(id).then(next).then(function () { toast(id); }).catch(function () { hist.pop(); settle(); });
+    snooze(id).then(next).catch(function () { hist.pop(); settle(); });
   }
   function back() {
     if (busy || !hist.length) return false; busy = true; from = 'l';
     var d = hist.pop(); card.classList.add('out-r'); if (window.haptic) haptic(12);
-    var old = document.getElementById('hmUndo'); if (old) old.remove();
     snooze(d.id, true).then(function () { show(d); }).catch(function () { hist.push(d); settle(); }); return true;
   }
-  // свайп по картці: ← інша страва, → повернути попередню; дотик — відкрити рецепт (звичайне посилання)
+  function like() {                // 😋 — смакує: запам'ятовуємо й відкриваємо рецепт
+    if (busy) return; busy = true; card.classList.add('out-r');
+    var fd = new FormData(); fd.append('csrf', box.dataset.csrf); fd.append('id', box.dataset.id); fd.append('vote', 'up'); fd.append('src', 'home');
+    var go = function () { if (window.Turbo) Turbo.visit(card.href); else location.href = card.href; };
+    fetch('/recipe/vote', { method: 'POST', body: fd, credentials: 'same-origin' }).then(go, go);
+  }
+  // свайп по картці: ← не хочу (інша страва), → смачно (рецепт); «↺ Назад» — попередня; дотик — відкрити рецепт
   card.setAttribute('draggable', 'false'); img.setAttribute('draggable', 'false');
   swipe(box, {
     card: function (x) { return !busy && card.contains(x) ? card : null; },
-    top: function () { return card; }, emoji: ['🤔', '🙂'], btns: '#hmBtns',
-    back: function () { return hist.length > 0; },
+    top: function () { return card; }, emoji: ['🥲', '😋'], btns: '#hmBtns',
+    undo: back, canUndo: function () { return hist.length > 0 && !busy; },
     start: function () { try { localStorage.setItem('hm-swiped', '1'); } catch (e) {} box.classList.add('known'); },
-    done: function (c, d) { if (d === 'l') skip(true); else back(); }
+    done: function (c, d) { if (d === 'l') skip(true); else like(); }
   });
   try { if (localStorage.getItem('hm-swiped')) box.classList.add('known'); } catch (e) {}
 })();
