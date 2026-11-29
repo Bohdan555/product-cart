@@ -16,6 +16,7 @@
   var box = document.getElementById('hmPick'); if (!box || box._bound) return; box._bound = true;
   var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
   var card = box.querySelector('.hm-hero-card'), img = card.querySelector('img'), t = card.querySelector('.hm-hc-t');
+  card.classList.remove('out-l', 'out-r', 'in-l', 'in-r', 'drag'); card.style.transform = ''; card.style.removeProperty('--sx'); box.classList.remove('out');
   function snooze(id, undo) {
     var fd = new FormData(); fd.append('csrf', box.dataset.csrf); fd.append('id', id); if (undo) fd.append('undo', '1');
     return fetch('/dish/snooze', { method: 'POST', body: fd, credentials: 'same-origin' });
@@ -38,18 +39,20 @@
   function cur() { return { id: box.dataset.id, href: card.getAttribute('href'), photo: img.getAttribute('src'), title: t.querySelector('b').textContent,
     minutes: (t.querySelector('small').textContent.match(/\d+/) || [''])[0] }; }
   function next() { return fetch('/home/pick', { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(show); }
-  var hist = [];                  // що сховали (← / 🥲) — «↺ Назад» повертає
+  var HK = 'hm-hist', hist = [];  // що сховали (← / 🥲) — «↺ Назад» повертає; пам'ятаємо й після переходу на іншу сторінку
+  try { hist = JSON.parse(sessionStorage.getItem(HK) || '[]'); } catch (e) {}
+  function keep() { try { sessionStorage.setItem(HK, JSON.stringify(hist.slice(-20))); } catch (e) {} }
   function skip(swiped) {
     if (busy) return; busy = true; from = 'r';
     var id = box.dataset.id, was = cur(); if (swiped) card.classList.add('out-l'); else box.classList.add('out');
     if (window.haptic) haptic(12);
-    hist.push(was);
-    snooze(id).then(next).catch(function () { hist.pop(); settle(); });
+    hist.push(was); keep();
+    snooze(id).then(next).catch(function () { hist.pop(); keep(); settle(); });
   }
   function back() {
     if (busy || !hist.length) return false; busy = true; from = 'l';
-    var d = hist.pop(); card.classList.add('out-r'); if (window.haptic) haptic(12);
-    snooze(d.id, true).then(function () { show(d); }).catch(function () { hist.push(d); settle(); }); return true;
+    var d = hist.pop(); keep(); card.classList.add('out-r'); if (window.haptic) haptic(12);
+    snooze(d.id, true).then(function () { show(d); }).catch(function () { hist.push(d); keep(); settle(); }); return true;
   }
   function like() {                // 😋 — смакує: запам'ятовуємо й відкриваємо рецепт
     if (busy) return; busy = true; card.classList.add('out-r');

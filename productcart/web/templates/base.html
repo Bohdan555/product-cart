@@ -24,6 +24,15 @@
    o.card(target) → картка під пальцем або null · o.top() → поточна картка (для кнопок) · o.up — дозволити ↑
    o.emoji = ['🥲', '😋'] (←, →) · o.btns — селектор капсули (_swcap.html): [data-sw=l|r|back]
    o.undo() / o.canUndo() — «↺ Назад» · o.start(c) · o.move(c, dx, dy) · o.done(c, 'l'|'r'|'u') · o.tap(c) */
+// Перед тим як Turbo збереже знімок сторінки (щоб показати його по «←»), повертаємо картки на місце:
+// інакше картка, що відлетіла після 😋 / «Не хочу», у знімку лишається за екраном — «зникла картинка».
+document.addEventListener('turbo:before-cache', function () {
+  document.querySelectorAll('.sw-card:not(.gone), .wk-card, .hm-hero-card').forEach(function (c) {
+    c.classList.remove('out-l', 'out-r', 'out-u', 'drag', 'in-l', 'in-r'); c.style.transform = ''; c.style.removeProperty('--sx');
+  });
+  document.querySelectorAll('.hm-pick.out').forEach(function (x) { x.classList.remove('out'); });
+  document.querySelectorAll('.sw-cap').forEach(function (x) { x.style.removeProperty('--sx'); });
+});
 window.swipe = function (root, o) {
   o.api = { refresh: function () { refresh(); } };
   var s = null, lastDrag = 0, em = o.emoji || ['🥲', '😋'];

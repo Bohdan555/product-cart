@@ -25,5 +25,5 @@
 ## Як перевіряти
 - `pytest -q` (159 тестів).
 - Живий сайт / локально (перший аргумент — папка для знімків, другий — URL; за замовчуванням `http://localhost:8765`):
-  `tools/qa/smoke.js`, `swipe.js` (жести), `swipe_buttons.js` (капсула на 4 екранах, світла/темна), `cart_clear.js`, `recipe.js`, `cookmode.js` (покроковий режим і що читає голос).
+  `tools/qa/back_nav.js` (дія → інша сторінка → «←»: картки видно, «↺ Назад» пам'ятає), `tools/qa/smoke.js`, `swipe.js` (жести), `swipe_buttons.js` (капсула на 4 екранах, світла/темна), `cart_clear.js`, `recipe.js`, `cookmode.js` (покроковий режим і що читає голос).
 - Озвучка на проді: `curl -G https://my-product-cart-ua.vercel.app/tts --data-urlencode k=5 --data-urlencode rid=<id> --data-urlencode "t=<крок рецепта>"` → `audio/mpeg`.
