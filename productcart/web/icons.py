@@ -2,6 +2,10 @@
 from markupsafe import Markup
 
 ICONS = {
+    "x": '<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>',
+    "heart": '<path d="M12 20s-7-4.3-8.6-8.6C2.2 8.2 4.1 5 7.4 5c1.9 0 3.4 1 4.6 2.8C13.2 6 14.7 5 16.6 5c3.3 0 5.2 3.2 4 6.4C19 15.7 12 20 12 20z"/>',
+    "undo": '<path d="M9 13.5L4.5 9 9 4.5"/><path d="M4.5 9H15a5 5 0 0 1 0 10h-3.5"/>',
+    "shuffle": '<path d="M16 4.5h3.5V8M19.5 4.5L14 10M4.5 19.5L10 14M16 19.5h3.5V16M19.5 19.5l-15-15"/>',
     "pan": '<circle cx="10" cy="13" r="7" class="f"/><circle cx="10" cy="13" r="7"/><path d="M17 13h5"/><path d="M8 10.5c1-.8 2.4-.8 3.4 0"/>',
     "calendar": '<rect x="3.5" y="5" width="17" height="15" rx="4" class="f"/><rect x="3.5" y="5" width="17" height="15" rx="4"/><path d="M8 3v4M16 3v4M3.5 10h17"/><path d="M8 14h2M14 14h2M8 17h2"/>',
     "tag": '<path d="M3.5 12.2V5a1.5 1.5 0 0 1 1.5-1.5h7.2l8.3 8.3a1.5 1.5 0 0 1 0 2.1l-7.1 7.1a1.5 1.5 0 0 1-2.1 0z" class="f"/><path d="M3.5 12.2V5a1.5 1.5 0 0 1 1.5-1.5h7.2l8.3 8.3a1.5 1.5 0 0 1 0 2.1l-7.1 7.1a1.5 1.5 0 0 1-2.1 0z"/><circle cx="8.3" cy="8.3" r="1.5"/>',

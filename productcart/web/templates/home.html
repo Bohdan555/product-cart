@@ -10,11 +10,11 @@
   <span class="hm-hc-t"><small>Сьогодні радимо · {{ pick.minutes }} хв</small><b>{{ pick.title }}</b></span>
   <span class="hm-hc-b">Готувати</span>
 </a>
-<button type="button" class="hm-skip sr-only" id="hmSkip">Не хочу цю страву — показати іншу</button>
 </div>
+<div class="sw-btns" id="hmBtns"><button type="button" class="sw-btn l" data-sw="l" aria-label="Інша страва">{{ ic("shuffle") }}</button><button type="button" class="sw-btn r" data-sw="r" aria-label="Повернути попередню страву">{{ ic("undo") }}</button></div>
 <script>
 (function () {   // «Інша»: цю й схожі страви поки не пропонуємо (як 🥲 на картці) і показуємо наступну — без перезавантаження
-  var box = document.getElementById('hmPick'), b = document.getElementById('hmSkip'); if (!box || !b || b._bound) return; b._bound = true;
+  var box = document.getElementById('hmPick'); if (!box || box._bound) return; box._bound = true;
   var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
   var card = box.querySelector('.hm-hero-card'), img = card.querySelector('img'), t = card.querySelector('.hm-hc-t');
   function snooze(id, undo) {
@@ -33,7 +33,7 @@
     pre.src = d.photo;
   }
   function settle(fresh) {
-    card.classList.remove('out-l', 'out-r'); card.style.transform = ''; box.classList.remove('out'); b.disabled = false; busy = false;
+    card.classList.remove('out-l', 'out-r'); card.style.transform = ''; card.style.removeProperty('--sx'); box.classList.remove('out'); busy = false;
     if (fresh && !reduce) { card.classList.add('in-' + from); void card.offsetWidth; card.classList.remove('in-' + from); }
   }
   function cur() { return { id: box.dataset.id, href: card.getAttribute('href'), photo: img.getAttribute('src'), title: t.querySelector('b').textContent,
@@ -51,7 +51,7 @@
   var hist = [];                  // що сховали свайпом ← — свайп → повертає
   function skip(swiped) {
     if (busy) return; busy = true; from = 'r';
-    var id = box.dataset.id, was = cur(); b.disabled = true; if (swiped) card.classList.add('out-l'); else box.classList.add('out');
+    var id = box.dataset.id, was = cur(); if (swiped) card.classList.add('out-l'); else box.classList.add('out');
     if (window.haptic) haptic(12);
     hist.push(was);
     snooze(id).then(next).then(function () { toast(id); }).catch(function () { hist.pop(); settle(); });
@@ -62,20 +62,18 @@
     var old = document.getElementById('hmUndo'); if (old) old.remove();
     snooze(d.id, true).then(function () { show(d); }).catch(function () { hist.push(d); settle(); }); return true;
   }
-  b.onclick = function () { skip(false); };
   // свайп по картці: ← інша страва, → повернути попередню; дотик — відкрити рецепт (звичайне посилання)
   card.setAttribute('draggable', 'false'); img.setAttribute('draggable', 'false');
   swipe(box, {
     card: function (x) { return !busy && card.contains(x) ? card : null; },
+    top: function () { return card; }, emoji: ['🤔', '🙂'], btns: '#hmBtns',
     back: function () { return hist.length > 0; },
     start: function () { try { localStorage.setItem('hm-swiped', '1'); } catch (e) {} box.classList.add('known'); },
-    done: function (c, d) { if (d === 'l') skip(true); else back(); },
-    peek: { card: function () { return busy ? null : card; }, label: document.querySelector('.hm-hint'), known: function () { return box.classList.contains('known'); } }
+    done: function (c, d) { if (d === 'l') skip(true); else back(); }
   });
   try { if (localStorage.getItem('hm-swiped')) box.classList.add('known'); } catch (e) {}
 })();
 </script>
-<p class="sw-hint hm-hint" aria-hidden="true"><span class="l">← інша страва</span> · <span class="r">попередня →</span></p>
 <a class="hm-other" href="/today">{{ ic("mic", "sm") }} Підібрати з того, що є вдома</a>
 {% else %}
 <a class="hm-hero-card" href="/today">

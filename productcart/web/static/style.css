@@ -2361,19 +2361,44 @@ body:has(.rc-hero) .rc-act .cm-open{position:static;margin:0}
 .ct-empty .ct-e-t{font:700 22px/1.2 var(--display);margin:0 0 6px}
 .ct-empty .ct-e-s{color:var(--muted);margin:0 0 22px}
 .ct-empty .btn{min-height:48px;padding:0 24px;border-radius:999px}
-/* Підказка-анімація свайпу (поки ще не свайпали): картка з'їжджає ← і →, проступає 🥲/😋, у підказці світиться відповідний бік */
-@property --no{syntax:'<number>';inherits:true;initial-value:0}
-@property --yes{syntax:'<number>';inherits:true;initial-value:0}
-@keyframes sw-peek{0%,46%,92%,100%{transform:none;--no:0;--yes:0}
-  18%,30%{transform:translateX(-44px) rotate(-3deg);--no:.9;--yes:0}
-  64%,76%{transform:translateX(44px) rotate(3deg);--no:0;--yes:.9}}
-@keyframes sw-peek-l{0%,62%,86%,100%{transform:none;--no:0;--yes:0}22%,40%{transform:translateX(-44px) rotate(-3deg);--no:.9;--yes:0}
-  74%{transform:translateX(-10px);--no:0;--yes:0}}
-.sw-card.sw-peek,.wk-card.sw-peek,.hm-hero-card.sw-peek{animation:sw-peek 1.8s cubic-bezier(.45,0,.25,1)}
-.sw-card.sw-peek-l,.wk-card.sw-peek-l,.hm-hero-card.sw-peek-l{animation:sw-peek-l 1.8s cubic-bezier(.45,0,.25,1)}
-.sw-hint .l,.sw-hint .r,.wk-hint .l,.wk-hint .r{transition:color .25s,font-weight .25s}
-@keyframes sw-lit-l{0%,8%,52%,100%{color:inherit}18%,40%{color:var(--ink)}}
-@keyframes sw-lit-r{0%,50%,96%,100%{color:inherit}64%,84%{color:var(--ink)}}
-.sw-peek .l,.sw-peek-l .l{animation:sw-lit-l 1.8s ease}
-.sw-peek .r{animation:sw-lit-r 1.8s ease}
-@media (prefers-reduced-motion:reduce){.sw-peek,.sw-peek-l,.sw-peek .l,.sw-peek .r{animation:none!important}}
+/* Свайп «як у Тіндері» (варіант B): емодзі й відтінок на фото + круглі кнопки під карткою, що реагують на тягнення.
+   --sx: −1…1 — куди й наскільки тягнуть (ставить window.swipe на картку й на блок кнопок). */
+.sw-fx{position:absolute;inset:0;z-index:6;pointer-events:none;border-radius:inherit;overflow:hidden}
+.sw-tint{position:absolute;inset:0}
+.sw-tint.l{background:#FF4A5E;opacity:calc(max(0, var(--sx, 0) * -1) * .22)}
+.sw-tint.r{background:#34C759;opacity:calc(max(0, var(--sx, 0)) * .22)}
+.sw-e{position:absolute;top:18px;font-size:76px;line-height:1;filter:drop-shadow(0 8px 18px rgba(0,0,0,.35))}
+.sw-e.r{left:20px;opacity:min(1, max(0, var(--sx, 0)) * 1.8);transform:rotate(-14deg) scale(calc(.55 + .45 * min(1, max(0, var(--sx, 0)) * 1.4)))}
+.sw-e.l{right:20px;opacity:min(1, max(0, var(--sx, 0) * -1) * 1.8);transform:rotate(14deg) scale(calc(.55 + .45 * min(1, max(0, var(--sx, 0) * -1) * 1.4)))}
+.sw-btns{--sx:0;display:flex;justify-content:center;align-items:center;gap:26px;margin:14px 0 4px;position:relative;z-index:3}
+.sw-btns[hidden]{display:none}
+.sw-btn{--p:0;--k:#34C759;width:62px;height:62px;border-radius:50%;border:0;padding:0;display:grid;place-items:center;cursor:pointer;
+  background:color-mix(in srgb, var(--k) calc(var(--p) * 100%), var(--card));color:color-mix(in srgb, #fff calc(var(--p) * 100%), var(--k));
+  box-shadow:0 10px 24px -12px rgba(0,0,0,.45),0 0 0 1px var(--line);transform:scale(calc(1 + var(--p) * .18));
+  transition:transform .12s ease,background-color .12s ease,color .12s ease,opacity .2s}
+.sw-btn .ico{width:28px;height:28px;stroke-width:2.6}
+.sw-btn.l{--k:#FF3B4F;--p:max(0, var(--sx) * -1)}
+.sw-btn.r{--p:max(0, var(--sx))}
+.sw-btn.r .ico{fill:currentColor}
+#hmBtns .sw-btn.r .ico,#wkBtns .sw-btn.r .ico{fill:none}
+#hmBtns .sw-btn.l,#wkBtns .sw-btn.l{--k:#D99A1E}
+#hmBtns .sw-btn.r,#wkBtns .sw-btn.r{--k:#1D3B2F}
+.sw-btn.s{width:46px;height:46px;font:700 20px/1 var(--body);--k:#8E8E93}
+.sw-btn:active:not(:disabled){transform:scale(.92)}
+.sw-btn:disabled{opacity:.35;cursor:default}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) #hmBtns .sw-btn.r,:root:not([data-theme=light]) #wkBtns .sw-btn.r{--k:#D4B37A}}
+@media (prefers-reduced-motion:reduce){.sw-btn{transition:none}}
+.sw-card .td-price{margin-bottom:24px}
+.hm-pick+.sw-btns{margin-top:12px}
+.sw-card>.sw-fx,.wk-card>.sw-fx,.hm-hero-card>.sw-fx{position:absolute;inset:0;margin:0;z-index:6}
+/* висоти карток — щоб кнопки під карткою не ховались під нижнє меню / «Що купити» (iPhone 13: 664 px) */
+.sw-deck .sw-card:not(.ts-card),body:not(.sw-known) .sw-deck .sw-card:not(.ts-card){height:max(280px,calc(100dvh - 452px - env(safe-area-inset-bottom,0px)))}
+.hm-pick .hm-hero-card,.hm-pick:not(.known) .hm-hero-card{height:max(260px,calc(100dvh - 520px - env(safe-area-inset-bottom)))}
+.wk-reel .wk-card{height:max(270px,calc(100dvh - 540px - env(safe-area-inset-bottom)))}
+#dkBtns{margin-top:2px}
+.sw-deck .sw-card:not(.ts-card),body:not(.sw-known) .sw-deck .sw-card:not(.ts-card){height:max(250px,calc(100dvh - 406px - env(safe-area-inset-bottom,0px)))}
+.wk-reel .wk-card{height:max(250px,calc(100dvh - 392px - env(safe-area-inset-bottom)))}
+.wk-reel .wk-card .eat-t{bottom:40px}
+#wkBtns{margin-top:-34px}
+.sw-deck .sw-card:not(.ts-card),body:not(.sw-known) .sw-deck .sw-card:not(.ts-card){height:max(240px,calc(100dvh - 424px - env(safe-area-inset-bottom,0px)))}
+.wk-reel .wk-card{height:max(240px,calc(100dvh - 410px - env(safe-area-inset-bottom)))}

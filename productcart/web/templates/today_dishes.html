@@ -15,9 +15,6 @@
   <article class="td-dish sw-card{% if d.id not in photos %} nophoto{% endif %}" data-dish="{{ d.id }}" data-sim="{{ sim.get(d.id, [])|join(',') }}" data-href="/today/dish/{{ d.id }}?{{ qs }}&amp;meal={{ meal }}" style="--c:var(--{{ PAL[i % 6] }})"{% if i > 1 %} hidden{% endif %}>
     <div class="td-ph">
       {% if d.id in photos %}<img src="{{ photos[d.id] }}" alt="" {% if i > 1 %}loading="lazy"{% endif %} draggable="false">{% else %}<span class="e" aria-hidden="true">{{ d.emoji }}</span>{% endif %}
-      <span class="sw-stamp no" aria-hidden="true">🥲</span><span class="sw-stamp yes" aria-hidden="true">😋</span>
-      <button type="button" class="sw-b no" aria-label="Не подобається — більше не показувати">🥲</button>
-      <a class="sw-b yes" href="/today/dish/{{ d.id }}?{{ qs }}&amp;meal={{ meal }}" aria-label="Готую: {{ d.title }}">😋</a>
     </div>
     <b class="t">{{ d.title }}</b>
     <div class="td-meta">
@@ -29,11 +26,11 @@
     {% else %}<p class="td-need">Нічого не треба купувати</p>{% endif %}
   </article>
 {% endmacro %}
-<p class="sw-hint dk-hint" aria-hidden="true"><span class="l">← не моє</span> · <span class="r">готую →</span></p>
 <div class="sw-deck" id="swDeck" data-csrf="{{ user.csrf if user else '' }}" aria-live="polite">
   {% for o in opts %}{{ card(o, loop.index0) }}{% endfor %}
   <div class="sw-end card" id="swEnd" hidden><b>Це всі страви для цього набору</b><a class="btn" href="/today?{{ qs }}">Змінити продукти чи час</a></div>
 </div>
+<div class="sw-btns" id="dkBtns"><button type="button" class="sw-btn l" data-sw="l" aria-label="Не моє — поки не показувати">{{ ic("x") }}</button><button type="button" class="sw-btn r" data-sw="r" aria-label="Готую — відкрити рецепт">{{ ic("heart") }}</button></div>
 <script>try { localStorage.setItem('saw-dishes', '1'); } catch (e) {}</script>
 <script>
 (function () {
@@ -43,7 +40,7 @@
   function top() { return cards()[0]; }
   function layout() {
     var cs = cards();
-    cs.forEach(function (c, i) { c.classList.remove('out-r', 'out-l', 'out-u', 'drag'); c.hidden = i > 1; c.classList.toggle('next', i === 1); c.style.transform = ''; c.setAttribute('aria-hidden', i ? 'true' : 'false'); });
+    cs.forEach(function (c, i) { c.classList.remove('out-r', 'out-l', 'out-u', 'drag'); c.style.removeProperty('--sx'); c.hidden = i > 1; c.classList.toggle('next', i === 1); c.style.transform = ''; c.setAttribute('aria-hidden', i ? 'true' : 'false'); });
     if (cs[1]) { var im = cs[1].querySelector('img'); if (im) im.removeAttribute('loading'); }
     document.getElementById('swEnd').hidden = cs.length > 0;
   }
@@ -78,18 +75,15 @@
     layout();                                  // наступна картка — одразу зверху, можна гортати не чекаючи
     setTimeout(function () { c.remove(); c.style.transform = ''; undoToast(c); }, reduce ? 0 : 260);
   }
-  deck.addEventListener('click', function (e) {
-    var b = e.target.closest('.sw-b'); if (!b || !top() || !top().contains(b)) return;
-    e.preventDefault(); out(b.classList.contains('yes') ? 1 : -1);
-  });
   // перетягування пальцем: картка нахиляється й показує «Не моє» / «Готую»; дотик — лише відкрити рецепт
   swipe(deck, {
-    card: function (t) { var c = top(); return c && c.contains(t) && !t.closest('.sw-b') && !c.classList.contains('out-r') ? c : null; },
+    card: function (t) { var c = top(); return c && c.contains(t) && !c.classList.contains('out-r') ? c : null; },
+    top: function () { var c = top(); return c && !c.classList.contains('out-r') ? c : null; },
+    emoji: ['🥲', '😋'], btns: '#dkBtns',
     start: function () { try { localStorage.setItem('sw-swiped', '1'); } catch (err) {} deck.classList.add('known'); document.body.classList.add('sw-known'); },
     move: function (c, dx) { c.style.setProperty('--no', Math.max(0, Math.min(1, -dx / 90))); c.style.setProperty('--yes', Math.max(0, Math.min(1, dx / 90))); },
     done: function (c, d) { out(d === 'r' ? 1 : -1); },
-    tap: open,
-    peek: { card: top, label: document.querySelector('.dk-hint'), known: function () { return deck.classList.contains('known'); } }
+    tap: open
   });
   try { if (localStorage.getItem('sw-swiped')) { deck.classList.add('known'); document.body.classList.add('sw-known'); } } catch (e) {}
   layout();

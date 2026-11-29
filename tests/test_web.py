@@ -697,7 +697,7 @@ def test_today_flow_guest_and_user(client):
     assert "Що є" in page and 'id="hvIn"' in page and 'id="hvMic"' in page and "Часто є вдома" not in page
     r = client.get("/today/dishes", params={"have": "eggs,cheese,pepper,onion", "t": "30", "n": "2", "meal": "dinner"})
     assert r.status_code == 200 and "Омлет з перцем і сиром" in r.text and "✓ Є все" in r.text and "Демо-ціни" in r.text
-    assert r.text.count('class="td-dish sw-card') >= 6 and 'class="sw-b no"' in r.text and 'class="sw-b yes"' in r.text   # одна картка зі свайпом
+    assert r.text.count('class="td-dish sw-card') >= 6 and 'data-sw="l"' in r.text and 'data-sw="r"' in r.text   # одна картка зі свайпом
     assert "Сніданок" in r.text and "Салат" in r.text and "meal=breakfast" in r.text
     assert "Скажіть, що є вдома" in client.get("/today").text
     mw = client.get("/today/dishes", params={"have": "eggs", "t": "60", "n": "2", "meal": "breakfast", "k": "microwave"}).text
@@ -1127,7 +1127,7 @@ def test_tastes_swipe_saves_and_filters(client):
     """Свайп-анкета: 😋 — страви з продуктом вище, 🥲 — страв з ним не пропонуємо; гість теж може."""
     from productcart import menu, tastes
     page = client.get("/tastes").text
-    assert page.count('class="td-dish sw-card ts-card') == len(tastes.CARDS) and 'data-a="skip"' in page
+    assert page.count('class="td-dish sw-card ts-card') == len(tastes.CARDS) and 'data-sw="u"' in page
     token = register(client)
     assert "/tastes?next=/" in client.get("/").text                     # на головній — запрошення, поки не свайпав
     r = client.post("/tastes", data={"csrf": token, "like": ["chicken", "potato"], "no": ["liver", "fish"], "skip": ["tofu"]})

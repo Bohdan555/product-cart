@@ -18,23 +18,44 @@
 <script src="/static/vendor/turbo-8.0.12.js" defer></script>
 <script src="/static/ui.js?v={{ js_v }}" defer></script>
 <script>
-/* Спільний свайп карток (головна, тиждень, колода страв, анкета). Напрямок фіксуємо за першими 10 px руху;
-   рахується і довгий свайп (28% ширини), і швидкий «змах» пальцем. Не спрацював — картка плавно вертається.
-   o.card(target) → картка або null · o.up — дозволити ↑ · o.back(c) — чи є куди → (інакше пружинить)
-   o.start(c) · o.move(c, dx, dy) · o.done(c, 'l'|'r'|'u') · o.tap(c) — дотик без руху */
+/* Спільний свайп карток «як у Тіндері» (головна, тиждень, колода страв, анкета).
+   Тягнеш — картка нахиляється, на фото проступає емодзі й відтінок, а кнопка того боку під карткою росте й зафарбовується.
+   Напрямок фіксуємо за першими 10 px; рахується і довгий свайп (28% ширини), і швидкий змах. Не дотягнув — картка вертається.
+   o.card(target) → картка під пальцем або null · o.top() → поточна картка (для кнопок) · o.up — дозволити ↑
+   o.back(c) — чи є куди → (інакше пружинить, кнопка → неактивна) · o.emoji = ['🥲', '😋'] (←, →)
+   o.btns — селектор блоку кнопок [data-sw=l|r|u] · o.start(c) · o.move(c, dx, dy) · o.done(c, 'l'|'r'|'u') · o.tap(c) */
 window.swipe = function (root, o) {
-  var s = null, lastDrag = 0;
+  var s = null, lastDrag = 0, em = o.emoji || ['🥲', '😋'];
+  function btns() { return o.btns ? document.querySelector(o.btns) : null; }
+  function fx(c) {               // емодзі й відтінок на фото — додаємо в картку один раз
+    if (!c || c.querySelector(':scope > .sw-fx')) return;
+    var f = document.createElement('span'); f.className = 'sw-fx'; f.setAttribute('aria-hidden', 'true');
+    f.innerHTML = '<i class="sw-tint l"></i><i class="sw-tint r"></i><b class="sw-e l"></b><b class="sw-e r"></b>';
+    f.querySelector('.sw-e.l').textContent = em[0]; f.querySelector('.sw-e.r').textContent = em[1];
+    c.appendChild(f);
+  }
+  function lean(c, k) { if (c) c.style.setProperty('--sx', k); var b = btns(); if (b) b.style.setProperty('--sx', k); }
   function paint() {
     s.raf = 0; var c = s.c, d = s.dx, up = 0;
     if (s.axis === 'x' && d > 0 && o.back && !o.back(c)) d *= .25;
     if (s.axis === 'y') { up = Math.min(0, s.dy); d = 0; }
     c.style.transform = 'translate(' + d + 'px,' + up + 'px) rotate(' + d / 20 + 'deg)';
+    lean(c, Math.max(-1, Math.min(1, d / 110)).toFixed(3));
     if (o.move) o.move(c, d, up);
   }
-  function reset(c) { c.classList.remove('drag'); c.style.transform = ''; if (o.move) o.move(c, 0, 0); }
+  function reset(c) { c.classList.remove('drag'); c.style.transform = ''; lean(c, 0); if (o.move) o.move(c, 0, 0); }
+  function refresh() {           // → неактивна, коли повертати нічого
+    var b = btns(); if (!b) return; var c = o.top && o.top(), r = b.querySelector('[data-sw=r]');
+    b.hidden = !c;
+    if (r && o.back) { var ok = !!c && o.back(c); r.disabled = !ok; r.setAttribute('aria-disabled', ok ? 'false' : 'true'); }
+  }
+  function go(c, dir) { lastDrag = Date.now(); lean(c, dir === 'l' ? -1 : dir === 'r' ? 1 : 0);
+    setTimeout(function () { var b = btns(); if (b) b.style.setProperty('--sx', 0); }, 260);
+    o.done(c, dir); setTimeout(refresh, 450); setTimeout(refresh, 1500); }
   root.addEventListener('pointerdown', function (e) {
     if (!e.isPrimary || e.button > 0) return;
     var c = o.card(e.target); if (!c) { s = null; return; }
+    fx(c);
     s = { c: c, id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0, axis: null, vx: 0, vy: 0, lx: e.clientX, ly: e.clientY, lt: e.timeStamp, t0: e.timeStamp, raf: 0 };
   });
   root.addEventListener('pointermove', function (e) {
@@ -58,13 +79,13 @@ window.swipe = function (root, o) {
     if (t.raf) cancelAnimationFrame(t.raf);
     if (!t.axis) { if (o.tap) o.tap(t.c, e); return; }
     lastDrag = Date.now();
-    var w = t.c.offsetWidth || 320, far = Math.min(110, w * .28), dir = null, quick = e.timeStamp - t.t0 < 260;   // короткий змах рахуємо й за часом — події руху телефон може «склеїти»
+    var w = t.c.offsetWidth || 320, far = Math.min(110, w * .28), dir = null, quick = e.timeStamp - t.t0 < 260;   // короткий змах рахуємо й за часом
     if (t.axis === 'x') {
       var fl = Math.abs(t.dx) > 30 && (Math.abs(t.vx) > .4 || quick);
       if (t.dx < 0 && (t.dx < -far || fl && t.vx < 0)) dir = 'l';
       else if (t.dx > 0 && (t.dx > far || fl && t.vx > 0) && (!o.back || o.back(t.c))) dir = 'r';
     } else if (t.dy < -far || t.dy < -30 && (t.vy < -.4 || quick)) dir = 'u';
-    if (dir) { t.c.classList.remove('drag'); o.done(t.c, dir); } else reset(t.c);
+    if (dir) { t.c.classList.remove('drag'); go(t.c, dir); } else reset(t.c);
   });
   root.addEventListener('pointercancel', function (e) {
     if (!s || e.pointerId !== s.id) return; var t = s; s = null; if (t.raf) cancelAnimationFrame(t.raf); reset(t.c);
@@ -73,21 +94,16 @@ window.swipe = function (root, o) {
     if (Date.now() - lastDrag < 400) { e.preventDefault(); e.stopImmediatePropagation(); }
   }, true);
   root.addEventListener('dragstart', function (e) { e.preventDefault(); });   // браузер не «тягне» фото/посилання
-  // Підказка-анімація, поки людина ще не свайпала: картка злегка з'їжджає ← і →, підсвічується відповідна частина підказки.
-  // o.peek = { card() → картка, label → елемент підказки, known() → вже свайпали }; без «назад» — лише ←. До 3 разів, після дотику — більше ні.
-  var P = o.peek; if (!P || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
-  var times = 0, tm = 0, cur = null, cls = 'sw-peek';
-  function stop() { clearTimeout(tm); if (cur) cur.classList.remove(cls); if (P.label) P.label.classList.remove(cls); cur = null; }
-  function play() {
-    if (!root.isConnected || P.known() || times >= 3 || s) return;
-    if (document.hidden) { tm = setTimeout(play, 2000); return; }
-    cur = P.card(); if (!cur) return; times++;
-    cls = o.back && !o.back(cur) ? 'sw-peek-l' : 'sw-peek';        // назад нікуди — показуємо лише ←
-    cur.classList.add(cls); if (P.label) P.label.classList.add(cls);
-    tm = setTimeout(function () { stop(); tm = setTimeout(play, 5000); }, 1900);
+  if (o.btns) {                  // кнопки під карткою (делегування — блок може перемальовуватись)
+    document.addEventListener('click', function (e) {
+      var b = e.target.closest(o.btns + ' [data-sw]'); if (!b || !root.isConnected || b.disabled) return;
+      var c = o.top && o.top(); if (!c) return;
+      e.preventDefault(); fx(c); if (window.haptic) haptic(12); go(c, b.dataset.sw);
+    });
+    if (window.MutationObserver) new MutationObserver(function () { if (!refresh._q) { refresh._q = 1; requestAnimationFrame(function () { refresh._q = 0; refresh(); }); } })
+      .observe(root, { subtree: true, childList: true, attributes: true, attributeFilter: ['hidden', 'class'] });
+    refresh();
   }
-  root.addEventListener('pointerdown', function () { stop(); times = 3; }, true);
-  tm = setTimeout(play, 900);
 };
 </script>
 <script>

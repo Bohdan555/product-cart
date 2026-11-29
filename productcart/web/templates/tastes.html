@@ -8,7 +8,6 @@
   <article class="td-dish sw-card ts-card{% if not c.photo %} nophoto{% endif %}" data-id="{{ c.id }}" style="--c:var(--{{ ['p-citrus','p-tomato','p-basil','p-plum','p-sky','p-berry'][loop.index0 % 6] }})"{% if loop.index0 > 1 %} hidden{% endif %}>
     <div class="td-ph">
       {% if c.photo %}<img src="{{ c.photo }}" alt="" {% if loop.index0 > 1 %}loading="lazy"{% endif %} draggable="false">{% else %}<span class="e" aria-hidden="true">{{ c.emoji }}</span>{% endif %}
-      <span class="sw-stamp no" aria-hidden="true">🥲</span><span class="sw-stamp yes" aria-hidden="true">😋</span>
     </div>
     <b class="t">{{ c.title }}</b>
     <p class="ts-n"></p>
@@ -21,12 +20,7 @@
     <a class="btn" href="{{ next_url }}">Готово</a>
   </div>
 </div>
-<p class="sw-hint ts-hint" aria-hidden="true"><span class="l">← не їм</span> · ↑ не знаю · <span class="r">смакує →</span></p>
-<div class="ts-acts sr-only" id="tsActs">
-  <button type="button" class="ts-b no" data-a="no" aria-label="Не їм">🥲</button>
-  <button type="button" class="ts-b skip" data-a="skip">Не знаю</button>
-  <button type="button" class="ts-b yes" data-a="like" aria-label="Смакує">😋</button>
-</div>
+<div class="sw-btns" id="tsBtns"><button type="button" class="sw-btn l" data-sw="l" aria-label="Не їм">{{ ic("x") }}</button><button type="button" class="sw-btn s" data-sw="u" aria-label="Не знаю">?</button><button type="button" class="sw-btn r" data-sw="r" aria-label="Смакує">{{ ic("heart") }}</button></div>
 <script>
 (function () {
   var deck = document.getElementById('tsDeck'); if (!deck || deck._bound) return; deck._bound = true;
@@ -36,12 +30,12 @@
   function top() { return cards()[0]; }
   function layout() {
     var cs = cards();
-    cs.forEach(function (c, i) { c.classList.remove('out-r', 'out-l', 'out-u', 'drag'); c.hidden = i > 1; c.classList.toggle('next', i === 1); c.style.transform = ''; c.setAttribute('aria-hidden', i ? 'true' : 'false');
+    cs.forEach(function (c, i) { c.classList.remove('out-r', 'out-l', 'out-u', 'drag'); c.style.removeProperty('--sx'); c.hidden = i > 1; c.classList.toggle('next', i === 1); c.style.transform = ''; c.setAttribute('aria-hidden', i ? 'true' : 'false');
       c.querySelector('.ts-n').textContent = (done + 1) + ' з ' + total; });
     if (cs[1]) { var im = cs[1].querySelector('img'); if (im) im.removeAttribute('loading'); }
     document.getElementById('tsBar').style.width = (done / total * 100) + '%';
     if (!cs.length) {
-      document.getElementById('tsEnd').hidden = false; document.getElementById('tsActs').hidden = true;
+      document.getElementById('tsEnd').hidden = false;
       document.getElementById('tsSum').textContent = '😋 смакує: ' + n.like + ' · 🥲 не їм: ' + n.no;
       if (window.celebrate && !reduce) celebrate();
     }
@@ -58,15 +52,14 @@
     layout();                                   // наступна картка — одразу зверху, можна гортати не чекаючи
     setTimeout(function () { c.remove(); }, reduce ? 0 : 260);
   }
-  document.getElementById('tsActs').addEventListener('click', function (e) { var b = e.target.closest('[data-a]'); if (b) answer(b.dataset.a); });
   function known() { try { localStorage.setItem('ts-swiped', '1'); } catch (err) {} deck.classList.add('known'); }
   swipe(deck, {
     up: true,
     card: function (t) { var c = top(); return c && c.contains(t) ? c : null; },
+    top: top, emoji: ['🥲', '😋'], btns: '#tsBtns',
     start: known,
     move: function (c, dx) { c.style.setProperty('--no', Math.max(0, Math.min(1, -dx / 90))); c.style.setProperty('--yes', Math.max(0, Math.min(1, dx / 90))); },
-    done: function (c, d) { answer(d === 'r' ? 'like' : d === 'l' ? 'no' : 'skip'); },
-    peek: { card: top, label: document.querySelector('.ts-hint'), known: function () { return deck.classList.contains('known'); } }
+    done: function (c, d) { answer(d === 'r' ? 'like' : d === 'l' ? 'no' : 'skip'); }
   });
   document.addEventListener('keydown', function (e) { if (e.key === 'ArrowRight') answer('like'); else if (e.key === 'ArrowLeft') answer('no'); else if (e.key === 'ArrowDown') answer('skip'); });
   // фото наступних карток — заздалегідь, щоб гортання було миттєвим
