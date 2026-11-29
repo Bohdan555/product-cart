@@ -12,8 +12,13 @@
   {% for k, v in (cart_hidden or {}).items() %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
   <h2>У вашому кошику вже {{ had }} {{ plural(had, 'товар', 'товари', 'товарів') }}</h2>
   {% if sample %}<p class="hint">{{ sample|join(', ') }}{% if had > sample|length %} та інші{% endif %}</p>{% endif %}
-  <p>Додамо ще {{ wanted }} {{ plural(wanted, 'позицію', 'позиції', 'позицій') }}, нічого не видаляючи.</p>
+  {% if wanted %}
+  <p>Додамо ще {{ wanted }} {{ plural(wanted, 'позицію', 'позиції', 'позицій') }}, нічого не видаляючи.{% if dup %} {{ dup }} {{ plural(dup, 'товар', 'товари', 'товарів') }} зі списку вже в кошику — їх не дублюємо.{% endif %}</p>
   <div class="row"><button class="btn" type="submit" id="go">Додати до кошика</button><a class="btn alt" href="/buy">Скасувати</a></div>
+  {% else %}
+  <p>Усе зі списку вже в кошику — додавати нічого не треба.</p>
+  <div class="row"><a class="btn" href="/silpo/cart">До кошика й оплати</a></div>
+  {% endif %}
 </form>
 
 {% else %}

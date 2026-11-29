@@ -3,6 +3,18 @@
 {% block hback %}<a class="td-back hback" href="/today/dishes?{{ qs }}{% if meal %}&amp;meal={{ meal }}{% endif %}" aria-label="Назад">←</a>{% endblock %}
 {% block body %}
 {% set d = o.dish %}
+{% set cartbtn %}{% if o.lines %}
+  {% if user and link and not is_demo %}
+  <form method="post" action="/today/cart" data-turbo="false">
+    <input type="hidden" name="csrf" value="{{ user.csrf }}"><input type="hidden" name="id" value="{{ d.id }}">
+    <input type="hidden" name="have" value="{{ have|join(',') }}"><input type="hidden" name="n" value="{{ n }}"><input type="hidden" name="need" value="{{ need|join(',') }}">
+    <button type="submit" class="btn td-cart">{{ ic("cart", "mid") }}<span>Додати {{ o.lines|length }} в кошик «Сільпо» · {{ uah(o.buy_cost|round) }}</span></button>
+  </form>
+  {% else %}
+  <a class="td-gate-link" href="{{ '/silpo' if user else '/register' }}">{{ ic("store", "sm") }} Реальні ціни в «Сільпо» →</a>
+  {% endif %}
+{% endif %}
+{% endset %}
 <section class="rc-hero{% if d.id not in photos %} nophoto{% endif %}">
   {% if d.id in photos %}<img src="{{ photos[d.id] }}" alt="">{% else %}<span class="e" aria-hidden="true">{{ d.emoji }}</span>{% endif %}
   <h1>{{ d.title }}</h1>
@@ -22,23 +34,13 @@
   {% for x in d.recipe.extras %}<div class="td-li"><span>{{ name_visual(x).emoji }} {{ x }}</span><span class="td-home soft">без ціни</span></div>{% endfor %}
 </div>
 
-{% if o.lines %}
-  {% if user and link and not is_demo %}
-  <form method="post" action="/today/cart" data-turbo="false">
-    <input type="hidden" name="csrf" value="{{ user.csrf }}"><input type="hidden" name="id" value="{{ d.id }}">
-    <input type="hidden" name="have" value="{{ have|join(',') }}"><input type="hidden" name="n" value="{{ n }}"><input type="hidden" name="need" value="{{ need|join(',') }}">
-    <button type="submit" class="btn td-cart">{{ ic("cart", "mid") }}<span>Додати {{ o.lines|length }} в кошик «Сільпо» · {{ uah(o.buy_cost|round) }}</span></button>
-  </form>
-  {% else %}
-  <a class="td-gate-link" href="{{ '/silpo' if user else '/register' }}">{{ ic("store", "sm") }} Реальні ціни в «Сільпо» →</a>
-  {% endif %}
-{% endif %}
+{% if not d.recipe.steps %}{{ cartbtn }}{% endif %}
 
 {% if d.recipe.steps %}
 <h2 class="td-h">Як готувати</h2>
 <ol class="td-steps">{% for s in d.recipe.steps %}<li>{{ s }}</li>{% endfor %}</ol>
 {% set ns = namespace(ings=[]) %}{% for k, q in d.ingredients.items() %}{% set ns.ings = ns.ings + [name_visual(ingredients[k][0]).emoji ~ ' ' ~ ingredients[k][0] ~ ' — ' ~ fmt_qty(q, ingredients[k][1])] %}{% endfor %}{% for x in d.recipe.extras %}{% set ns.ings = ns.ings + [name_visual(x).emoji ~ ' ' ~ x] %}{% endfor %}
-{% from "_cookmode.html" import cookmode with context %}{{ cookmode(d.title, d.recipe.steps, ns.ings) }}
+{% from "_cookmode.html" import cookmode with context %}<div class="rc-act">{{ cookmode(d.title, d.recipe.steps, ns.ings) }}{{ cartbtn }}</div>{# одна головна дія + тихе «в кошик» під нею — разом унизу #}
 {% endif %}
 
 <div class="rc-vote" id="cmVote"{% if d.recipe.steps %} hidden{% endif %}>{% from "_vote.html" import vote with context %}{{ vote(d.id, p, user) }}</div>

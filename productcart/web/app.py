@@ -2026,8 +2026,19 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
                 if not form.get("confirm"):
                     cart = await silpo_cart.current_cart(call)
                     if cart and cart.count:
+                        # те, що вже лежить у кошику, вдруге не кладемо (повторне «Замовити» не подвоює кошик)
+                        dup = [w for w in wants if w.product_id and str(w.product_id) in cart.names]
+                        fresh = [w for w in wants if w not in dup]
                         sample = [n for n in cart.names.values() if n][:5]
-                        return render(request, "cart.html", u, confirm=True, had=cart.count, sample=sample, **ctx)
+                        return render(request, "cart.html", u, confirm=True, had=cart.count, sample=sample,
+                                      **{**ctx, "wanted": len(fresh), "dup": len(dup),
+                                         "cart_hidden": {**(ctx.get("cart_hidden") or {}),
+                                                         "incart": ",".join(str(w.product_id) for w in dup)}})
+                else:
+                    skip = set(filter(None, str(form.get("incart", "")).split(",")))
+                    wants = [w for w in wants if not (w.product_id and str(w.product_id) in skip)]
+                    if not wants:
+                        return go("/silpo/cart")
                 branch = None
                 if stores:   # магазин для самовивозу, якщо кошика ще немає: найближчий, з координатами
                     branch = dict(stores[0])

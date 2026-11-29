@@ -35,7 +35,7 @@ window.swipe = function (root, o) {
   root.addEventListener('pointerdown', function (e) {
     if (!e.isPrimary || e.button > 0) return;
     var c = o.card(e.target); if (!c) { s = null; return; }
-    s = { c: c, id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0, axis: null, vx: 0, vy: 0, lx: e.clientX, ly: e.clientY, lt: e.timeStamp, raf: 0 };
+    s = { c: c, id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0, axis: null, vx: 0, vy: 0, lx: e.clientX, ly: e.clientY, lt: e.timeStamp, t0: e.timeStamp, raf: 0 };
   });
   root.addEventListener('pointermove', function (e) {
     if (!s || e.pointerId !== s.id) return;
@@ -58,12 +58,12 @@ window.swipe = function (root, o) {
     if (t.raf) cancelAnimationFrame(t.raf);
     if (!t.axis) { if (o.tap) o.tap(t.c, e); return; }
     lastDrag = Date.now();
-    var w = t.c.offsetWidth || 320, far = Math.min(110, w * .28), dir = null;
+    var w = t.c.offsetWidth || 320, far = Math.min(110, w * .28), dir = null, quick = e.timeStamp - t.t0 < 260;   // короткий змах рахуємо й за часом — події руху телефон може «склеїти»
     if (t.axis === 'x') {
-      var fl = Math.abs(t.vx) > .5 && Math.abs(t.dx) > 30;
+      var fl = Math.abs(t.dx) > 30 && (Math.abs(t.vx) > .4 || quick);
       if (t.dx < 0 && (t.dx < -far || fl && t.vx < 0)) dir = 'l';
       else if (t.dx > 0 && (t.dx > far || fl && t.vx > 0) && (!o.back || o.back(t.c))) dir = 'r';
-    } else if (t.dy < -far || t.vy < -.5 && t.dy < -30) dir = 'u';
+    } else if (t.dy < -far || t.dy < -30 && (t.vy < -.4 || quick)) dir = 'u';
     if (dir) { t.c.classList.remove('drag'); o.done(t.c, dir); } else reset(t.c);
   });
   root.addEventListener('pointercancel', function (e) {
