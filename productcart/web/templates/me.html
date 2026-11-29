@@ -28,7 +28,7 @@
 {% for k in p.kitchen %}{% if k in kitchen %}{% set ns.k = ns.k + [kitchen[k]|lower] %}{% endif %}{% endfor %}
 {% set diets_txt = ns.d|join(', ') %}{% set kit_txt = ns.k|join(', ') or "усе, що є" %}
 <nav class="me-tiles" aria-label="Налаштування">
-  {{ tile("/tastes?next=/me", "taste", "Смаки", ("смакує " ~ nl ~ " · не їм " ~ p.food_dislikes|length) if p.tastes_seen else "свайпнути продукти") }}
+  {{ tile("/tastes?next=/me", "taste", "Смаки", ("смакує " ~ nl ~ " · не їм " ~ p.food_dislikes|length) if (p.tastes_seen or p.food_likes or p.food_dislikes) else "свайпнути продукти") }}
   {{ tile("/profile#family" if user else "/register", "family", p.household ~ " " ~ plural(p.household, 'людина', 'людини', 'людей'), "до " ~ p.max_minutes ~ " хв") }}
   {{ tile("/profile#dietsH" if user else "/register", "block", "Обмеження", diets_txt if user and p.diets else "немає") }}
   {{ tile("/profile#kitchenH" if user else "/register", "stove", "Кухня", kit_txt if p.kitchen else "усе, що є") }}

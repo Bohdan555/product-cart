@@ -34,7 +34,7 @@ from ..render import CHAIN_NAMES, uah
 from ..sources import demo, silpo, silpo_cart
 from starlette.background import BackgroundTask, BackgroundTasks
 
-from . import analytics, db, fridge, icons, logs, posthog, recipe_import, security, silpo_identity, unsplash, webpush
+from . import analytics, db, fridge, icons, logs, posthog, recipe_import, security, silpo_identity, taste_text, unsplash, webpush
 from .analytics import verify_click
 from .google_oauth import GoogleAuth
 from .telegram import Telegram
@@ -724,7 +724,77 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
         nxt = request.query_params.get("next") or "/profile"
         if not nxt.startswith("/") or nxt.startswith("//"):
             nxt = "/profile"
-        return render(request, "tastes.html", u, cards=cards, next_url=nxt, back_url=nxt)
+        return render(request, "tastes.html", u, cards=cards, next_url=nxt, back_url=nxt,
+                      consent=load_profile(u["id"])[1] if u else False)
+
+    def taste_log(uid, kind: str, items, src: str | None = None, note: str | None = None) -> None:
+        """Журнал смаків (лише зареєстровані): що людина сказала про їжу — для майбутніх підсумків смаків.
+        Помилка журналу ніколи не ламає сторінку."""
+        if not uid:
+            return
+        try:
+            ts = security.iso(security.now())
+            for it in ([items] if isinstance(items, str) else list(items))[:40]:
+                conn.execute("INSERT INTO taste_log (user_id, ts, kind, item, src, note) VALUES (?, ?, ?, ?, ?, ?)",
+                             (uid, ts, kind, str(it)[:60], src, (note or None) and note[:300]))
+        except Exception as e:
+            log.warning("taste_log %s: %s", kind, e)
+
+    @app.post("/tastes/text")
+    async def tastes_text(request: Request):
+        """Фраза «що смакує» → позначки (ШІ в межах довідника або код). Нічого не зберігає — людина підтверджує окремо."""
+        form, u, p, health, bad = await menu_form(request)
+        if bad:
+            return JSONResponse({"error": "Оновіть сторінку"}, status_code=400)
+        text = str(form.get("text", "")).strip()[:600]
+        if len(text) < 2:
+            return JSONResponse({"error": "Напишіть кілька слів про те, що смакує"}, status_code=400)
+        tags, src = await asyncio.to_thread(taste_text.parse, text, request.headers.get("x-vercel-oidc-token"))
+        analytics.track(conn, u["id"] if u else None, "taste_text_parsed", src=src, likes=len(tags["likes"]),
+                        no=len(tags["dislikes"]), diets=len(tags["diets"]), guest=not u)
+        def items(keys):   # цілу групу (курка = філе, стегна, крильця) показуємо однією плашкою, як картку анкети
+            keys, out = list(keys), []
+            for c in tastes.CARDS:
+                grp = [k for k in c[3] if k in menu.INGREDIENTS]
+                if len(grp) > 1 and all(k in keys for k in grp):
+                    out.append({"key": ",".join(grp), "name": c[1], "emoji": c[2]})
+                    keys = [k for k in keys if k not in grp]
+            return out + [{"key": k, "name": menu.INGREDIENTS[k][0], "emoji": menu.PANTRY_WORDS.get(k, ("", "🍽"))[1]} for k in keys]
+        return JSONResponse({"src": src, "likes": items(tags["likes"]), "dislikes": items(tags["dislikes"]),
+                             "diets": [{"key": d, "name": DIET_LABELS.get(d, d)} for d in tags["diets"]]})
+
+    @app.post("/tastes/text/save")
+    async def tastes_text_save(request: Request):
+        """Підтверджені позначки → профіль. Обмеження — це дані про здоров'я: лише зі згодою."""
+        form, u, p, health, bad = await menu_form(request)
+        if bad:
+            return JSONResponse({"error": "Оновіть сторінку"}, status_code=400)
+        split = lambda vals: [k for v in vals for k in str(v).split(",") if k in menu.INGREDIENTS]
+        yes, no = split(form.getlist("like")), split(form.getlist("no"))
+        diets = [d for d in form.getlist("diet") if d in DIETS]
+        consent = bool(form.get("health_consent"))
+        if diets and not (u and (consent or health)):
+            return JSONResponse({"error": "consent", "message": "Обмеження в харчуванні — це дані про здоров'я. "
+                                 + ("Позначте згоду, щоб ми їх врахували." if u else "Увійдіть, щоб ми їх врахували.")}, status_code=400)
+        yes = [k for k in yes if k not in no]
+        p.food_likes = list(dict.fromkeys([k for k in p.food_likes if k not in no] + yes))
+        p.food_dislikes = list(dict.fromkeys([k for k in p.food_dislikes if k not in yes] + no))
+        if diets:
+            p.diets = list(dict.fromkeys(list(p.diets) + diets))
+            health = True
+        p.taste_done = True
+        p.menu, p.menu_skip = [], []                  # меню перебудуємо під смаки
+        note = str(form.get("text", ""))[:300]
+        if u:
+            taste_log(u["id"], "text_like", yes, "text", note)
+            taste_log(u["id"], "text_no", no, "text", note)
+            taste_log(u["id"], "diet", diets, "text", note)
+            analytics.track(conn, u["id"], "taste_text_saved", likes=len(yes), no=len(no), diets=len(diets))
+        resp = JSONResponse({"ok": True})
+        if u:
+            save_profile(u["id"], p, health)
+            return resp
+        return keep_guest(resp, p)
 
     @app.post("/tastes")
     async def tastes_save(request: Request):
@@ -745,6 +815,7 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
         p.menu, p.menu_skip = [], []                  # меню перебудуємо під смаки
         if u:
             analytics.track(conn, u["id"], "tastes_saved", like=len(like), no=len(no), skip=len(skip))
+            taste_log(u["id"], "card_like", like, "cards"); taste_log(u["id"], "card_no", no, "cards"); taste_log(u["id"], "card_skip", skip, "cards")
         resp = JSONResponse({"ok": True, "likes": len(p.food_likes), "no": len(p.food_dislikes)})
         if u:
             save_profile(u["id"], p, health)
@@ -837,6 +908,8 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
                         updated_at=excluded.updated_at""",
                      (u["id"], json.dumps(p.to_dict(), ensure_ascii=False), int(consent), security.iso(security.now())))
         analytics.track(conn, u["id"], "profile_saved", diets=len(p.diets), regulars=len(p.regulars), budget=bool(p.budget_week))
+        taste_log(u["id"], "diet", [d for d in p.diets if d not in prev.diets], "profile")
+        taste_log(u["id"], "diet_off", [d for d in prev.diets if d not in p.diets], "profile")
         if form.get("welcome"):             # перше заповнення — далі підключити «Сільпо» або до акцій
             return go("/silpo" if not silpo_link(u["id"]) else "/list")
         return go("/me?saved=1")
@@ -1567,6 +1640,7 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
         p.menu_skip = seen[:200 if u else 40]
         p.menu = new
         hist[str(i)] = ((hist.get(str(i)) or []) + [[current[i], new[i]]])[-10:]
+        taste_log(u["id"] if u else None, "swap_away", current[i], "week")
         p.menu_hist = hist
         analytics.track(conn, u["id"] if u else None, "menu_swap", dish_from=current[i], dish_to=new[i], guest=not u)
         return menu_done(u, p, health, f"/menu?swapped={i}#d{i}")
@@ -1623,6 +1697,7 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
             sn[rid] = today.isoformat()
         p.dish_snooze = dict(list(sn.items())[-150:])
         analytics.track(conn, u["id"] if u else None, "dish_snooze", dish=rid, undo=bool(form.get("undo")), guest=not u)
+        taste_log(u["id"] if u else None, "unsnooze" if form.get("undo") else "snooze", rid, "deck")
         resp = JSONResponse({"ok": True})
         if u:
             save_profile(u["id"], p, health)
@@ -1646,6 +1721,7 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
         voter = f"u:{u['id']}" if u else f"g:{vid}"
         apply_vote(p, rid, vote)
         record_vote(voter, rid, vote)
+        taste_log(u["id"] if u else None, {1: "dish_up", -1: "dish_down"}.get(vote, "dish_clear"), rid, str(form.get("src", "")) or None)
         analytics.track(conn, u["id"] if u else None, "dish_vote", dish=rid, vote=vote, guest=not u)
         resp = JSONResponse({"vote": {1: "up", -1: "down"}.get(vote, ""), "likes": likes_of(rid)})
         if new_vid:
@@ -2272,6 +2348,7 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
             n = 2
         if title:
             remember_cooking(p, [rid], n, "today")
+            taste_log(u["id"] if u else None, "cooked", rid, "today")
         analytics.track(conn, u["id"] if u else None, "cook_started", dish=rid, guest=not u)
         return save_any(request, u, p, health, render(request, "today_done.html", u, title=title, rid=rid))
 

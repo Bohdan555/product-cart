@@ -17,6 +17,7 @@
   <div class="sw-end ts-end card" id="tsEnd" hidden>
     <b>Дякуємо! Тепер знаємо ваш смак</b>
     <p class="hint" id="tsSum"></p>
+    {% set tt_next = next_url %}{% include "_taste_text.html" %}
     <a class="btn" href="{{ next_url }}">Готово</a>
   </div>
 </div>

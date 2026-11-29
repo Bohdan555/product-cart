@@ -1,0 +1,67 @@
+{# «Розкажіть про смаки своїми словами»: фраза → плашки (смакує / не їм / обмеження) → людина підтверджує.
+   tt_next — куди перейти після збереження (порожньо — лишитися й оновити сторінку). #}
+<section class="tt card" id="tt" data-csrf="{{ user.csrf if user else '' }}" data-next="{{ tt_next or '' }}" data-consent="{{ '1' if consent else '' }}" data-user="{{ '1' if user else '' }}">
+  <b class="tt-h">Розкажіть своїми словами</b>
+  <textarea id="ttIn" rows="2" maxlength="600" placeholder="Напр.: люблю гриби й курку, не їм цибулю, без свинини" aria-label="Що смакує і чого не їсте"></textarea>
+  <div class="tt-res" id="ttRes" hidden>
+    <div class="tt-g" data-g="like"><small>😋 Смакує</small><span></span></div>
+    <div class="tt-g" data-g="no"><small>🥲 Не їм</small><span></span></div>
+    <div class="tt-g" data-g="diet"><small>Обмеження</small><span></span></div>
+    <label class="consent tt-consent" id="ttConsent" hidden><input type="checkbox"><span>Дозволяю враховувати ці обмеження (дані про здоров'я) лише для підбору меню.</span></label>
+    <p class="tt-empty" id="ttEmpty" hidden>Не знайшли знайомих продуктів — спробуйте назвати їх простіше.</p>
+  </div>
+  <p class="tt-err" id="ttErr" role="status" hidden></p>
+  <div class="tt-act"><button type="button" class="btn alt" id="ttGo">Розібрати</button><button type="button" class="btn" id="ttSave" hidden>Зберегти</button></div>
+</section>
+<script>
+(function () {
+  var box = document.getElementById('tt'); if (!box || box._bound) return; box._bound = true;
+  var $ = function (id) { return document.getElementById(id); };
+  var inp = $('ttIn'), res = $('ttRes'), go = $('ttGo'), save = $('ttSave'), err = $('ttErr'), got = null;
+  function show(msg) { err.textContent = msg || ''; err.hidden = !msg; }
+  function chip(g, key, label) {
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'tt-chip tt-' + g; b.dataset.key = key;
+    b.textContent = label; b.setAttribute('aria-label', 'Прибрати: ' + label);
+    b.onclick = function () { b.remove(); paint(); if (window.haptic) haptic(8); };
+    return b;
+  }
+  function paint() {
+    var n = 0;
+    res.querySelectorAll('.tt-g').forEach(function (g) { var k = g.querySelectorAll('.tt-chip').length; g.hidden = !k; n += k; });
+    var diets = res.querySelectorAll('.tt-chip.tt-diet').length;
+    $('ttConsent').hidden = !(diets && box.dataset.user && !box.dataset.consent);
+    $('ttEmpty').hidden = !!n; save.hidden = !n;
+  }
+  go.onclick = function () {
+    var t = inp.value.trim(); if (t.length < 2) { inp.focus(); return; }
+    show(''); go.disabled = true; go.textContent = 'Розбираємо…';
+    var fd = new FormData(); fd.append('csrf', box.dataset.csrf); fd.append('text', t);
+    fetch('/tastes/text', { method: 'POST', body: fd, credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (d) {
+      go.disabled = false; go.textContent = 'Ще раз';
+      if (d.error) { show(d.error); return; }
+      got = d; res.hidden = false;
+      var put = function (g, list, lab) { var s = res.querySelector('[data-g="' + g + '"] span'); s.innerHTML = ''; list.forEach(function (x) { s.appendChild(chip(g, x.key, lab(x))); }); };
+      put('like', d.likes, function (x) { return x.emoji + ' ' + x.name; });
+      put('no', d.dislikes, function (x) { return x.emoji + ' ' + x.name; });
+      put('diet', d.diets, function (x) { return x.name; });
+      paint(); if (window.haptic) haptic(12);
+      if (!save.hidden) save.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    }).catch(function () { go.disabled = false; go.textContent = 'Розібрати'; show('Немає зв\'язку. Спробуйте ще раз.'); });
+  };
+  save.onclick = function () {
+    var fd = new FormData(); fd.append('csrf', box.dataset.csrf); fd.append('text', inp.value.trim());
+    res.querySelectorAll('.tt-chip.tt-like').forEach(function (c) { fd.append('like', c.dataset.key); });
+    res.querySelectorAll('.tt-chip.tt-no').forEach(function (c) { fd.append('no', c.dataset.key); });
+    res.querySelectorAll('.tt-chip.tt-diet').forEach(function (c) { fd.append('diet', c.dataset.key); });
+    if ($('ttConsent').querySelector('input').checked) fd.append('health_consent', '1');
+    save.disabled = true;
+    fetch('/tastes/text/save', { method: 'POST', body: fd, credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (d) {
+      save.disabled = false;
+      if (d.error) { show(d.message || d.error); if (d.error === 'consent') { $('ttConsent').hidden = !box.dataset.user; } return; }
+      if (window.toast) toast('Смаки збережено ✓'); if (window.haptic) haptic(20);
+      var next = box.dataset.next;
+      if (window.Turbo) Turbo.visit(next || location.pathname, { action: 'replace' }); else location.href = next || location.pathname;
+    }).catch(function () { save.disabled = false; show('Немає зв\'язку. Спробуйте ще раз.'); });
+  };
+})();
+</script>

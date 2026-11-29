@@ -75,6 +75,18 @@ CREATE TABLE IF NOT EXISTS recipe_votes (
   at TEXT NOT NULL,
   PRIMARY KEY (voter, recipe_id)
 );
+-- Журнал смаків: усе, що людина сказала про їжу (анкета, 😋/🥲, «Готую», заміни, слова) — для підсумків смаків.
+-- kind: card_like|card_no|card_skip|dish_up|dish_down|dish_clear|snooze|unsnooze|cooked|swap_away|text_like|text_no|diet
+CREATE TABLE IF NOT EXISTS taste_log (
+  id {pk},
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  ts TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  item TEXT NOT NULL,
+  src TEXT,
+  note TEXT
+);
+CREATE INDEX IF NOT EXISTS ix_taste_log_user ON taste_log (user_id, ts);
 CREATE TABLE IF NOT EXISTS tg_sent (
   user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   key TEXT NOT NULL,

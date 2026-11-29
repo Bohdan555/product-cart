@@ -9,6 +9,7 @@
 <p class="pr-saved" id="prSaved" aria-live="polite"></p>
 {% if error %}<div class="err">{{ error }}</div>{% endif %}
 
+{% if not welcome %}{% include "_taste_text.html" %}{% endif %}
 <form class="anketa" id="anketa" method="post" action="/profile" novalidate>
   <input type="hidden" name="csrf" value="{{ user.csrf }}">
   {% if welcome %}<input type="hidden" name="welcome" value="1">{% endif %}

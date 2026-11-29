@@ -1195,3 +1195,33 @@ def test_home_recommends_dish_once_tastes_known(client):
     rid = re.search(r'href="/today/dish/([\w-]+)\?meal=', home)
     assert "Сьогодні радимо" in home and rid and 'href="/today">' in home
     assert client.get("/").text == home or rid.group(1) in client.get("/").text        # протягом дня — та сама страва
+
+
+def test_taste_text_parse_save_and_journal(client, monkeypatch):
+    from productcart.web import taste_text
+    def boom(*a, **k):
+        raise RuntimeError("немає ключа")
+    monkeypatch.setattr(taste_text, "parse_llm", boom)               # без ШІ — розбирає код
+    token = register(client)
+    d = client.post("/tastes/text", data={"csrf": token, "text": "люблю гриби й курку, не їм цибулю, без свинини"}).json()
+    keys = {k for x in d["likes"] for k in x["key"].split(",")}
+    assert d["src"] == "code" and {"mushrooms", "chicken_fillet", "chicken_wings"} <= keys and "Курка" in [x["name"] for x in d["likes"]]
+    assert "onion" in {x["key"] for x in d["dislikes"]} and [x["key"] for x in d["diets"]] == ["no_pork"]
+    data = {"csrf": token, "text": "люблю гриби", "like": ["mushrooms", "chicken_fillet"], "no": ["onion"], "diet": ["no_pork"]}
+    assert client.post("/tastes/text/save", data=data).json()["error"] == "consent"     # обмеження — лише зі згодою
+    assert client.post("/tastes/text/save", data=dict(data, health_consent="1")).json()["ok"]
+    me = client.get("/me").text
+    assert "без свинини" in me and "смакує" in me
+    rows = [dict(r) for r in client.app.state.conn.execute("SELECT kind, item, note FROM taste_log ORDER BY id").fetchall()] \
+        if hasattr(client.app.state, "conn") else None
+    if rows is not None:
+        assert ("text_like", "mushrooms") in {(r["kind"], r["item"]) for r in rows} and rows[0]["note"] == "люблю гриби"
+
+
+def test_taste_text_llm_keys_are_checked(client, monkeypatch):
+    from productcart.web import taste_text
+    monkeypatch.setattr(taste_text, "parse_llm", lambda text, oidc=None: {"likes": ["salmon", "evil_key"], "dislikes": ["liver"], "diets": ["vegan", "keto"]})
+    token = register(client)
+    d = client.post("/tastes/text", data={"csrf": token, "text": "люблю червону рибу, печінку не їм"}).json()
+    assert d["src"] == "llm" and [x["key"] for x in d["likes"]] == ["salmon"] and [x["key"] for x in d["dislikes"]] == ["liver"]
+    assert [x["key"] for x in d["diets"]] == ["vegan"]

@@ -2199,3 +2199,18 @@ body:has(.sw-deck),body:has(.ts-deck){overflow-x:clip}
 .hm-other .ico{--ic:transparent;stroke:var(--tint)}
 .hm-hc-t b{max-width:none}
 .hm-hero-card:has(+ .hm-other){height:max(300px,calc(100dvh - 486px - env(safe-area-inset-bottom)))}
+
+/* «Розкажіть своїми словами» */
+.tt{display:grid;gap:10px;margin:0 0 18px;padding:16px;border-radius:var(--r-lg);border:0;box-shadow:0 0 0 .5px var(--line)}
+.tt-h{font:600 17px var(--body)}
+.tt textarea{width:100%;min-height:64px;resize:vertical;font:400 17px/1.35 var(--body);padding:12px 14px;border-radius:var(--r-sm);border:0;background:var(--soft);color:var(--ink)}
+.tt-res{display:grid;gap:8px}
+.tt-g{display:grid;gap:6px}.tt-g small{font:600 13px var(--body);color:var(--muted)}
+.tt-g span{display:flex;flex-wrap:wrap;gap:6px}
+.tt-chip{min-height:36px;padding:0 12px;border-radius:18px;border:0;font:500 15px var(--body);cursor:pointer;background:var(--soft);color:var(--ink)}
+.tt-chip::after{content:" ×";opacity:.55}
+.tt-chip{display:inline-flex;align-items:center;width:auto;height:auto;flex:none;white-space:nowrap}
+.tt-chip.tt-like{background:color-mix(in srgb,#2B7A4B 16%,var(--card))}.tt-chip.tt-no{background:color-mix(in srgb,#C9503B 16%,var(--card))}
+.tt-act{display:flex;gap:8px}.tt-act .btn{flex:1;min-height:48px}
+.tt-err{color:var(--bad, #A1301F);font-size:15px;margin:0}.tt-empty{color:var(--muted);font-size:15px;margin:0}
+.ts-end .tt{margin:12px 0 4px;text-align:left}
