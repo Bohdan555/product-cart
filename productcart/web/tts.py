@@ -59,7 +59,9 @@ def shared_uk(conn) -> list[dict]:
     try:
         res = _get("/shared-voices", page_size=30, language="uk", sort="usage_character_count_1y")
     except httpx.HTTPError as e:
-        logs.event(log, "tts.shared_error", logging.WARNING, err=type(e).__name__)
+        resp = getattr(e, "response", None)
+        logs.event(log, "tts.shared_error", logging.WARNING, err=type(e).__name__,
+                   status=getattr(resp, "status_code", None), body=(resp.text[:300] if resp is not None else None))
         return []
     items = [{"id": v.get("voice_id"), "owner": v.get("public_owner_id"), "name": v.get("name"), "gender": v.get("gender"),
               "age": v.get("age"), "accent": v.get("accent"), "use": v.get("use_case"), "desc": (v.get("description") or "")[:160],
