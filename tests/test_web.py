@@ -1244,3 +1244,12 @@ def test_home_skip_shows_another_recommendation(client):
     assert second != first
     client.post("/dish/snooze", data={"csrf": token, "id": first, "undo": "1"})
     assert re.search(r'id="hmPick" data-id="([\w-]+)"', client.get("/").text).group(1) == first
+
+
+def test_home_pick_json(client):
+    token = register(client)
+    client.post("/tastes", data={"csrf": token, "like": ["chicken"]})
+    d = client.get("/home/pick").json()
+    assert d["id"] and d["href"].startswith("/today/dish/" + d["id"]) and d["title"]
+    client.post("/dish/snooze", data={"csrf": token, "id": d["id"]})
+    assert client.get("/home/pick").json()["id"] != d["id"]

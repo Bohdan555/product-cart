@@ -2305,3 +2305,5 @@ body:has(.tv) main{padding-top:0}
 .hm-skip svg{width:18px;height:18px}
 .hm-pick.out .hm-hero-card{opacity:.35;transform:scale(.98);transition:opacity .2s,transform .2s}
 @media (prefers-reduced-transparency:reduce){.hm-skip{background:var(--card)}}
+.hm-pick .hm-hero-card{transition:opacity .25s ease,transform .25s ease}
+@media (prefers-reduced-motion:reduce){.hm-pick .hm-hero-card{transition:none}}

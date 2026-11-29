@@ -543,6 +543,19 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
                       near=near_ip[0] if near_ip else None,
                       meal=meal, people=p.household or 2)
 
+    @app.get("/home/pick")
+    def home_pick_json(request: Request):
+        """Наступна рекомендація для головної (після «Інша» / «Повернути») — без перезавантаження сторінки."""
+        u = user_of(request)
+        p = load_profile(u["id"])[0] if u else guest_profile(request)
+        meal = default_meal()
+        ph = menu_photos()
+        pick, _ = home_pick(p, meal, ph, u["id"] if u else request.cookies.get(GUEST_COOKIE, ""))
+        if not pick:
+            return JSONResponse({"id": None})
+        return JSONResponse({"id": pick.id, "title": pick.title, "minutes": pick.minutes,
+                             "photo": ph.get(pick.id, "/static/dishes/kotlety.jpg"), "href": f"/today/dish/{pick.id}?meal={meal}"})
+
     def home_pick(p: Profile, meal: str, photos: dict, who) -> tuple:
         """Страва для головної: (рецепт, особиста?). Знаємо смаки — страва саме для людини (смаки з анкети, 😋,
         без 🥲/«не їм», без нещодавно приготованого); інакше — щодня інше апетитне фото. Вибір стабільний протягом дня."""

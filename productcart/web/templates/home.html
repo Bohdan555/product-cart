@@ -13,27 +13,37 @@
 <button type="button" class="hm-skip" id="hmSkip" aria-label="Не хочу цю страву — показати іншу"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9h13l-3-3M20 15H7l3 3"/></svg><span>Інша</span></button>
 </div>
 <script>
-(function () {   // «Інша»: цю й схожі страви поки не пропонуємо (як 🥲 на картці) і показуємо наступну рекомендацію
+(function () {   // «Інша»: цю й схожі страви поки не пропонуємо (як 🥲 на картці) і показуємо наступну — без перезавантаження
   var box = document.getElementById('hmPick'), b = document.getElementById('hmSkip'); if (!box || !b || b._bound) return; b._bound = true;
-  function post(undo) {
-    var fd = new FormData(); fd.append('csrf', box.dataset.csrf); fd.append('id', box.dataset.id); if (undo) fd.append('undo', '1');
+  var card = box.querySelector('.hm-hero-card'), img = card.querySelector('img'), t = card.querySelector('.hm-hc-t');
+  function snooze(id, undo) {
+    var fd = new FormData(); fd.append('csrf', box.dataset.csrf); fd.append('id', id); if (undo) fd.append('undo', '1');
     return fetch('/dish/snooze', { method: 'POST', body: fd, credentials: 'same-origin' });
   }
-  b.onclick = function () {
-    b.disabled = true; box.classList.add('out'); if (window.haptic) haptic(12);
-    var id = box.dataset.id;
-    post().then(function () {
-      try { sessionStorage.setItem('hm-undo', id); } catch (e) {}
-      if (window.Turbo) Turbo.visit('/', { action: 'replace' }); else location.reload();
-    }).catch(function () { b.disabled = false; box.classList.remove('out'); });
-  };
-  var undo = null; try { undo = sessionStorage.getItem('hm-undo'); sessionStorage.removeItem('hm-undo'); } catch (e) {}
-  if (undo) {                       // щойно сховали — «Повернути»
-    var t = document.createElement('div'); t.className = 'ui-toast undo on'; t.setAttribute('role', 'status');
-    t.innerHTML = '<span>Поки не пропонуватимемо такого</span>'; var r = document.createElement('button'); r.type = 'button'; r.textContent = 'Повернути'; t.appendChild(r);
-    document.body.appendChild(t); setTimeout(function () { t.classList.remove('on'); setTimeout(function () { t.remove(); }, 400); }, 4500);
-    r.onclick = function () { box.dataset.id = undo; post(true).then(function () { if (window.Turbo) Turbo.visit('/', { action: 'replace' }); else location.reload(); }); };
+  function show(d) {               // підвантажуємо фото, тоді плавно міняємо картку
+    if (!d.id) { box.classList.remove('out'); b.disabled = false; return; }
+    var pre = new Image();
+    pre.onload = pre.onerror = function () {
+      box.dataset.id = d.id; card.href = d.href; img.src = d.photo;
+      t.querySelector('small').textContent = 'Сьогодні радимо · ' + d.minutes + ' хв'; t.querySelector('b').textContent = d.title;
+      box.classList.remove('out'); b.disabled = false;
+    };
+    pre.src = d.photo;
   }
+  function next() { return fetch('/home/pick', { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(show); }
+  function toast(id) {
+    var old = document.getElementById('hmUndo'); if (old) old.remove();
+    var el = document.createElement('div'); el.id = 'hmUndo'; el.className = 'ui-toast undo on'; el.setAttribute('role', 'status');
+    el.innerHTML = '<span>Поки не пропонуватимемо такого</span>';
+    var r = document.createElement('button'); r.type = 'button'; r.textContent = 'Повернути'; el.appendChild(r);
+    document.body.appendChild(el);
+    var hide = setTimeout(function () { el.classList.remove('on'); setTimeout(function () { el.remove(); }, 400); }, 4500);
+    r.onclick = function () { clearTimeout(hide); el.remove(); box.classList.add('out'); snooze(id, true).then(next); };
+  }
+  b.onclick = function () {
+    var id = box.dataset.id; b.disabled = true; box.classList.add('out'); if (window.haptic) haptic(12);
+    snooze(id).then(next).then(function () { toast(id); }).catch(function () { b.disabled = false; box.classList.remove('out'); });
+  };
 })();
 </script>
 <a class="hm-other" href="/today">{{ ic("mic", "sm") }} Підібрати з того, що є вдома</a>
