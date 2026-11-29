@@ -45,16 +45,16 @@ def _get(path: str, **params):
     return r.json()
 
 
-def shared_uk(conn) -> list[dict]:
+def shared_uk(conn, fresh: bool = False) -> list[dict]:
     """Українські голоси з бібліотеки ElevenLabs (найпопулярніші), кеш на добу. Без ключа — []."""
     import json
     if not key():
         return []
     raw = conn.execute("SELECT value FROM settings WHERE key='tts_shared_uk'").fetchone()
     day = security.iso(security.now()).split("T")[0]
-    if raw:
+    if raw and not fresh:
         data = json.loads(raw["value"])
-        if data.get("day") == day:
+        if data.get("day") == day and data["items"]:
             return data["items"]
     try:
         res = _get("/shared-voices", page_size=30, language="uk", sort="usage_character_count_1y")
@@ -63,6 +63,7 @@ def shared_uk(conn) -> list[dict]:
         logs.event(log, "tts.shared_error", logging.WARNING, err=type(e).__name__,
                    status=getattr(resp, "status_code", None), body=(resp.text[:300] if resp is not None else None))
         return []
+    logs.event(log, "tts.shared", n=len(res.get("voices", [])), keys=",".join(sorted((res.get("voices") or [{}])[0].keys()))[:300])
     items = [{"id": v.get("voice_id"), "owner": v.get("public_owner_id"), "name": v.get("name"), "gender": v.get("gender"),
               "age": v.get("age"), "accent": v.get("accent"), "use": v.get("use_case"), "desc": (v.get("description") or "")[:160],
               "preview": v.get("preview_url")} for v in res.get("voices", []) if v.get("voice_id") and v.get("public_owner_id")]
