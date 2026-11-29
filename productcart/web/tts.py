@@ -28,8 +28,17 @@ def key() -> str | None:
     return os.environ.get("ELEVENLABS_API_KEY") or None
 
 
-def voice() -> str:
-    return os.environ.get("ELEVENLABS_VOICE") or DEFAULT_VOICE
+# Голоси на вибір (бібліотека ElevenLabs, багатомовні). Обраний — у змінній ELEVENLABS_VOICE (id або ключ звідси).
+VOICES = {"rachel": "21m00Tcm4TlvDq8ikWAM", "sarah": "EXAVITQu4vr4xnSDxMaL", "charlotte": "XB0fDUnXU5powFXDhCwa",
+          "lily": "pFZP5JQG7iQjIQuC4Bku", "george": "JBFqnCBsd6RMkjVDRZzb", "daniel": "onwK4e9ZLuTAKqWW03F9"}
+
+
+def voice(pick: str | None = None) -> str:
+    """Голос для озвучки; pick — лише зі списку VOICES (зразки для вибору), інакше — обраний."""
+    if pick in VOICES:
+        return VOICES[pick]
+    v = os.environ.get("ELEVENLABS_VOICE") or DEFAULT_VOICE
+    return VOICES.get(v, v)
 
 
 _EMOJI = re.compile("[\U0001F300-\U0001FAFF☀-➿️]")
@@ -78,13 +87,14 @@ def allowed(text: str, steps, ingredient_names, extras=()) -> bool:
     return True
 
 
-def audio(conn, text: str) -> bytes | None:
+def audio(conn, text: str, pick: str | None = None) -> bytes | None:
     """mp3 для тексту: з кешу або щойно від ElevenLabs. None — немає ключа або сервіс не відповів."""
     k = key()
     if not k:
         return None
     say = spoken(text)
-    h = hashlib.sha256(f"{voice()}|{MODEL}|{say}".encode()).hexdigest()
+    vid = voice(pick)
+    h = hashlib.sha256(f"{vid}|{MODEL}|{say}".encode()).hexdigest()
     r = conn.execute("SELECT audio FROM tts_cache WHERE h=?", (h,)).fetchone()
     if r:
         return base64.b64decode(r["audio"])
@@ -94,7 +104,7 @@ def audio(conn, text: str) -> bytes | None:
         logs.event(log, "tts.day_cap", logging.WARNING, used=used)
         return None
     try:
-        resp = httpx.post(API.format(voice=voice()), headers={"xi-api-key": k, "accept": "audio/mpeg"},
+        resp = httpx.post(API.format(voice=vid), headers={"xi-api-key": k, "accept": "audio/mpeg"},
                           json={"text": say, "model_id": MODEL,
                                 "voice_settings": {"stability": 0.5, "similarity_boost": 0.8, "style": 0.0, "use_speaker_boost": True}},
                           timeout=40)
