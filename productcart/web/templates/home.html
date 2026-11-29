@@ -4,11 +4,38 @@
 <h1 class="hm-h">Готуємо</h1>
 {% set brk = meal == "breakfast" %}
 {% if pick %}
+<div class="hm-pick" id="hmPick" data-id="{{ pick.id }}" data-csrf="{{ user.csrf if user else '' }}">
 <a class="hm-hero-card" href="/today/dish/{{ pick.id }}?meal={{ meal }}">
   <img src="{{ hero }}" alt="" fetchpriority="high">
   <span class="hm-hc-t"><small>Сьогодні радимо · {{ pick.minutes }} хв</small><b>{{ pick.title }}</b></span>
   <span class="hm-hc-b">Готувати</span>
 </a>
+<button type="button" class="hm-skip" id="hmSkip" aria-label="Не хочу цю страву — показати іншу"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9h13l-3-3M20 15H7l3 3"/></svg><span>Інша</span></button>
+</div>
+<script>
+(function () {   // «Інша»: цю й схожі страви поки не пропонуємо (як 🥲 на картці) і показуємо наступну рекомендацію
+  var box = document.getElementById('hmPick'), b = document.getElementById('hmSkip'); if (!box || !b || b._bound) return; b._bound = true;
+  function post(undo) {
+    var fd = new FormData(); fd.append('csrf', box.dataset.csrf); fd.append('id', box.dataset.id); if (undo) fd.append('undo', '1');
+    return fetch('/dish/snooze', { method: 'POST', body: fd, credentials: 'same-origin' });
+  }
+  b.onclick = function () {
+    b.disabled = true; box.classList.add('out'); if (window.haptic) haptic(12);
+    var id = box.dataset.id;
+    post().then(function () {
+      try { sessionStorage.setItem('hm-undo', id); } catch (e) {}
+      if (window.Turbo) Turbo.visit('/', { action: 'replace' }); else location.reload();
+    }).catch(function () { b.disabled = false; box.classList.remove('out'); });
+  };
+  var undo = null; try { undo = sessionStorage.getItem('hm-undo'); sessionStorage.removeItem('hm-undo'); } catch (e) {}
+  if (undo) {                       // щойно сховали — «Повернути»
+    var t = document.createElement('div'); t.className = 'ui-toast undo on'; t.setAttribute('role', 'status');
+    t.innerHTML = '<span>Поки не пропонуватимемо такого</span>'; var r = document.createElement('button'); r.type = 'button'; r.textContent = 'Повернути'; t.appendChild(r);
+    document.body.appendChild(t); setTimeout(function () { t.classList.remove('on'); setTimeout(function () { t.remove(); }, 400); }, 4500);
+    r.onclick = function () { box.dataset.id = undo; post(true).then(function () { if (window.Turbo) Turbo.visit('/', { action: 'replace' }); else location.reload(); }); };
+  }
+})();
+</script>
 <a class="hm-other" href="/today">{{ ic("mic", "sm") }} Підібрати з того, що є вдома</a>
 {% else %}
 <a class="hm-hero-card" href="/today">

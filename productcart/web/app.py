@@ -546,8 +546,9 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
     def home_pick(p: Profile, meal: str, photos: dict, who) -> tuple:
         """Страва для головної: (рецепт, особиста?). Знаємо смаки — страва саме для людини (смаки з анкети, 😋,
         без 🥲/«не їм», без нещодавно приготованого); інакше — щодня інше апетитне фото. Вибір стабільний протягом дня."""
-        pool = [r for r in menu.RECIPES if meal in r.meals and menu.allowed(r, p, 90) and str(photos.get(r.id, "")).startswith("http")]
-        pool = pool or [r for r in menu.RECIPES if meal in r.meals and r.id in photos]
+        ok = [r for r in menu.RECIPES if meal in r.meals and menu.allowed(r, p, 90)]
+        pool = ([r for r in ok if str(photos.get(r.id, "")).startswith("http")]        # спершу з апетитним фото
+                or [r for r in ok if r.id in photos] or ok)
         if not pool:
             return None, False
         seed = int(hashlib.md5(f"{date.today().isoformat()}:{who}:{meal}".encode()).hexdigest(), 16)

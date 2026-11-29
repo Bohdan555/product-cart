@@ -2299,3 +2299,9 @@ body:has(.tv) main{padding-top:0}
 .tv-hint{margin:0 4px}
 .tv-end{margin-top:auto;padding-top:12px}
 .tv-end{position:sticky;bottom:0;background:linear-gradient(180deg,transparent,var(--bg) 22%);padding:22px 0 calc(8px + env(safe-area-inset-bottom));margin-bottom:calc(-24px - env(safe-area-inset-bottom))}
+.hm-pick{position:relative}
+.hm-skip{position:absolute;top:30px;right:14px;z-index:3;height:40px;padding:0 14px;border:0;border-radius:20px;display:flex;align-items:center;gap:6px;
+  background:var(--glass);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);font:600 15px var(--body);color:var(--ink);cursor:pointer}
+.hm-skip svg{width:18px;height:18px}
+.hm-pick.out .hm-hero-card{opacity:.35;transform:scale(.98);transition:opacity .2s,transform .2s}
+@media (prefers-reduced-transparency:reduce){.hm-skip{background:var(--card)}}

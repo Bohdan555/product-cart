@@ -1233,3 +1233,14 @@ def test_taste_voice_page_and_order_free_speech(client):
     assert 'id="tvOrb"' in page and '"chicken_fillet"' in page and "Що вам смакує?" in page
     got = taste_text.clean(taste_text.parse_code("люблю гриби й курку червону рибу не їм свинину а от яйця щоранку"))
     assert {"mushrooms", "chicken_fillet", "salmon", "eggs"} <= set(got["likes"]) and "pork" in got["dislikes"]
+
+
+def test_home_skip_shows_another_recommendation(client):
+    token = register(client)
+    client.post("/tastes", data={"csrf": token, "like": ["chicken", "potato"]})
+    first = re.search(r'id="hmPick" data-id="([\w-]+)"', client.get("/").text).group(1)
+    client.post("/dish/snooze", data={"csrf": token, "id": first})
+    second = re.search(r'id="hmPick" data-id="([\w-]+)"', client.get("/").text).group(1)
+    assert second != first
+    client.post("/dish/snooze", data={"csrf": token, "id": first, "undo": "1"})
+    assert re.search(r'id="hmPick" data-id="([\w-]+)"', client.get("/").text).group(1) == first
