@@ -20,7 +20,7 @@ log = logging.getLogger(__name__)
 BASE = "https://api.elevenlabs.io/v1"
 API = BASE + "/text-to-speech/{voice}?output_format=mp3_44100_64"
 MODELS = {"v2": "eleven_multilingual_v2", "v3": "eleven_v3"}     # обрана — ELEVENLABS_MODEL (ключ звідси)
-SPEECH = "3"          # версія підготовки тексту (числа словами, розмовні фрази) — входить у ключ кешу
+SPEECH = "4"          # версія підготовки тексту (числа словами, розмовні фрази) — входить у ключ кешу
 DEFAULT_VOICE = "21m00Tcm4TlvDq8ikWAM"      # змінюється змінною ELEVENLABS_VOICE
 MAX_CHARS = 700
 DAY_CAP = int(os.environ.get("ELEVENLABS_DAY_CHARS") or 40000)   # нових символів на добу — запобіжник від перевитрати
@@ -161,6 +161,8 @@ def _number(m: re.Match) -> str:
     fem = after.startswith(_FEM)
     if "," not in raw and "." not in raw:
         w = words(int(raw), fem)
+        if not fem and int(raw) == 1 and after.startswith(("кілограм", "літр")) and not before[-1:] == ["і"]:
+            return "один"
         if fem and before and before[-1].endswith("те"):      # «додайте одну ложку» (знахідний після дієслова)
             w = re.sub(r"одна$", "одну", w)
         return w
@@ -179,6 +181,10 @@ def spoken(text: str) -> str:
         items = [x.strip().rstrip(".") for x in t.strip()[len("Підготуйте."):].split(". ") if x.strip()]
         items = [it[:1].lower() + it[1:] for it in items]
         t = "Для цього рецепта знадобиться: " + ("; ".join(items[:-1]) + "; і " + items[-1] if len(items) > 1 else "".join(items)) + "."
+    # «1,2 кг» → «1 кг 200 г» (так кажуть люди); «1,5 кг» лишаємо — це «півтора кілограма»
+    t = re.sub(r"(\d+)[,.](\d{1,3})\s*(кг|л)(?![а-яіїєґА-ЯІЇЄҐ])",
+               lambda m: m.group(0) if m.group(2) == "5" else
+               (f"{m.group(1)} {m.group(3)} " if m.group(1) != "0" else "") + f"{int(m.group(2).ljust(3, '0'))} {'г' if m.group(3) == 'кг' else 'мл'}", t)
     t = re.sub(r"(\d+(?:[,.]\d+)?)\s*(кг|мл|шт|хв|год|г|л)(?![а-яіїєґА-ЯІЇЄҐ])",
                lambda m: f"{m.group(1)} {_plural(float(m.group(1).replace(',', '.')), _UNITS[m.group(2).lower()])}", t)
     t = re.sub(r"(\d+)\s*°\s*[CС]?", lambda m: f"{m.group(1)} {_plural(float(m.group(1)), ('градус', 'градуси', 'градусів', 'градуса'))}", t)
