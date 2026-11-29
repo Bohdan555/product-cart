@@ -24,6 +24,24 @@
    o.card(target) → картка під пальцем або null · o.top() → поточна картка (для кнопок) · o.up — дозволити ↑
    o.emoji = ['🥲', '😋'] (←, →) · o.btns — селектор капсули (_swcap.html): [data-sw=l|r|back]
    o.undo() / o.canUndo() — «↺ Назад» · o.start(c) · o.move(c, dx, dy) · o.done(c, 'l'|'r'|'u') · o.tap(c) */
+// Висота картки під екран будь-якого телефона: від верху картки до нижнього меню, мінус те, що під карткою
+// (капсула, «Що купити»). <div data-fit="#кнопки,.інше" data-fit-max="380">. Перераховуємо при зміні розміру.
+window.fitCards = function () {
+  document.querySelectorAll('[data-fit]').forEach(function (box) {
+    var limit = innerHeight, dock = document.querySelector('.dock nav');
+    if (dock && dock.offsetParent !== null) limit = Math.min(limit, dock.getBoundingClientRect().top);
+    var below = 0;
+    box.dataset.fit.split(',').forEach(function (sel) {
+      var e = sel && document.querySelector(sel.trim()); if (!e || e.hidden) return; var cs = getComputedStyle(e);
+      below += e.offsetHeight + (parseFloat(cs.marginTop) || 0) + (parseFloat(cs.marginBottom) || 0);
+    });
+    var top = box.getBoundingClientRect().top + scrollY;
+    var h = Math.floor(limit - top - below - 10);
+    box.style.setProperty('--card-h', Math.max(170, Math.min(+box.dataset.fitMax || 640, h)) + 'px');
+  });
+};
+addEventListener('resize', function () { if (window.fitCards) fitCards(); });
+document.addEventListener('turbo:load', function () { if (window.fitCards) fitCards(); });
 // Перед тим як Turbo збереже знімок сторінки (щоб показати його по «←»), повертаємо картки на місце:
 // інакше картка, що відлетіла після 😋 / «Не хочу», у знімку лишається за екраном — «зникла картинка».
 document.addEventListener('turbo:before-cache', function () {

@@ -95,4 +95,5 @@ async function audit(page) {
   for (const p of issues) console.log(`! [${p.scheme}] ${p.path} st=${p.status}` + (p.errors.length ? ' errors=' + JSON.stringify(p.errors) : '') + (p.badResponses.length ? ' bad=' + JSON.stringify(p.badResponses) : '')
     + (p.overflowX ? ' overflowX=' + JSON.stringify(p.wide) : '') + ((p.brokenImg || []).length ? ' img=' + JSON.stringify(p.brokenImg) : ''));
   for (const l of report.badLinks) console.log('! link ' + l);
+  process.exitCode = issues.length || report.badLinks.length ? 1 : 0;   // для run_all.sh: є проблеми — провал
 })();

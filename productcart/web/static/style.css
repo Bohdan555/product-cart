@@ -2410,3 +2410,14 @@ body:has(.rc-hero) .rc-act .cm-open{position:static;margin:0}
 .hm-pick .hm-hero-card,.hm-pick:not(.known) .hm-hero-card{height:max(280px,calc(100dvh - 470px - env(safe-area-inset-bottom)))}
 .wk-reel .wk-card{height:max(240px,calc(100dvh - 404px - env(safe-area-inset-bottom)))}
 .wk-reel .wk-card{height:max(232px,calc(100dvh - 414px - env(safe-area-inset-bottom)))}
+/* Висота карток — під реальний екран (window.fitCards у base.html ставить --card-h): на малому iPhone SE
+   капсула й «Що купити» більше не ховаються під нижнє меню, на великих телефонах картка більша */
+.sw-deck[style*="--card-h"] .sw-card,body:not(.sw-known) .sw-deck[style*="--card-h"] .sw-card{height:var(--card-h)!important;min-height:0!important}
+.wk-reel[style*="--card-h"] .wk-card{height:var(--card-h)!important}
+.hm-pick[style*="--card-h"] .hm-hero-card{height:var(--card-h)!important}
+/* «Що є вдома» на невисоких екранах: менший мікрофон і відступи, щоб «Показати страви» було над нижнім меню */
+.vf{min-height:calc(100dvh - 215px - env(safe-area-inset-bottom))}
+@media (max-height:700px){.vf-mic{width:104px;height:104px;margin-top:16px}.vf-mic .ico{width:42px;height:42px}.vf-h{font-size:26px}.vf-sub{margin-bottom:0}}
+/* Низька картка (малий телефон): прибираємо другорядний рядок «Треба купити», щоб назва не вилазила за край */
+.sw-deck[style*="--card-h"] .sw-card{container-type:size}
+@container (max-height:300px){.sw-card .td-need{display:none}.sw-card .t{font-size:22px}.sw-card .td-meta{margin-bottom:48px}}

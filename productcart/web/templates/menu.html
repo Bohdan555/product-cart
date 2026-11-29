@@ -57,7 +57,7 @@
 <nav class="wk-days" id="wkDays" aria-label="Дні">
   {% for d in m.dishes %}<button type="button" data-day="{{ loop.index0 }}"{% if loop.index0 == sel %} class="on" aria-current="true"{% endif %}>{{ days[loop.index0] }}</button>{% endfor %}
 </nav>
-<ol class="eat-list wk-reel" id="wkReel">
+<ol class="eat-list wk-reel" id="wkReel" data-fit="#wkBtns,.wk-bar">
 {% for d in m.dishes %}{% set i = loop.index0 %}
   <li class="eat-row{% if swapped and swapped|int == i %} fresh{% endif %}" id="d{{ i }}" data-dish="{{ d.id }}"{% if i != sel %} hidden{% endif %}>
     <button type="button" class="eat-open wk-card" data-open="rec{{ i }}" aria-label="Рецепт: {{ d.title }}">
@@ -119,6 +119,7 @@
     }
   });
   try { if (localStorage.getItem('wk-swiped')) reel.classList.add('known'); } catch (e) {}
+  if (window.fitCards) fitCards();
   {% if not swapped %}try { var s = sessionStorage.getItem(KEY); if (s !== null && +s < reel.children.length) pick(+s); } catch (e) {}{% endif %}
 })();
 </script>

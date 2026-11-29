@@ -1243,12 +1243,12 @@ def test_taste_voice_page_and_order_free_speech(client):
 def test_home_skip_shows_another_recommendation(client):
     token = register(client)
     client.post("/tastes", data={"csrf": token, "like": ["chicken", "potato"]})
-    first = re.search(r'id="hmPick" data-id="([\w-]+)"', client.get("/").text).group(1)
+    first = re.search(r'id="hmPick"[^>]*data-id="([\w-]+)"', client.get("/").text).group(1)
     client.post("/dish/snooze", data={"csrf": token, "id": first})
-    second = re.search(r'id="hmPick" data-id="([\w-]+)"', client.get("/").text).group(1)
+    second = re.search(r'id="hmPick"[^>]*data-id="([\w-]+)"', client.get("/").text).group(1)
     assert second != first
     client.post("/dish/snooze", data={"csrf": token, "id": first, "undo": "1"})
-    assert re.search(r'id="hmPick" data-id="([\w-]+)"', client.get("/").text).group(1) == first
+    assert re.search(r'id="hmPick"[^>]*data-id="([\w-]+)"', client.get("/").text).group(1) == first
 
 
 def test_home_pick_json(client):

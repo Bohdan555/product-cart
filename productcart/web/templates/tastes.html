@@ -3,7 +3,7 @@
 {% block body %}
 <div class="ts-top"><h1 class="xh sw-h1">Що вам смакує?</h1><a class="ts-skip" href="{{ next_url }}">Пізніше</a></div>
 <div class="ts-bar" aria-hidden="true"><i id="tsBar"></i></div>
-<div class="sw-deck ts-deck" id="tsDeck" data-csrf="{{ user.csrf if user else '' }}" aria-live="polite">
+<div class="sw-deck ts-deck" id="tsDeck" data-fit="#tsBtns" data-csrf="{{ user.csrf if user else '' }}" aria-live="polite">
   {% for c in cards|sort(attribute='state') %}
   <article class="td-dish sw-card ts-card{% if not c.photo %} nophoto{% endif %}" data-id="{{ c.id }}" style="--c:var(--{{ ['p-citrus','p-tomato','p-basil','p-plum','p-sky','p-berry'][loop.index0 % 6] }})"{% if loop.index0 > 1 %} hidden{% endif %}>
     <div class="td-ph">
@@ -72,7 +72,7 @@
   var pre = function () { deck.querySelectorAll('img[loading=lazy]').forEach(function (im) { var x = new Image(); x.src = im.src; }); };
   if ('requestIdleCallback' in window) requestIdleCallback(pre, { timeout: 1500 }); else setTimeout(pre, 800);
   try { if (localStorage.getItem('ts-swiped')) deck.classList.add('known'); } catch (e) {}
-  layout();
+  layout(); if (window.fitCards) fitCards();
 })();
 </script>
 {% endblock %}

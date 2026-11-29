@@ -26,7 +26,7 @@
     {% else %}<p class="td-need">Нічого не треба купувати</p>{% endif %}
   </article>
 {% endmacro %}
-<div class="sw-deck" id="swDeck" data-csrf="{{ user.csrf if user else '' }}" aria-live="polite">
+<div class="sw-deck" id="swDeck" data-fit="#dkBtns" data-csrf="{{ user.csrf if user else '' }}" aria-live="polite">
   {% for o in opts %}{{ card(o, loop.index0) }}{% endfor %}
   <div class="sw-end card" id="swEnd" hidden><b>Це всі страви для цього набору</b><a class="btn" href="/today?{{ qs }}">Змінити продукти чи час</a></div>
 </div>
@@ -86,7 +86,7 @@
     tap: open
   });
   try { if (localStorage.getItem('sw-swiped')) { deck.classList.add('known'); document.body.classList.add('sw-known'); } } catch (e) {}
-  layout();
+  layout(); if (window.fitCards) fitCards();
 })();
 </script>
 {% endif %}

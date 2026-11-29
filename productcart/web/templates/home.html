@@ -4,7 +4,7 @@
 <h1 class="hm-h">Готуємо</h1>
 {% set brk = meal == "breakfast" %}
 {% if pick %}
-<div class="hm-pick" id="hmPick" data-id="{{ pick.id }}" data-csrf="{{ user.csrf if user else '' }}">
+<div class="hm-pick" id="hmPick" data-fit="#hmBtns" data-fit-max="400" data-id="{{ pick.id }}" data-csrf="{{ user.csrf if user else '' }}">
 <a class="hm-hero-card" href="/today/dish/{{ pick.id }}?meal={{ meal }}">
   <img src="{{ hero }}" alt="" fetchpriority="high">
   <span class="hm-hc-t"><small>Сьогодні радимо · {{ pick.minutes }} хв</small><b>{{ pick.title }}</b></span>
@@ -70,6 +70,7 @@
     done: function (c, d) { if (d === 'l') skip(true); else like(); }
   });
   try { if (localStorage.getItem('hm-swiped')) box.classList.add('known'); } catch (e) {}
+  if (window.fitCards) fitCards();
 })();
 </script>
 <a class="hm-other" href="/today">{{ ic("mic", "sm") }} Підібрати з того, що є вдома</a>

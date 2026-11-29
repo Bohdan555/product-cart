@@ -1,12 +1,21 @@
-// Кошик: «Очистити» прибирає всі товари (0 рядків, значок 0, нижнє меню видно), стан після перезавантаження, «Повернути продукти».
-// Запуск: node tools/qa/cart_clear.js <папка для знімків> [URL]
-const {chromium,devices}=require('playwright');(async()=>{const b=await chromium.launch();const S=process.argv[2];const U=process.argv[3]||'http://localhost:8765';
-const c=await b.newContext({...devices['iPhone 13'],serviceWorkers:'block',colorScheme:'dark'});const p=await c.newPage();p.on('pageerror',e=>console.log('ERR',e.message));
-await p.addInitScript(()=>{document.cookie='pc_an=0; path=/';});
-await p.goto(U+'/register');await p.fill('#email','cl'+Date.now()+'@x.ua');await p.fill('#password','password123');await p.check('input[name=agree]');await p.click('form[action="/register"] button[type=submit]');await p.waitForURL(u=>!u.pathname.startsWith('/register'));
-await p.goto(U+'/buy');await p.waitForTimeout(800);
-const st=()=>p.evaluate(()=>({rows:[...document.querySelectorAll('.ct-r')].filter(r=>r.offsetParent).length,empty:!document.querySelector('.ct-empty').hidden,badge:localStorage.getItem('list-n'),dock:getComputedStyle(document.querySelector('.dock')).display}));
-console.log('до',await st());await p.click('#ctClear');await p.waitForTimeout(400);console.log('після',await st());await p.screenshot({path:S+'/clr.png'});
-await p.reload();await p.waitForTimeout(800);console.log('після перезавантаження',await st());
-await p.click('#ctRestore');await p.waitForTimeout(300);console.log('повернули',await st());
-await b.close();})();
+// Кошик: «Очистити» прибирає всі товари (0 рядків, значок 0, нижнє меню видно), стан після оновлення, «Повернути продукти».
+// Запуск: node tools/qa/cart_clear.js [URL]
+const qa = require('./lib').make('cart_clear');
+(async () => {
+  const p = await qa.phone('iPhone 13', 'dark');
+  await qa.login(p);
+  await p.goto(qa.U + '/buy'); await p.waitForTimeout(800);
+  const st = () => p.evaluate(() => ({rows: [...document.querySelectorAll('.ct-r')].filter(r => r.offsetParent).length,
+    empty: !document.querySelector('.ct-empty').hidden, badge: localStorage.getItem('list-n'),
+    dock: getComputedStyle(document.querySelector('.dock')).display}));
+  const a = await st();
+  qa.check('кошик: є товари', a.rows > 0 && !a.empty, JSON.stringify(a));
+  await p.click('#ctClear'); await p.waitForTimeout(400);
+  let b = await st();
+  qa.check('«Очистити»: 0 рядків, «Кошик порожній», значок 0, нижнє меню видно', b.rows === 0 && b.empty && b.badge === '0' && b.dock !== 'none', JSON.stringify(b));
+  await p.reload(); await p.waitForTimeout(800); b = await st();
+  qa.check('після оновлення — так само порожній', b.rows === 0 && b.empty, JSON.stringify(b));
+  await p.click('#ctRestore'); await p.waitForTimeout(300); b = await st();
+  qa.check('«Повернути продукти» — усе назад', b.rows === a.rows && !b.empty && b.badge === a.badge, JSON.stringify(b));
+  await qa.done();
+})();

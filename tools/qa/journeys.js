@@ -1,0 +1,87 @@
+// Повні шляхи людини по сайту (як живий користувач): гість і з акаунтом, перерви, «назад», оновлення, подвійні натискання.
+// Запуск: node tools/qa/journeys.js [URL]   (локально — з реєстрацією; на продакшні — гість, якщо не QA_PROD_LOGIN=1)
+const qa = require('./lib').make('journeys');
+(async () => {
+  const p = await qa.phone('iPhone 13');
+  const ok = async (title, sel) => qa.check(title, (await qa.visible(p, sel)) === 'ok', await qa.visible(p, sel));
+
+  // ---- 1. Гість: головна → «що є вдома» → страви → рецепт → покроковий режим → назад ----
+  await p.goto(qa.U + '/'); await p.waitForTimeout(800);
+  await ok('головна: велика картка видно', '.hm-hero-card');
+  qa.check('головна: без горизонтального скролу', await qa.noHScroll(p));
+  await p.goto(qa.U + '/today'); await p.waitForTimeout(600);
+  await ok('«Що є вдома»: мікрофон', '#vfMic');
+  await p.click('#vfAlt'); await p.waitForTimeout(300);
+  await p.evaluate(() => { const h = document.getElementById('tdHave'); h.value = 'rice,eggs,chicken_fillet'; });
+  await p.click('#vfGo'); await p.waitForURL(/\/today\/dishes/, {timeout: 10000}); await p.waitForTimeout(800);
+  await ok('страви: картка колоди', '.sw-card:not([hidden]):not(.gone)');
+  await ok('страви: капсула «Не моє · Назад · Готую»', '#dkBtns');
+  qa.check('страви: капсулу нічого не перекриває', !(await qa.covered(p, '#dkBtns .sw-seg.r')), await qa.covered(p, '#dkBtns .sw-seg.r'));
+  const d0 = await p.$eval('.sw-card:not([hidden]):not(.gone)', e => e.dataset.dish);
+  await p.click('#dkBtns [data-sw=l]'); await p.waitForTimeout(500);
+  const d1 = await p.$eval('.sw-card:not([hidden]):not(.gone)', e => e.dataset.dish);
+  qa.check('страви: «Не моє» — наступна страва', d1 !== d0, d0 + ' → ' + d1);
+  await p.click('#dkBtns [data-sw=back]'); await p.waitForTimeout(500);
+  qa.check('страви: «Назад» повертає ту саму', (await p.$eval('.sw-card:not([hidden]):not(.gone)', e => e.dataset.dish)) === d0);
+  await p.dblclick('#dkBtns [data-sw=l]').catch(() => {}); await p.waitForTimeout(700);
+  qa.check('страви: подвійне «Не моє» не ламає колоду', (await qa.visible(p, '.sw-card:not([hidden]):not(.gone), #swEnd:not([hidden])')) === 'ok');
+  await p.click('.sw-card:not([hidden]):not(.gone)'); await p.waitForURL(/\/today\/dish\//, {timeout: 10000}); await p.waitForTimeout(800);
+  await ok('рецепт: фото', '.rc-hero');
+  await ok('рецепт: «Готувати покроково»', '#cmOpen');
+  qa.check('рецепт: нижня панель не перекрита', !(await qa.covered(p, '#cmOpen')), await qa.covered(p, '#cmOpen'));
+  await p.click('#cmOpen'); await p.waitForTimeout(300);
+  qa.check('покроковий: відкрився', await p.$eval('#cm', e => e.open));
+  qa.check('покроковий: на першому екрані «До рецепта»', (await p.$eval('#cmPrev', e => e.textContent)).includes('рецепт'));
+  await p.click('#cmNext'); await p.waitForTimeout(200); await p.click('#cmPrev'); await p.waitForTimeout(200); await p.click('#cmPrev'); await p.waitForTimeout(300);
+  qa.check('покроковий: «До рецепта» закриває', !(await p.$eval('#cm', e => e.open)));
+  await qa.back(p);
+  await ok('страви після «←»: картка на місці', '.sw-card:not([hidden]):not(.gone), #swEnd:not([hidden])');
+  await p.reload(); await p.waitForTimeout(800);
+  await ok('страви після оновлення сторінки', '.sw-card:not([hidden]):not(.gone), #swEnd:not([hidden])');
+
+  // ---- 2. З акаунтом: анкета смаків → головна з рекомендацією → тиждень → кошик → профіль ----
+  const user = await qa.login(p);
+  qa.check('акаунт: ' + (user ? 'зареєстровано тимчасового користувача' : 'продакшн — далі як гість'), true);
+  await p.goto(qa.U + '/tastes'); await p.waitForTimeout(700);
+  const n0 = await p.$$eval('.ts-card:not(.gone)', e => e.length);
+  await p.click('#tsBtns [data-sw=r]'); await p.waitForTimeout(350);
+  await qa.swipe(p, '.ts-card:not([hidden]):not(.gone)', -150);
+  await qa.swipe(p, '.ts-card:not([hidden]):not(.gone)', 0, -150);
+  qa.check('анкета: 3 відповіді (кнопка, свайп ←, свайп ↑)', (await p.$$eval('.ts-card:not(.gone)', e => e.length)) === n0 - 3, n0 + ' → ' + await p.$$eval('.ts-card:not(.gone)', e => e.length));
+  await p.click('#tsBtns [data-sw=back]'); await p.waitForTimeout(350);
+  qa.check('анкета: «Назад» повертає картку', (await p.$$eval('.ts-card:not(.gone)', e => e.length)) === n0 - 2);
+  await p.goto(qa.U + '/'); await p.waitForTimeout(800);
+  await ok('головна: рекомендація з капсулою', '#hmBtns');
+  qa.check('головна: капсулу нічого не перекриває', !(await qa.covered(p, '#hmBtns .sw-seg.r')), await qa.covered(p, '#hmBtns .sw-seg.r'));
+  const h0 = await p.$eval('.hm-hc-t b', e => e.textContent);
+  await p.click('#hmBtns [data-sw=l]'); await p.waitForTimeout(1800);
+  const h1 = await p.$eval('.hm-hc-t b', e => e.textContent);
+  qa.check('головна: «Не хочу» — інша страва без перезавантаження', h1 !== h0, h0 + ' → ' + h1);
+  await qa.visit(p, '/menu');
+  await ok('тиждень: картка дня', '.eat-row:not([hidden]) .wk-card');
+  qa.check('тиждень: капсулу не перекриває «Що купити»', !(await qa.covered(p, '#wkBtns .sw-seg.r')), await qa.covered(p, '#wkBtns .sw-seg.r'));
+  await p.click('#wkDays [data-day="2"]'); await p.waitForTimeout(300);
+  qa.check('тиждень: день перемикається', await p.$eval('#d2', e => !e.hidden));
+  await p.click('.wk-gear'); await p.waitForTimeout(300);
+  qa.check('тиждень: налаштування відкриваються', await p.$eval('#msAll', e => e.open));
+  await p.keyboard.press('Escape'); await p.waitForTimeout(200);
+  await p.click('.eat-row:not([hidden]) .wk-card'); await p.waitForTimeout(400);
+  qa.check('тиждень: тап відкриває рецепт', await p.evaluate(() => !!document.querySelector('dialog.rsheet[open]')));
+  await p.keyboard.press('Escape'); await p.waitForTimeout(200);
+  await p.click('.wk-bar'); await p.waitForURL(/\/buy/, {timeout: 10000}); await p.waitForTimeout(800);
+  const tot0 = await p.$eval('#ctTot', e => e.textContent);
+  await p.click('.ct-r input[data-buy] + .ct-c').catch(async () => p.click('.ct-r'));
+  await p.waitForTimeout(300);
+  qa.check('кошик: зняв галочку — сума змінилась', (await p.$eval('#ctTot', e => e.textContent)) !== tot0);
+  await p.reload(); await p.waitForTimeout(800);
+  qa.check('кошик: після оновлення галочка пам\'ятається', (await p.$eval('#ctTot', e => e.textContent)) !== tot0);
+  await qa.back(p);
+  await ok('тиждень після «←» з кошика', '.eat-row:not([hidden]) .wk-card');
+  for (const [path, sel] of [['/me', '.me-tile'], ['/profile', '#anketa'], ['/notify', 'h1'], ['/dishes', 'h1'],
+                             ['/tastes/voice', '#tvOrb'], ['/silpo/cart', 'h1'], ['/fridge', 'h1'], ['/cook', 'h1'], ['/privacy', 'h1']]) {
+    await p.goto(qa.U + path); await p.waitForTimeout(500);
+    await ok('сторінка ' + path + ' відкривається', sel);
+    qa.check('сторінка ' + path + ': без горизонтального скролу', await qa.noHScroll(p));
+  }
+  await qa.done();
+})();
