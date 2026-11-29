@@ -32,6 +32,25 @@ function markTab() {
   });
 }
 document.addEventListener('turbo:load', markTab);
+/* «←» у шапці — назад туди, звідки прийшли (як системний жест). Відкрили сторінку напряму — на її батьківський екран (href). */
+(function () {
+  var K = 'navstack';
+  function get() { try { return JSON.parse(sessionStorage.getItem(K) || '[]'); } catch (e) { return []; } }
+  function put(s) { try { sessionStorage.setItem(K, JSON.stringify(s.slice(-30))); } catch (e) {} }
+  function here() { return location.pathname + location.search; }
+  function track() {
+    var s = get(), h = here();
+    if (s.length > 1 && s[s.length - 2] === h) s.pop();          // повернулися назад
+    else if (s[s.length - 1] !== h) s.push(h);                    // новий екран
+    put(s);
+  }
+  document.addEventListener('turbo:load', track);
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('a.hback, a.td-back'); if (!a) return;
+    var s = get();
+    if (s.length > 1 && history.length > 1) { e.preventDefault(); history.back(); }
+  });
+})();
 // Перехід між розділами: одразу видно, що натиснули — вкладка підсвічується, крутиться значок, вгорі смужка,
 // поточна сторінка трохи тьмяніє. Нова сторінка з'являється плавно (View Transitions, де браузер уміє).
 (function () {
