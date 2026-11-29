@@ -245,7 +245,7 @@ def test_menu_page_and_settings(client):
 
 def test_landing_and_guest_menu(client):
     r = client.get("/")
-    assert r.status_code == 200 and 'href="/today"' in r.text and 'href="/week"' in r.text
+    assert r.status_code == 200 and 'href="/today"' in r.text and 'href="/menu"' in r.text
     assert "прототип" not in r.text and 'href="/me"' in r.text
     assert client.get("/week").headers["location"] == "/menu"
     assert client.get("/today").status_code == 200

@@ -9,7 +9,7 @@
   <span class="hm-hc-b">Підібрати страву</span>
 </a>
 <nav class="hm-tiles" aria-label="Ще">
-  <a href="/week"><i aria-hidden="true">{{ ic("calendar") }}</i><b>Тиждень</b><small>Меню й покупки</small></a>
+  <a href="/menu"><i aria-hidden="true">{{ ic("calendar") }}</i><b>Тиждень</b><small>Меню й покупки</small></a>
   {% if user and not taste_ask %}<a href="/dishes"><i aria-hidden="true">{{ ic("book") }}</i><b>Мої страви</b><small>Свої рецепти</small></a>
   {% else %}<a href="/tastes?next=/"><i aria-hidden="true">{{ ic("taste") }}</i><b>Смаки</b><small>Пів хвилини</small></a>{% endif %}
 </nav>
