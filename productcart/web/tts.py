@@ -21,7 +21,8 @@ BASE = "https://api.elevenlabs.io/v1"
 API = BASE + "/text-to-speech/{voice}?output_format=mp3_44100_64"
 MODELS = {"v2": "eleven_multilingual_v2", "v3": "eleven_v3"}     # обрана — ELEVENLABS_MODEL (ключ звідси)
 SPEECH = "4"          # версія підготовки тексту (числа словами, розмовні фрази) — входить у ключ кешу
-DEFAULT_VOICE = "21m00Tcm4TlvDq8ikWAM"      # змінюється змінною ELEVENLABS_VOICE
+DEFAULT_VOICE = "s:0ZQZuw8Sn4cU0rN1Tm2K"    # Ярослава (українська, з бібліотеки) — обрала власниця; змінюється ELEVENLABS_VOICE
+FALLBACK_VOICE = "21m00Tcm4TlvDq8ikWAM"     # Rachel — якщо бібліотечний голос недоступний
 MAX_CHARS = 700
 DAY_CAP = int(os.environ.get("ELEVENLABS_DAY_CHARS") or 40000)   # нових символів на добу — запобіжник від перевитрати
 
@@ -99,9 +100,14 @@ def voice(pick: str | None = None, conn=None) -> str | None:
         sv = next((x for x in shared_uk(conn)[:10] if x["id"] == pick[2:]), None)
         return _ensure(conn, sv) if sv else None
     v = os.environ.get("ELEVENLABS_VOICE") or DEFAULT_VOICE
-    if v.startswith("s:") and conn is not None:
+    if v.startswith("s:"):
+        if conn is None:
+            return FALLBACK_VOICE
+        r = conn.execute("SELECT value FROM settings WHERE key=?", (f"tts_added:{v[2:]}",)).fetchone()
+        if r:                                       # уже доданий до «Моїх голосів» — бібліотеку не питаємо
+            return r["value"]
         sv = next((x for x in shared_uk(conn) if x["id"] == v[2:]), None)
-        return (_ensure(conn, sv) if sv else None) or DEFAULT_VOICE
+        return (_ensure(conn, sv) if sv else None) or FALLBACK_VOICE
     return VOICES.get(v, v)
 
 

@@ -1268,6 +1268,7 @@ def test_tts_recipe_voice_cached_and_only_recipe_text(client, monkeypatch):
     step = rec.steps[0]
     assert client.get("/tts", params={"rid": rec.id, "t": step}).status_code == 404        # ключа немає
     monkeypatch.setenv("ELEVENLABS_API_KEY", "test-key")
+    monkeypatch.setenv("ELEVENLABS_VOICE", "rachel")                     # без походу в бібліотеку голосів
     calls = []
 
     class R:

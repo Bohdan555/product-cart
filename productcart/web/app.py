@@ -2101,7 +2101,7 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
     @app.get("/tts/voices")
     def tts_voices():
         """Українські голоси з бібліотеки ElevenLabs (для вибору голосу озвучки): назва, стать, опис, зразок."""
-        return JSONResponse({"model": tts.model(), "voice": os.environ.get("ELEVENLABS_VOICE") or "rachel",
+        return JSONResponse({"model": tts.model(), "voice": os.environ.get("ELEVENLABS_VOICE") or tts.DEFAULT_VOICE,
                              "shared": tts.shared_uk(conn)[:10]})
 
     @app.get("/photos", response_class=HTMLResponse)
