@@ -2102,7 +2102,7 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
     def tts_voices():
         """Українські голоси з бібліотеки ElevenLabs (для вибору голосу озвучки): назва, стать, опис, зразок."""
         return JSONResponse({"model": tts.model(), "voice": os.environ.get("ELEVENLABS_VOICE") or tts.DEFAULT_VOICE,
-                             "shared": tts.shared_uk(conn)[:10]})
+                             "shared": tts.shared_uk(conn)[:10]}, headers={"Cache-Control": "no-store"})
 
     @app.get("/photos", response_class=HTMLResponse)
     def photo_credits(request: Request):
