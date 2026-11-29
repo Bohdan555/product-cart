@@ -9,7 +9,7 @@
 <p class="pr-saved" id="prSaved" aria-live="polite"></p>
 {% if error %}<div class="err">{{ error }}</div>{% endif %}
 
-{% if not welcome %}{% include "_taste_text.html" %}{% endif %}
+{% if not welcome %}<a class="tv-entry" href="/tastes/voice?next=/profile"><span class="tv-entry-o">{{ ic("mic") }}</span><span><b>Розкажіть, що смакує</b><small>Голосом або словами — ми розкладемо на продукти</small></span><em aria-hidden="true">›</em></a>{% endif %}
 <form class="anketa" id="anketa" method="post" action="/profile" novalidate>
   <input type="hidden" name="csrf" value="{{ user.csrf }}">
   {% if welcome %}<input type="hidden" name="welcome" value="1">{% endif %}

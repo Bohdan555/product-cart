@@ -17,7 +17,7 @@
   <div class="sw-end ts-end card" id="tsEnd" hidden>
     <b>Дякуємо! Тепер знаємо ваш смак</b>
     <p class="hint" id="tsSum"></p>
-    {% set tt_next = next_url %}{% include "_taste_text.html" %}
+    <a class="tv-entry" href="/tastes/voice?next={{ next_url|urlencode }}"><span class="tv-entry-o">{{ ic("mic") }}</span><span><b>Додати своїми словами</b><small>«не їм цибулю», «дитина не їсть молочне»</small></span><em aria-hidden="true">›</em></a>
     <a class="btn" href="{{ next_url }}">Готово</a>
   </div>
 </div>

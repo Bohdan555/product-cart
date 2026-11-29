@@ -727,6 +727,29 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
         return render(request, "tastes.html", u, cards=cards, next_url=nxt, back_url=nxt,
                       consent=load_profile(u["id"])[1] if u else False)
 
+    def taste_words() -> dict:
+        """Довідник для голосового режиму: ключ → [назва, емодзі, синоніми, фото] — щоб показувати продукти миттєво."""
+        photos = menu_photos()
+        card_of = {k: c[0] for c in tastes.CARDS for k in c[3]}
+        out = {}
+        for k, v in menu.PANTRY_WORDS.items():
+            if k in menu.INGREDIENTS:
+                cid = card_of.get(k)
+                fam = cid if cid in taste_text.FAMILY else None      # «курка» = філе, стегна, крильця — одна плашка
+                out[k] = [v[0], v[1], list(v[2]), photos.get(tastes.photo_key(cid)) if cid else None,
+                          fam or k, tastes.BY_ID[fam][1] if fam else v[0]]
+        return out
+
+    @app.get("/tastes/voice", response_class=HTMLResponse)
+    def tastes_voice(request: Request):
+        """«Що вам смакує?» голосом: говорите — продукти з'являються наживо; далі «Ваш смак» і збереження."""
+        u = user_of(request)
+        nxt = request.query_params.get("next") or "/me"
+        if not nxt.startswith("/") or nxt.startswith("//"):
+            nxt = "/me"
+        return render(request, "tastes_voice.html", u, words=taste_words(), next_url=nxt,
+                      consent=load_profile(u["id"])[1] if u else False)
+
     def taste_log(uid, kind: str, items, src: str | None = None, note: str | None = None) -> None:
         """Журнал смаків (лише зареєстровані): що людина сказала про їжу — для майбутніх підсумків смаків.
         Помилка журналу ніколи не ламає сторінку."""
@@ -760,7 +783,14 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
                     out.append({"key": ",".join(grp), "name": c[1], "emoji": c[2]})
                     keys = [k for k in keys if k not in grp]
             return out + [{"key": k, "name": menu.INGREDIENTS[k][0], "emoji": menu.PANTRY_WORDS.get(k, ("", "🍽"))[1]} for k in keys]
-        return JSONResponse({"src": src, "likes": items(tags["likes"]), "dislikes": items(tags["dislikes"]),
+        photos = menu_photos()
+        card_of = {k: c[0] for c in tastes.CARDS for k in c[3]}
+        def with_photo(lst):
+            for x in lst:
+                cid = card_of.get(x["key"].split(",")[0])
+                x["photo"] = photos.get(tastes.photo_key(cid)) if cid else None
+            return lst
+        return JSONResponse({"src": src, "likes": with_photo(items(tags["likes"])), "dislikes": with_photo(items(tags["dislikes"])),
                              "diets": [{"key": d, "name": DIET_LABELS.get(d, d)} for d in tags["diets"]]})
 
     @app.post("/tastes/text/save")

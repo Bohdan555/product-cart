@@ -49,19 +49,39 @@ def _same(tok: str, word: str) -> bool:
     return tok.startswith(st) and len(tok) <= len(st) + 3
 
 
+# Полярність по ходу фрази (мова без розділових знаків — голос): «люблю гриби курку не їм свинину а от яйця»
+NEG_START = (("не", "їм"), ("не", "їмо"), ("не", "їсть"), ("не", "їдять"), ("не", "люблю"), ("не", "любить"), ("не", "переношу"),
+             ("не", "можна"), ("не", "хочу"), ("без",), ("алергія",), ("алергії",), ("ненавиджу",), ("терпіти", "не"), ("крім",))
+POS_START = (("люблю",), ("любимо",), ("любить",), ("обожнюю",), ("смакує",), ("подобається",), ("подобаються",), ("а", "от"),
+             ("зате",), ("але",), ("хочу",), ("часто",), ("їм",), ("їмо",))
+
+
 def parse_code(text: str) -> dict:
-    """Без ШІ: частини фрази → «смакує» / «не їм» за словами-запереченнями; обмеження — за ключовими словами."""
+    """Без ШІ: іду словами фрази; «не їм / без / алергія» вмикає «не їм», «люблю / а от / але» — «смакує».
+    Кома чи крапка повертає до «смакує». Обмеження — за ключовими словами."""
     low = " " + (text or "").lower().replace("’", "'").replace("ʼ", "'") + " "
     diets = [k for k, ws in DIET_WORDS.items() if any(w in low for w in ws)]
     likes, dislikes = [], []
     words = _words()
-    for part in re.split(r"[,.;!?\n]|\sале\s|\sа\s", low):
-        neg = any(n in " " + part + " " for n in NEG)
+    names = sorted(((k, n.split()) for k, ns in words.items() for n in ns if n), key=lambda x: -len(x[1]))
+    for part in re.split(r"[,.;!?\n]", low):
         toks = re.findall(r"[\w'-]+", part)
-        for k, names in words.items():
-            hit = any(all(any(_same(t, x) for t in toks) for x in name.split()) for name in names if name)
-            if hit and k not in likes + dislikes:
-                (dislikes if neg else likes).append(k)
+        neg, i = False, 0
+        while i < len(toks):
+            hit = next((m for m in NEG_START if tuple(toks[i:i + len(m)]) == m), None)
+            if hit:
+                neg, i = True, i + len(hit); continue
+            hit = next((m for m in POS_START if tuple(toks[i:i + len(m)]) == m), None)
+            if hit:
+                neg, i = False, i + len(hit); continue
+            found = next(((k, ws) for k, ws in names if len(toks) - i >= len(ws)
+                          and all(_same(toks[i + j], w) for j, w in enumerate(ws))), None)
+            if found:
+                k, ws = found
+                if k not in likes + dislikes:
+                    (dislikes if neg else likes).append(k)
+                i += len(ws); continue
+            i += 1
     return {"likes": likes, "dislikes": dislikes, "diets": diets}
 
 

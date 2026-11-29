@@ -1225,3 +1225,11 @@ def test_taste_text_llm_keys_are_checked(client, monkeypatch):
     d = client.post("/tastes/text", data={"csrf": token, "text": "люблю червону рибу, печінку не їм"}).json()
     assert d["src"] == "llm" and [x["key"] for x in d["likes"]] == ["salmon"] and [x["key"] for x in d["dislikes"]] == ["liver"]
     assert [x["key"] for x in d["diets"]] == ["vegan"]
+
+
+def test_taste_voice_page_and_order_free_speech(client):
+    from productcart.web import taste_text
+    page = client.get("/tastes/voice").text
+    assert 'id="tvOrb"' in page and '"chicken_fillet"' in page and "Що вам смакує?" in page
+    got = taste_text.clean(taste_text.parse_code("люблю гриби й курку червону рибу не їм свинину а от яйця щоранку"))
+    assert {"mushrooms", "chicken_fillet", "salmon", "eggs"} <= set(got["likes"]) and "pork" in got["dislikes"]

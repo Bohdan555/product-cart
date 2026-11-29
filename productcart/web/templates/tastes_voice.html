@@ -1,0 +1,253 @@
+{% extends "base.html" %}
+{% block title %}Що вам смакує — Кошик з акцій{% endblock %}
+{% block hback %}{% endblock %}
+{% block body %}
+<div class="tv" id="tv" data-state="idle" data-csrf="{{ user.csrf if user else '' }}" data-next="{{ next_url }}"
+     data-user="{{ '1' if user else '' }}" data-consent="{{ '1' if consent else '' }}">
+  <div class="tv-top">
+    <a class="tv-x" href="{{ next_url }}" aria-label="Закрити">✕</a>
+    <span class="tv-live" aria-live="polite"><i></i><span id="tvState">Слухаю</span></span>
+    <span class="tv-sp"></span>
+  </div>
+
+  {# ① перед записом #}
+  <section class="tv-idle">
+    <h1 class="tv-h">Що вам смакує?</h1>
+    <p class="tv-lead">Розкажіть, що любите і чого не їсте.</p>
+    <button type="button" class="tv-orb" id="tvOrb" aria-label="Почати говорити">
+      <span class="tv-ring r1" aria-hidden="true"></span><span class="tv-ring r2" aria-hidden="true"></span>
+      <span class="tv-core">{{ ic("mic") }}</span>
+    </button>
+    <p class="tv-ex"><small>Наприклад</small>«Люблю гриби й курку, не їм цибулю»</p>
+  </section>
+
+  {# ② слухаю #}
+  <section class="tv-rec">
+    <p class="tv-tx" id="tvTx"></p>
+    <div class="tv-row" id="tvRow"></div>
+    <textarea class="tv-in" id="tvIn" rows="3" maxlength="600" placeholder="Напр.: люблю гриби й курку, не їм цибулю, без свинини" aria-label="Що смакує і чого не їсте" hidden></textarea>
+  </section>
+
+  {# ③ результат #}
+  <section class="tv-res">
+    <h1 class="tv-h">Ваш смак</h1>
+    <p class="tv-hint">Торкніться фото, щоб змінити</p>
+    <div class="tv-g" data-g="like"><small>Смакує</small><div class="tv-grid"></div></div>
+    <div class="tv-g" data-g="no"><small>Не їм</small><div class="tv-grid"></div></div>
+    <div class="tv-g" data-g="diet"><small>Обмеження</small><div class="tv-tags"></div></div>
+    <label class="tv-chk" id="tvConsent" hidden><input type="checkbox"><span>Враховувати обмеження (дані про здоров'я) лише для підбору меню</span></label>
+    <p class="tv-empty" id="tvEmpty" hidden>Не почули знайомих продуктів. Спробуйте ще раз — простими словами.</p>
+  </section>
+
+  <p class="tv-err" id="tvErr" role="status" hidden></p>
+
+  <div class="tv-bar">
+    <button type="button" class="tv-l" id="tvType">Написати</button>
+    <button type="button" class="tv-btn" id="tvBtn" aria-label="Зупинити"><span class="tv-lvl l1" aria-hidden="true"></span><span class="tv-lvl l2" aria-hidden="true"></span><i></i></button>
+    <button type="button" class="tv-r" id="tvDone">Готово</button>
+  </div>
+  <div class="tv-end">
+    <button type="button" class="tv-more" id="tvMore">Розказати ще</button>
+    <button type="button" class="btn tv-save" id="tvSave">Зберегти</button>
+  </div>
+</div>
+<script>
+(function () {
+  var box = document.getElementById('tv'); if (!box || box._bound) return; box._bound = true;
+  var $ = function (id) { return document.getElementById(id); };
+  var WORDS = {{ words|tojson }};
+  var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  var said = [], interim = '', rec = null, listening = false, userStop = false, last = 0, t0 = 0, timer = null, shown = {};
+  function state(s) { box.dataset.state = s; }
+  function err(m) { $('tvErr').textContent = m || ''; $('tvErr').hidden = !m; }
+  function tap(ms) { if (window.haptic) haptic(ms || 8); }
+
+  // ---- миттєвий розбір у браузері (для показу); остаточний — на сервері ----
+  function norm(t) { return (t || '').toLowerCase().replace(/[’ʼ]/g, "'").replace(/\s+/g, ' ').trim(); }
+  function stem(w) { return w.length > 5 ? w.slice(0, -2) : (w.length > 3 ? w.slice(0, -1) : w); }
+  function same(tok, w) { var s = stem(w); return tok.indexOf(s) === 0 && tok.length <= s.length + 3; }
+  // полярність по ходу фрази (як на сервері): «не їм / без» → не їм, «люблю / а от / але» → смакує; кома — скидає
+  var NEG = [['не','їм'],['не','їмо'],['не','їсть'],['не','їдять'],['не','люблю'],['не','любить'],['не','переношу'],['не','можна'],['не','хочу'],['без'],['алергія'],['алергії'],['ненавиджу'],['терпіти','не'],['крім']];
+  var POS = [['люблю'],['любимо'],['любить'],['обожнюю'],['смакує'],['подобається'],['подобаються'],['а','от'],['зате'],['але'],['хочу'],['часто'],['їм'],['їмо']];
+  var NAMES = [];
+  Object.keys(WORDS).forEach(function (k) { [WORDS[k][0].toLowerCase()].concat(WORDS[k][2]).forEach(function (n) { if (n) NAMES.push([k, n.split(' ')]); }); });
+  NAMES.sort(function (a, b) { return b[1].length - a[1].length; });
+  function at(toks, i, seq) { for (var j = 0; j < seq.length; j++) if (toks[i + j] !== seq[j]) return false; return true; }
+  function scan(text) {             // [{key, no}] у порядку появи
+    var out = [], seen = {};
+    norm(text).split(/[,.;!?]/).forEach(function (part) {
+      var toks = part.split(/[^\wа-яіїєґ'-]+/i).filter(Boolean), neg = false, i = 0;
+      while (i < toks.length) {
+        var m = NEG.find(function (q) { return at(toks, i, q); });
+        if (m) { neg = true; i += m.length; continue; }
+        m = POS.find(function (q) { return at(toks, i, q); });
+        if (m) { neg = false; i += m.length; continue; }
+        var f = NAMES.find(function (n) { return toks.length - i >= n[1].length && n[1].every(function (w, j) { return same(toks[i + j], w); }); });
+        if (f) { if (!seen[f[0]]) { seen[f[0]] = 1; out.push({ key: f[0], no: neg }); } else out.forEach(function (o) { if (o.key === f[0]) o.no = neg; }); i += f[1].length; continue; }
+        i++;
+      }
+    });
+    return out;
+  }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function paintText() {
+    var full = (said.join(' ') + ' ' + interim).trim();
+    var found = scan(full), html = esc(full);
+    found.forEach(function (f) {          // виділяємо назви продуктів (у будь-якому відмінку, і з кількох слів)
+      [WORDS[f.key][0]].concat(WORDS[f.key][2]).forEach(function (n) {
+        if (!n) return;
+        var body = n.toLowerCase().split(' ').map(function (w) { return stem(w).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + "[\\wа-яіїєґ']{0,3}"; }).join('\\s+');
+        var re = new RegExp('(^|[^\\wа-яіїєґ>])(' + body + ')', 'gi');
+        html = html.replace(re, '$1<b class="' + (f.no ? 'n' : 'y') + '">$2</b>');
+      });
+    });
+    var cut = esc(said.join(' ')).length;      // готове — темніше, те, що ще звучить, — з курсором
+    $('tvTx').innerHTML = (html || '<span class="ph">Говоріть…</span>') + (listening ? '<span class="cur"></span>' : '');
+    var row = $('tvRow');
+    found.forEach(function (f) {
+      var g = WORDS[f.key][4] || f.key, el = row.querySelector('[data-k="' + g + '"]');
+      if (!el) {
+        el = document.createElement('div'); el.className = 'tv-it'; el.dataset.k = g;
+        var ph = WORDS[f.key][3];
+        el.innerHTML = '<span class="ph">' + (ph ? '<img src="' + ph + '" alt="">' : '<em>' + WORDS[f.key][1] + '</em>') + '</span>' + esc(WORDS[f.key][5] || WORDS[f.key][0]);
+        row.appendChild(el); el.classList.add('new'); setTimeout(function () { el.classList.remove('new'); }, 1400); tap(10);
+      }
+      el.classList.toggle('no', f.no);
+    });
+    $('tvDone').disabled = !full;
+  }
+
+  // ---- голос ----
+  function stopAll() { userStop = true; if (rec) try { rec.stop(); } catch (e) {} }
+  function session() {
+    var r, began = Date.now(), got = false, seen = {};
+    try { r = new SR(); r.lang = 'uk-UA'; r.interimResults = true; r.continuous = true; r.maxAlternatives = 1; }
+    catch (e) { return null; }
+    r.onresult = function (e) {
+      interim = '';
+      for (var i = e.resultIndex; i < e.results.length; i++) {
+        var t = e.results[i][0].transcript;
+        if (e.results[i].isFinal) { if (!seen[i]) { seen[i] = 1; said.push(t.trim()); } } else interim += t;
+      }
+      got = true; last = Date.now(); paintText();
+    };
+    r.onerror = function (e) {
+      if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { userStop = true; err('Дозвольте мікрофон у налаштуваннях браузера — або натисніть «Написати».'); }
+      else if (e.error === 'network') { userStop = true; err('Розпізнаванню мови потрібен інтернет.'); }
+    };
+    r.onend = function () {
+      if (interim.trim()) { said.push(interim.trim()); interim = ''; }
+      var short = !got && Date.now() - began < 1200;
+      if (!userStop && !short && Date.now() - last < 4000 && Date.now() - t0 < 60000) { rec = session(); if (rec) return; }
+      finishRec();
+    };
+    try { r.start(); } catch (e) { return null; }
+    return r;
+  }
+  function startRec() {
+    err(''); if (!SR) { typeMode(); return; }
+    state('rec'); userStop = false; listening = true; t0 = last = Date.now();
+    $('tvState').textContent = 'Слухаю'; paintText(); tap(15);
+    rec = session(); if (!rec) { listening = false; typeMode(); return; }
+    clearInterval(timer);
+    timer = setInterval(function () {
+      var quiet = Date.now() - last;
+      if ((said.length || interim) ? quiet > 4000 : quiet > 9000) stopAll();
+    }, 400);
+    levels();
+  }
+  function finishRec() {
+    clearInterval(timer); listening = false; rec = null; paintText();
+    $('tvState').textContent = 'Пауза';
+    if (said.length && !box.dataset.typing) analyse();
+  }
+  // кола навколо кнопки — за гучністю (якщо браузер дає мікрофон для аналізу; інакше — спокійна пульсація в CSS)
+  var actx = null;
+  function levels() {
+    if (reduce || actx || !navigator.mediaDevices || !window.AudioContext) return;
+    navigator.mediaDevices.getUserMedia({ audio: true }).then(function (st) {
+      actx = new AudioContext(); var an = actx.createAnalyser(); an.fftSize = 256;
+      actx.createMediaStreamSource(st).connect(an); var buf = new Uint8Array(an.frequencyBinCount);
+      (function loop() {
+        if (!listening) { st.getTracks().forEach(function (t) { t.stop(); }); actx.close(); actx = null; box.style.setProperty('--lv', 0); return; }
+        an.getByteFrequencyData(buf); var s = 0; for (var i = 0; i < buf.length; i++) s += buf[i];
+        box.style.setProperty('--lv', Math.min(1, s / buf.length / 70).toFixed(2)); requestAnimationFrame(loop);
+      })();
+    }).catch(function () {});
+  }
+
+  // ---- написати ----
+  function typeMode() {
+    stopAll(); box.dataset.typing = '1'; state('rec'); $('tvState').textContent = 'Пишіть';
+    var i = $('tvIn'); i.hidden = false; i.value = (said.join(' ') + ' ' + interim).trim(); i.focus();
+    i.oninput = function () { said = [i.value]; interim = ''; paintText(); };
+    $('tvType').hidden = true; paintText();
+  }
+
+  // ---- остаточний розбір і результат ----
+  var result = { like: [], no: [], diet: [] };
+  function analyse() {
+    var text = (said.join(' ') + ' ' + interim).trim(); if (!text) return;
+    stopAll(); state('busy'); $('tvState').textContent = 'Розбираємо';
+    var fd = new FormData(); fd.append('csrf', box.dataset.csrf); fd.append('text', text);
+    fetch('/tastes/text', { method: 'POST', body: fd, credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (d) {
+      if (d.error) { state('rec'); err(d.error); return; }
+      result = { like: d.likes, no: d.dislikes, diet: d.diets };
+      showResult(); tap(20);
+    }).catch(function () { state('rec'); err('Немає зв\'язку. Спробуйте ще раз.'); });
+  }
+  function item(x, g) {
+    var el = document.createElement('button'); el.type = 'button'; el.className = 'tv-it' + (g === 'no' ? ' no' : '');
+    el.dataset.key = x.key; el.dataset.g = g; el.setAttribute('aria-label', x.name + ': ' + (g === 'no' ? 'не їм' : 'смакує') + '. Змінити');
+    el.innerHTML = '<span class="ph">' + (x.photo ? '<img src="' + x.photo + '" alt="">' : '<em>' + (x.emoji || '🍽') + '</em>') + '</span>' + esc(x.name);
+    el.onclick = function () {          // смакує → не їм → прибрати
+      var from = el.dataset.g, list = result[from], i = list.findIndex(function (y) { return y.key === x.key; });
+      if (i >= 0) list.splice(i, 1);
+      if (from === 'like') result.no.push(x);
+      showResult(); tap(8);
+    };
+    return el;
+  }
+  function showResult() {
+    state('res');
+    ['like', 'no'].forEach(function (g) {
+      var grid = box.querySelector('[data-g="' + g + '"] .tv-grid'); grid.innerHTML = '';
+      result[g].forEach(function (x) { grid.appendChild(item(x, g)); });
+      grid.parentNode.hidden = !result[g].length;
+    });
+    var tags = box.querySelector('[data-g="diet"] .tv-tags'); tags.innerHTML = '';
+    result.diet.forEach(function (x, i) {
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'tv-tag'; b.textContent = x.name; b.setAttribute('aria-label', x.name + '. Прибрати');
+      b.onclick = function () { result.diet.splice(i, 1); showResult(); tap(8); }; tags.appendChild(b);
+    });
+    tags.parentNode.hidden = !result.diet.length;
+    var n = result.like.length + result.no.length + result.diet.length;
+    $('tvEmpty').hidden = !!n; $('tvSave').hidden = !n; box.querySelector('.tv-hint').hidden = !(result.like.length + result.no.length);
+    $('tvConsent').hidden = !(result.diet.length && box.dataset.user && !box.dataset.consent);
+    $('tvSave').textContent = n ? 'Зберегти' : 'Зберегти';
+  }
+  $('tvSave').onclick = function () {
+    var fd = new FormData(); fd.append('csrf', box.dataset.csrf); fd.append('text', (said.join(' ') + ' ' + interim).trim());
+    result.like.forEach(function (x) { fd.append('like', x.key); });
+    result.no.forEach(function (x) { fd.append('no', x.key); });
+    result.diet.forEach(function (x) { fd.append('diet', x.key); });
+    if ($('tvConsent').querySelector('input').checked) fd.append('health_consent', '1');
+    $('tvSave').disabled = true; err('');
+    fetch('/tastes/text/save', { method: 'POST', body: fd, credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (d) {
+      $('tvSave').disabled = false;
+      if (d.error) { err(d.message || d.error); if (d.error === 'consent' && box.dataset.user) $('tvConsent').hidden = false; return; }
+      if (window.toast) toast('Смаки збережено'); tap(20);
+      if (window.Turbo) Turbo.visit(box.dataset.next, { action: 'replace' }); else location.href = box.dataset.next;
+    }).catch(function () { $('tvSave').disabled = false; err('Немає зв\'язку. Спробуйте ще раз.'); });
+  };
+
+  $('tvOrb').onclick = startRec;
+  $('tvBtn').onclick = function () { if (listening) stopAll(); else startRec(); };
+  $('tvDone').onclick = function () { if (box.dataset.typing) analyse(); else if (listening) stopAll(); else analyse(); };
+  $('tvType').onclick = typeMode;
+  $('tvMore').onclick = function () { delete box.dataset.typing; $('tvIn').hidden = true; $('tvType').hidden = false; startRec(); };
+  document.addEventListener('turbo:before-visit', stopAll, { once: true });
+})();
+</script>
+{% endblock %}
