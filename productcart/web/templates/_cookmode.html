@@ -55,12 +55,13 @@
     var sec = p.text ? minutesIn(p.text) : 0, tb = $('cmTimer');
     tb.hidden = !sec || timers.some(function (x) { return x.step === i; });
     if (sec) { tb.dataset.sec = sec; tb.lastElementChild.textContent = 'Таймер ' + label(sec); }
-    $('cmPrev').disabled = i === 0;
+    $('cmPrev').textContent = i === 0 ? 'До рецепта' : 'Назад';   // на першому екрані «назад» — вийти до рецепта
     $('cmNext').textContent = i === pages.length - 1 ? 'Готово 🎉' : 'Далі';
     body.classList.remove('in'); void body.offsetWidth; body.classList.add('in');
-    if (speak) say(p.ings ? 'Підготуйте: ' + p.ings.join(', ').replace(/[\u{1F300}-\u{1FAFF}☀-➿]/gu, '') : p.text);
+    if (speak) say(p.ings ? 'Підготуйте. ' + p.ings.join('. ') : p.text);
   }
   function go(d) {
+    if (i + d < 0) { close(); return; }
     if (i + d >= pages.length) { close(); if (window.celebrate) celebrate();
       var v = document.getElementById('cmVote'); if (v) { v.hidden = false; v.scrollIntoView({ behavior: 'smooth', block: 'center' }); }   // наприкінці — «Як вам рецепт?»
       return; }
@@ -114,11 +115,34 @@
   document.addEventListener('visibilitychange', wake);
 
   // ---- голос: читаємо крок і слухаємо «далі» ----
+  // Найкращий український голос пристрою: «покращений/преміум» (iOS: Налаштування → Доступність → Озвучений вміст → Голоси → Українська),
+  // мережеві (Google) — краще за стислі вбудовані.
+  function bestVoice() {
+    if (!window.speechSynthesis) return null;
+    var vs = speechSynthesis.getVoices().filter(function (x) { return /^uk/i.test(x.lang); });
+    var score = function (x) { return (/premium|enhanced|покращ|neural|natural/i.test(x.name) ? 10 : 0) + (/google|microsoft/i.test(x.name) ? 4 : 0) + (x.localService ? 0 : 1); };
+    return vs.sort(function (a, b) { return score(b) - score(a); })[0] || null;
+  }
+  if (window.speechSynthesis && speechSynthesis.addEventListener) speechSynthesis.addEventListener('voiceschanged', bestVoice);
+  function plural(n, a, b, c) { n = Math.abs(n) % 100; var k = n % 10; return n > 10 && n < 20 ? c : k === 1 ? a : k >= 2 && k <= 4 ? b : c; }
+  function spoken(t) {           // «400 г» → «400 грамів», «2 шт» → «2 штуки», тире й емодзі — паузи
+    return t.replace(/[\u{1F300}-\u{1FAFF}☀-➿]/gu, '')
+      .replace(/(\d+(?:[,.]\d+)?)\s*(г|кг|мл|л|шт|хв|год)(?![а-яіїєґ])/gi, function (m, n, u) {
+        var x = parseFloat(n.replace(',', '.')), w = /[,.]/.test(n) ? { 'г': 'грама', 'кг': 'кілограма', 'мл': 'мілілітра', 'л': 'літра', 'шт': 'штуки', 'хв': 'хвилини', 'год': 'години' }[u]
+          : { 'г': plural(x, 'грам', 'грами', 'грамів'), 'кг': plural(x, 'кілограм', 'кілограми', 'кілограмів'), 'мл': plural(x, 'мілілітр', 'мілілітри', 'мілілітрів'),
+              'л': plural(x, 'літр', 'літри', 'літрів'), 'шт': plural(x, 'штука', 'штуки', 'штук'), 'хв': plural(x, 'хвилина', 'хвилини', 'хвилин'), 'год': plural(x, 'година', 'години', 'годин') }[u];
+        return n + ' ' + w; })
+      .replace(/\s+[—–-]\s+/g, ', ').replace(/\s+/g, ' ').trim();
+  }
   function say(text) {
     if (!window.speechSynthesis) return;
-    try { speechSynthesis.cancel(); var u = new SpeechSynthesisUtterance(text); u.lang = 'uk-UA'; u.rate = 1;
-      var v = speechSynthesis.getVoices().filter(function (x) { return /^uk/i.test(x.lang); })[0]; if (v) u.voice = v;
-      speechSynthesis.speak(u); } catch (e) {}
+    try {
+      speechSynthesis.cancel(); var v = bestVoice();
+      // по реченню: довгий текст iOS інколи обриває на півслові
+      spoken(text).split(/(?<=[.!?;])\s+/).filter(Boolean).forEach(function (part) {
+        var u = new SpeechSynthesisUtterance(part); u.lang = 'uk-UA'; u.rate = .95; u.pitch = 1; if (v) u.voice = v; speechSynthesis.speak(u);
+      });
+    } catch (e) {}
   }
   var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (SR) $('cmMic').hidden = false;
