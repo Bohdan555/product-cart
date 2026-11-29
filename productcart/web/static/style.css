@@ -2198,3 +2198,4 @@ body:has(.sw-deck),body:has(.ts-deck){overflow-x:clip}
 .hm-other{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;margin:8px 0 0;color:var(--tint);font:600 16px var(--body);text-decoration:none}
 .hm-other .ico{--ic:transparent;stroke:var(--tint)}
 .hm-hc-t b{max-width:none}
+.hm-hero-card:has(+ .hm-other){height:max(300px,calc(100dvh - 486px - env(safe-area-inset-bottom)))}
