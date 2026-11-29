@@ -61,6 +61,7 @@ def spoken(text: str) -> str:
     t = _EMOJI.sub("", text or "")
     t = re.sub(r"(\d+(?:[,.]\d+)?)\s*(кг|мл|шт|хв|год|г|л)(?![а-яіїєґА-ЯІЇЄҐ])",
                lambda m: f"{m.group(1)} {_plural(float(m.group(1).replace(',', '.')), _UNITS[m.group(2).lower()])}", t)
+    t = re.sub(r"(\d+)\s*°\s*[CС]?", lambda m: f"{m.group(1)} {_plural(float(m.group(1)), ('градус', 'градуси', 'градусів', 'градуса'))}", t)
     t = re.sub(r"\s+[—–-]\s+", ", ", t)
     return re.sub(r"\s+", " ", t).strip()
 

@@ -1282,3 +1282,4 @@ def test_tts_recipe_voice_cached_and_only_recipe_text(client, monkeypatch):
     assert client.get("/tts", params={"rid": rec.id, "t": "Будь-який чужий текст для озвучки"}).status_code == 403
     assert client.get("/tts", params={"rid": rec.id, "t": "Підготуйте. Біткоїн — 1 шт"}).status_code == 403
     assert tts.spoken("Яйця — 3 шт. Олія — 20 мл, 1,5 год") == "Яйця, 3 штуки. Олія, 20 мілілітрів, 1,5 години"
+    assert tts.spoken("запікайте 35 хв при 200 °C") == "запікайте 35 хвилин при 200 градусів"
