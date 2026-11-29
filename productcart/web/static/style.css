@@ -2184,7 +2184,7 @@ body:has(.rc-hero) header.top{position:relative;z-index:30}
 
 /* ---- QA: виправлення ---- */
 /* Згода на аналітику — вгорі, не закриває головних дій унизу */
-.consent-bar{top:calc(8px + env(safe-area-inset-top));bottom:auto!important}
+.consent-bar{top:calc(62px + env(safe-area-inset-top));bottom:auto!important}   /* нижче шапки: не закриває «←» і не закриває дій унизу */
 /* Зони дотику ≥ 44 */
 .btn.small,.consent-bar .btn,.wk a{min-height:44px}
 /* Підписи нижнього меню — 12 (три вкладки вміщаються) */
