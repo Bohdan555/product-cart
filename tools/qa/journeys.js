@@ -80,6 +80,7 @@ const qa = require('./lib').make('journeys');
   for (const [path, sel] of [['/me', '.me-tile'], ['/profile', '#anketa'], ['/notify', 'h1'], ['/dishes', 'h1'],
                              ['/tastes/voice', '#tvOrb'], ['/silpo/cart', 'h1'], ['/fridge', 'h1'], ['/cook', 'h1'], ['/privacy', 'h1']]) {
     await p.goto(qa.U + path); await p.waitForTimeout(500);
+    if (!user && path === '/profile') { qa.check('гість: /profile веде на вхід', /\/login/.test(p.url()), p.url()); continue; }
     await ok('сторінка ' + path + ' відкривається', sel);
     qa.check('сторінка ' + path + ': без горизонтального скролу', await qa.noHScroll(p));
   }
