@@ -21,7 +21,8 @@
     <a class="btn" href="{{ next_url }}">Готово</a>
   </div>
 </div>
-<div class="ts-acts" id="tsActs">
+<p class="sw-hint ts-hint" aria-hidden="true">← не їм · ↑ не знаю · смакує →</p>
+<div class="ts-acts sr-only" id="tsActs">
   <button type="button" class="ts-b no" data-a="no" aria-label="Не їм">🥲</button>
   <button type="button" class="ts-b skip" data-a="skip">Не знаю</button>
   <button type="button" class="ts-b yes" data-a="like" aria-label="Смакує">😋</button>
@@ -57,19 +58,23 @@
     setTimeout(function () { c.remove(); layout(); }, reduce ? 0 : 200);
   }
   document.getElementById('tsActs').addEventListener('click', function (e) { var b = e.target.closest('[data-a]'); if (b) answer(b.dataset.a); });
-  var x0 = null, y0 = 0, dx = 0, drag = false;
-  deck.addEventListener('pointerdown', function (e) { var c = top(); if (!c || !c.contains(e.target)) return; x0 = e.clientX; y0 = e.clientY; dx = 0; drag = false; });
+  var x0 = null, y0 = 0, dx = 0, dy = 0, drag = false;
+  deck.addEventListener('pointerdown', function (e) { var c = top(); if (!c || !c.contains(e.target)) return; x0 = e.clientX; y0 = e.clientY; dx = 0; dy = 0; drag = false; });
   deck.addEventListener('pointermove', function (e) {
     if (x0 === null) return; var c = top(); dx = e.clientX - x0;
-    if (!drag && Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(e.clientY - y0)) { drag = true; c.classList.add('drag'); try { c.setPointerCapture(e.pointerId); } catch (err) {} }
+    dy = e.clientY - y0;
+    if (!drag && (Math.abs(dx) > 8 || dy < -8)) { drag = true; c.classList.add('drag'); try { c.setPointerCapture(e.pointerId); } catch (err) {} }
     if (!drag) return;
-    c.style.transform = 'translateX(' + dx + 'px) rotate(' + dx / 18 + 'deg)';
+    var up = dy < 0 && Math.abs(dy) > Math.abs(dx) ? dy : 0;
+    c.style.transform = 'translate(' + dx + 'px,' + up + 'px) rotate(' + dx / 18 + 'deg)';
     c.style.setProperty('--no', Math.max(0, Math.min(1, -dx / 90))); c.style.setProperty('--yes', Math.max(0, Math.min(1, dx / 90)));
   });
   function end() {
     if (x0 === null) return; var c = top(); x0 = null; if (!c) return;
     c.classList.remove('drag'); c.style.removeProperty('--no'); c.style.removeProperty('--yes');
-    if (drag && Math.abs(dx) > 90) answer(dx > 0 ? 'like' : 'no'); else c.style.transform = '';
+    if (drag && dy < -90 && Math.abs(dy) > Math.abs(dx)) answer('skip');
+    else if (drag && Math.abs(dx) > 90) answer(dx > 0 ? 'like' : 'no'); else c.style.transform = '';
+    if (drag) { try { localStorage.setItem('ts-swiped', '1'); } catch (err) {} deck.classList.add('known'); }
     drag = false;
   }
   deck.addEventListener('pointerup', end); deck.addEventListener('pointercancel', function () { x0 = null; drag = false; var c = top(); if (c) { c.classList.remove('drag'); c.style.transform = ''; } });
@@ -77,6 +82,7 @@
   // фото наступних карток — заздалегідь, щоб гортання було миттєвим
   var pre = function () { deck.querySelectorAll('img[loading=lazy]').forEach(function (im) { var x = new Image(); x.src = im.src; }); };
   if ('requestIdleCallback' in window) requestIdleCallback(pre, { timeout: 1500 }); else setTimeout(pre, 800);
+  try { if (localStorage.getItem('ts-swiped')) deck.classList.add('known'); } catch (e) {}
   layout();
 })();
 </script>

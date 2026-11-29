@@ -142,10 +142,7 @@
     <ol class="steps">{% for s in d.recipe.steps %}<li>{{ s }}</li>{% endfor %}</ol>{% endif %}
     {% if d.recipe.mine %}<p><a href="/dishes?edit={{ d.id }}" data-turbo="false">Змінити мою страву →</a></p>{% endif %}
     {% if d.id in recipe_ids %}{{ vote(d.id, p, user) }}{% endif %}
-    <div class="ract">
-      <form method="post" action="/menu/swap"><input type="hidden" name="csrf" value="{{ user.csrf }}"><input type="hidden" name="i" value="{{ i }}"><button type="submit">Інша страва</button></form>
-      <button type="button" class="primary" data-close>Готово</button>
-    </div>
+    <div class="ract"><button type="button" class="primary" data-close>Готово</button></div>
   </div>
 </dialog>
 {% endfor %}

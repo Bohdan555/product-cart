@@ -29,6 +29,7 @@
     {% else %}<p class="td-need">Нічого не треба купувати</p>{% endif %}
   </article>
 {% endmacro %}
+<p class="sw-hint dk-hint" aria-hidden="true">← не моє · готую →</p>
 <div class="sw-deck" id="swDeck" data-csrf="{{ user.csrf if user else '' }}" aria-live="polite">
   {% for o in opts %}{{ card(o, loop.index0) }}{% endfor %}
   <div class="sw-end card" id="swEnd" hidden><b>Це всі страви для цього набору</b><a class="btn" href="/today?{{ qs }}">Змінити продукти чи час</a></div>
@@ -95,11 +96,13 @@
   function end() {
     if (x0 === null) return; var c = top(); x0 = null; if (!c) return;
     c.classList.remove('drag'); c.style.removeProperty('--no'); c.style.removeProperty('--yes');
+    if (drag) { try { localStorage.setItem('sw-swiped', '1'); } catch (err) {} deck.classList.add('known'); document.body.classList.add('sw-known'); }
     if (drag && Math.abs(dx) > 90) out(dx > 0 ? 1 : -1); else if (drag) c.style.transform = '';
     else if (Math.abs(dx) < 8) { /* дотик без руху — лише відкриваємо рецепт, смаки не чіпаємо */ if (window.Turbo) Turbo.visit(c.dataset.href); else location.href = c.dataset.href; }
     drag = false;
   }
   deck.addEventListener('pointerup', end); deck.addEventListener('pointercancel', function () { var c = top(); x0 = null; drag = false; if (c) { c.classList.remove('drag'); c.style.transform = ''; } });
+  try { if (localStorage.getItem('sw-swiped')) { deck.classList.add('known'); document.body.classList.add('sw-known'); } } catch (e) {}
   // перший раз — легкий «натяк» гортанням, щоб було видно, що картку можна свайпнути
   try {
     if (!localStorage.getItem('sw-nudge') && !reduce) {

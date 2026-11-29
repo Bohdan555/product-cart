@@ -2317,3 +2317,21 @@ body:has(.tv) main{padding-top:0}
 @media (prefers-reduced-motion:reduce){.wk-reel .wk-card,.wk-reel .eat-row.fresh .wk-card{transition:none;animation:none}}
 .wk-hint{margin:10px 0 0;text-align:center;font-size:13px;color:var(--muted)}
 .wk-reel.known~.wk-hint{display:none}
+/* Свайп замість кнопок: кнопки лишаються для екранних читачів; підказка — до першого свайпу */
+.sr-only{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
+.sw-deck .sw-card .sw-b{position:absolute!important;width:1px!important;height:1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;padding:0!important;border:0!important;box-shadow:none!important}
+.sw-card .td-need{margin-bottom:22px}
+.sw-hint{margin:10px 0 0;text-align:center;font-size:13px;color:var(--muted);grid-area:auto}
+.sw-deck .sw-hint{grid-column:1;grid-row:2}
+.known .sw-hint,.known~.sw-hint,.sw-deck.known .sw-hint{display:none}
+.ts-hint{margin-top:14px}
+.hm-pick .hm-hero-card{touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.hm-pick .hm-hero-card.drag{transition:none}
+.hm-hint{margin:8px 0 -4px}
+.hm-pick.known .hm-hint{display:none}
+body:has(.ts-deck) .ts-deck{margin-bottom:0}
+.hm-pick.known~.hm-hint{display:none}
+.dk-hint{margin:-4px 0 8px}
+body.sw-known .dk-hint{display:none}
+.hm-pick:not(.known) .hm-hero-card{height:max(280px,calc(100dvh - 512px - env(safe-area-inset-bottom)))}
+body:not(.sw-known) .sw-deck .sw-card{height:max(300px,calc(100dvh - 404px - env(safe-area-inset-bottom,0px)))}
