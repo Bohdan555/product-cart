@@ -72,12 +72,18 @@
   </li>
 {% endfor %}
 </ol>
-{% set nbuy = m.promo_lines|length + m.other_lines|length %}
-<a class="wk-bar" href="/buy"><span><b>Що купити · {{ nbuy }}</b><small>≈ {{ uah(m.total|round) }}{% if m.saving >= 1 %} · економія {{ uah(m.saving|round) }}{% endif %}{% if is_demo %} · демо{% endif %}</small></span><em aria-hidden="true">›</em></a>
+{% set nbuy = m.promo_lines|length + m.other_lines|length + m.extras|length %}
+<a class="wk-bar" href="/buy" data-n="{{ nbuy }}" data-key="skip:{{ m.ids|join(',') }}:{{ m.people }}"><span><b>Що купити · {{ nbuy }}</b><small>≈ {{ uah(m.total|round) }}{% if m.saving >= 1 %} · економія {{ uah(m.saving|round) }}{% endif %}{% if is_demo %} · демо{% endif %}</small></span><em aria-hidden="true">›</em></a>
 <script>
 (function () {
   var nav = document.getElementById('wkDays'), reel = document.getElementById('wkReel'); if (!nav || nav._bound) return; nav._bound = true;
   var KEY = 'wk-day';
+  (function () {        // значок «Кошика»: продукти тижня мінус зняті галочки
+    var bar = document.querySelector('.wk-bar'); if (!bar) return;
+    var skip = {}; try { skip = JSON.parse(localStorage.getItem(bar.dataset.key) || '{}'); } catch (e) {}
+    var n = Math.max(0, +bar.dataset.n - Object.keys(skip).length);
+    try { localStorage.setItem('list-n', n); } catch (e) {} if (window.setCartCount) setCartCount(n);
+  })();
   function pick(i, save) {
     nav.querySelectorAll('button').forEach(function (b) { var on = +b.dataset.day === i; b.classList.toggle('on', on); if (on) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); });
     reel.querySelectorAll('.eat-row').forEach(function (r, k) { r.hidden = k !== i; });
@@ -168,6 +174,7 @@
     tot.textContent = '≈ ' + Math.max(0, Math.round(cost)).toLocaleString('uk-UA').replace(/\u00a0/g, ' ') + ' ₴';
     if (sv) { sv.textContent = '−' + Math.max(0, Math.round(save)) + ' ₴'; sv.hidden = Math.round(save) < 1; if (sv.previousSibling && sv.previousSibling.nodeType === 3) sv.previousSibling.textContent = sv.hidden ? '' : ' · '; }
     var f = document.getElementById('ctSkip'); if (f) f.value = off.join(',');
+    try { localStorage.setItem('list-n', on); } catch (e) {} if (window.setCartCount) setCartCount(on);
     var gb = document.querySelector('.ct-go .btn');      // порожній кошик — замовляти нічого
     if (gb) { gb.classList.toggle('is-off', !on); if (on) gb.removeAttribute('aria-disabled'); else gb.setAttribute('aria-disabled', 'true'); if ('disabled' in gb && gb.tagName === 'BUTTON') gb.disabled = !on; }
   }

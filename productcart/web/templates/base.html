@@ -193,6 +193,8 @@ document.addEventListener('turbo:before-prefetch', function (e) {
 window.setCartCount = function (n) {   // цифра на значку кошика (шапка й нижня панель)
   document.querySelectorAll('.cartN').forEach(function (b) { b.textContent = n > 99 ? '99+' : n; b.hidden = !n; });
 };
+// Значок «Кошика» = скільки продуктів зі списку тижня ще купуємо (галочки); рахує сторінка кошика й тижня
+try { var ln = localStorage.getItem('list-n'); if (ln !== null) window.setCartCount(+ln); } catch (e) {}
 </script>
 {% if ph %}<div class="consent-bar" id="phConsent" hidden data-turbo-permanent role="dialog" aria-label="Аналітика">
   <p>Анонімна аналітика й запис сеансів, без введеного тексту. <a href="/privacy#analytics">Докладніше</a></p>
@@ -231,6 +233,7 @@ window.setCartCount = function (n) {   // цифра на значку коши�
 {% if user %}<script>
 (function () {   // свіжа кількість товарів у кошику «Сільпо» для значка
   if (!window.fetch || location.pathname === '/silpo/cart') return;
+  try { if (localStorage.getItem('list-n') !== null) return; } catch (e) {}   // є наш список — значок показує його
   fetch('/silpo/cart/count', { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (d) {
     if (d.n === null || d.n === undefined) return;
     window.setCartCount(d.n);
