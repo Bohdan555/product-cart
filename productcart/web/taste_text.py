@@ -20,7 +20,7 @@ DIET_WORDS = {   # обмеження: назва в тексті → ключ (
     "no_pork": ("без свинин", "не їм свинин", "не їмо свинин", "свинину не"),
     "vegetarian": ("вегетаріан", "не їм м'яс", "не їмо м'яс", "без м'яс"),
     "vegan": ("веган",),
-    "no_lactose": ("без лактоз", "лактоз", "без молочн"),
+    "no_lactose": ("без лактоз", "лактоз", "без молочн", "не їм молочн", "не їсть молочн", "не п'ю молок", "молочне не"),
     "no_gluten": ("без глютен", "глютен", "целіак"),
     "no_alcohol": ("без алкогол", "не п'ю", "алкоголь не"),
     "no_sugar": ("без цукр", "без солодк", "не їм солодк", "діабет"),
@@ -43,6 +43,12 @@ def _stem(w: str) -> str:
     return w[:-2] if len(w) > 5 else (w[:-1] if len(w) > 3 else w)
 
 
+def _same(tok: str, word: str) -> bool:
+    """Те саме слово в іншому відмінку: «цибулю» = «цибуля», але «переношу» ≠ «перець»."""
+    st = _stem(word)
+    return tok.startswith(st) and len(tok) <= len(st) + 3
+
+
 def parse_code(text: str) -> dict:
     """Без ШІ: частини фрази → «смакує» / «не їм» за словами-запереченнями; обмеження — за ключовими словами."""
     low = " " + (text or "").lower().replace("’", "'").replace("ʼ", "'") + " "
@@ -53,7 +59,7 @@ def parse_code(text: str) -> dict:
         neg = any(n in " " + part + " " for n in NEG)
         toks = re.findall(r"[\w'-]+", part)
         for k, names in words.items():
-            hit = any(all(any(t.startswith(_stem(x)) for t in toks) for x in name.split()) for name in names if name)
+            hit = any(all(any(_same(t, x) for t in toks) for x in name.split()) for name in names if name)
             if hit and k not in likes + dislikes:
                 (dislikes if neg else likes).append(k)
     return {"likes": likes, "dislikes": dislikes, "diets": diets}
@@ -90,11 +96,15 @@ def parse_llm(text: str, oidc_token: str | None = None) -> dict | None:
     return out
 
 
+FAMILY = {"chicken", "fish", "seafood", "sausages", "pasta", "cheese", "pork"}   # картки, де всі продукти — «те саме»
+# (баклажани й кабачки, капуста й броколі — різне: «не їм баклажани» не забороняє кабачки)
+
+
 def _group(keys) -> list[str]:
     """«курка» → і філе, і стегна, і крильця (як картка анкети), щоб смак діяв на всі страви з цим продуктом."""
     out: list[str] = []
     for k in keys:
-        card = next((c for c in tastes.CARDS if k in c[3]), None)
+        card = next((c for c in tastes.CARDS if k in c[3] and c[0] in FAMILY), None)
         for x in (card[3] if card else (k,)):
             if x in menu.INGREDIENTS and x not in out:
                 out.append(x)

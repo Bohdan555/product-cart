@@ -756,7 +756,7 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
             keys, out = list(keys), []
             for c in tastes.CARDS:
                 grp = [k for k in c[3] if k in menu.INGREDIENTS]
-                if len(grp) > 1 and all(k in keys for k in grp):
+                if c[0] in taste_text.FAMILY and len(grp) > 1 and all(k in keys for k in grp):
                     out.append({"key": ",".join(grp), "name": c[1], "emoji": c[2]})
                     keys = [k for k in keys if k not in grp]
             return out + [{"key": k, "name": menu.INGREDIENTS[k][0], "emoji": menu.PANTRY_WORDS.get(k, ("", "🍽"))[1]} for k in keys]
