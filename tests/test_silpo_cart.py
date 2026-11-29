@@ -221,7 +221,8 @@ def test_fallback_queries_and_matching_product():
     assert mcp.items.get("pollock") and mcp.items.get("gouda") == 1 and "melted" not in mcp.items
     assert not res["missing"]
     queried = [q for n, a in mcp.calls if n == "silpo_find_products_batch" for q in a["products"]]
-    assert queried[:2] == ["хек", "сир твердий"] and "минтай" in queried     # друге коло — наступний запит
+    assert {"хек", "минтай", "сир твердий"} <= set(queried)                  # запасні назви — одразу, в тій самій хвилі
+    assert sum(n == "silpo_find_products_batch" for n, _ in mcp.calls) == 1   # один пошук замість кола за колом
 
 
 def test_missing_shows_human_name():
@@ -382,3 +383,12 @@ def test_fill_from_schema_keeps_full_address():
     out = sc.fill_from_schema(schema, src, {})
     assert out == {"address": {"addressType": "self-pickup", "latitude": 50.4, "longitude": 30.5, "city": "Київ"},
                    "shipments": [{"branchId": "b1"}]}
+
+
+def test_build_with_known_cart_is_quick():
+    """Підтвердження зі сторінки знає id кошика: 1 читання кошика, 1 пошук, 1 зміна, 1 підсумок — без зайвих кіл."""
+    mcp = CartMCP(existing={"egg10": 2})
+    run(sc.build(mcp, wants(), cart_id="c1", top_up=True))
+    names = [n for n, _ in mcp.calls]
+    assert "silpo_get_my_shopping_cart" not in names
+    assert names.count("silpo_find_products_batch") <= 2 and names.count("silpo_get_shopping_cart_by_id") == 2

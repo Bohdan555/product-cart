@@ -306,16 +306,18 @@ def _stock_ok(p: dict, qty: float) -> bool:
 
 async def _search_once(call: Call, ctx: dict, names: list[str]) -> tuple[dict[str, list[dict]], int, str]:
     """Один прохід пакетного пошуку → (назва запиту lower → товари, скільки знайдено, зразок сирої відповіді)."""
+    import asyncio
     by_query: dict[str, list[dict]] = {}
     total, sample = 0, ""
-    for i in range(0, len(names), SEARCH_BATCH):
-        chunk = names[i:i + SEARCH_BATCH]
-        try:
-            res = await call("silpo_find_products_batch", dict(ctx, products=chunk)) or {}
-        except Exception as e:
-            log.warning("Сільпо: find_products_batch: %s", str(e)[:300])
-            sample = sample or f"помилка: {str(e)[:300]}"
+    chunks = [names[i:i + SEARCH_BATCH] for i in range(0, len(names), SEARCH_BATCH)]
+    got = await asyncio.gather(*(call("silpo_find_products_batch", dict(ctx, products=c)) for c in chunks),
+                               return_exceptions=True)      # пакети — одночасно, а не по черзі
+    for chunk, res in zip(chunks, got):
+        if isinstance(res, BaseException):
+            log.warning("Сільпо: find_products_batch: %s", str(res)[:300])
+            sample = sample or f"помилка: {str(res)[:300]}"
             continue
+        res = res or {}
         sample = sample or str(res)[:600]
         queries = _first(res, "queries", "results") if isinstance(res, dict) else res
         log.debug("Сільпо: find_products_batch → %s", str(res)[:800])
@@ -419,7 +421,11 @@ async def resolve(call: Call, cart: CartState, wants: list[Want]) -> dict:
     origin: dict[str, tuple[str, bool | None]] = {}   # ключ → на що має бути схожа заміна
     weak: dict[str, tuple[float, dict, Want]] = {}    # найкращий слабкий кандидат, якщо сильного не буде
     # 1) акційні товари: чи є саме цей товар у магазині кошика і чи вистачає залишку
-    by_id_query = await _search(call, ctx, [w.name for w in wants if w.product_id])
+    # один пошук і для перевірки акційних, і для першого запиту решти (раніше — два запити підряд)
+    # (і одразу всі запасні назви: шукаємо пакетами паралельно, тож це одна «хвиля» замість кількох кіл підряд)
+    seen_q = await _search(call, ctx, list(dict.fromkeys(
+        [w.name for w in wants if w.product_id] + [q for w in wants if not w.product_id for q in [w.name, *w.alts] if q])))
+    by_id_query = seen_q
     pending: list[tuple[Want, list[str]]] = []      # (рядок, черга запитів)
     for w in wants:
         queue = [q for q in dict.fromkeys([w.name] + list(w.alts)) if q]
@@ -445,8 +451,12 @@ async def resolve(call: Call, cart: CartState, wants: list[Want]) -> dict:
     for _round in range(6):
         if not pending:
             break
-        names = [queue[0] for _, queue in pending]
-        by_query = await _search(call, ctx, names)
+        # уся черга запитів одразу (паралельними пакетами): кола далі беруть уже знайдене, без нових очікувань
+        names = [q for _, queue in pending for q in queue]
+        todo = [n for n in dict.fromkeys(names) if n.lower() not in seen_q]
+        if todo:
+            seen_q.update(await _search(call, ctx, todo))
+        by_query = seen_q
         nxt = []
         for w, queue in pending:
             q = queue[0]
@@ -565,15 +575,13 @@ async def add_to_cart(call: Call, cart: CartState, found: list[tuple[Want, str, 
     new = [pl for pl in merged.values() if pl.product_id not in cart.products]
     old = [pl for pl in merged.values() if pl.product_id in cart.products
            and not (top_up and cart.products[pl.product_id] + 1e-6 >= pl.quantity)]   # уже лежить достатньо — не чіпаємо
+    import asyncio
+    jobs = []
     if new:
-        add_schema = await tool_schema(call, "silpo_add_cart_products")
-        if add_schema:
-            log.debug("Сільпо: схема silpo_add_cart_products: %s", str(add_schema)[:1200])
         products = [{"productId": pl.product_id, "companyId": cart.company_id or "", "branchId": cart.branch_id or "",
                      "quantity": pl.quantity} for pl in new]
         log.info("Сільпо: add_cart_products %d позицій у кошик %s", len(products), cart.cart_id)
-        res = await _calm(call, "silpo_add_cart_products", {"shoppingCartId": cart.cart_id, "products": products})
-        log.debug("Сільпо: add_cart_products → %s", str(res)[:600])
+        jobs.append(_calm(call, "silpo_add_cart_products", {"shoppingCartId": cart.cart_id, "products": products}))
     if old:
         upd_schema = await tool_schema(call, "silpo_update_cart_products")
         if upd_schema:
@@ -591,8 +599,9 @@ async def add_to_cart(call: Call, cart: CartState, found: list[tuple[Want, str, 
                 item["productId"] = pl.product_id
             lines.append(item)
         if lines:
-            res = await _calm(call, "silpo_update_cart_products", {"shoppingCartId": cart.cart_id, "products": lines})
-            log.debug("Сільпо: update_cart_products → %s", str(res)[:600])
+            jobs.append(_calm(call, "silpo_update_cart_products", {"shoppingCartId": cart.cart_id, "products": lines}))
+    for res in await asyncio.gather(*jobs):     # нове й доведення кількості — одночасно
+        log.debug("Сільпо: зміна кошика → %s", str(res)[:600])
     return list(merged.values())
 
 
@@ -830,9 +839,17 @@ async def ensure_fresh_slot(call: Call, cart: "CartState", branches: dict | None
 
 
 async def build(call: Call, wants: list[Want], branch: dict | None = None, branches: dict | None = None,
-                top_up: bool = False) -> dict:
-    """Повний сценарій: кошик (або новий) → пошук → додавання → перечитати суму й посилання на оплату."""
-    cart = await current_cart(call)
+                top_up: bool = False, cart: "CartState | None" = None, cart_id: str | None = None, known: bool = False) -> dict:
+    """Повний сценарій: кошик (або новий) → пошук → додавання → перечитати суму й посилання на оплату.
+    cart — уже прочитаний у цьому запиті (known=True: і «кошика немає» теж відомо); cart_id — зі сторінки підтвердження."""
+    if cart is None and cart_id:
+        try:
+            c = parse_cart(await call("silpo_get_shopping_cart_by_id", {"shoppingCartId": cart_id}) or {})
+            cart = c if c.cart_id else None
+        except Exception as e:
+            log.info("Сільпо: кошик %s за id не прочитався (%s) — шукаємо свій", cart_id, type(e).__name__)
+    if cart is None and not known:
+        cart = await current_cart(call)
     created = None
     if cart is None:
         cart, created = await create_cart(call, branch)

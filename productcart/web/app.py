@@ -23,6 +23,7 @@ from pathlib import Path
 
 from fastapi import FastAPI, Form, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
+from starlette.background import BackgroundTasks
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
@@ -2029,8 +2030,9 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
         try:
             async with lazy_silpo(tokens["access_token"]) as get_call:
                 call = await get_call()
+                cart, cart_known = None, False
                 if not form.get("confirm"):
-                    cart = await silpo_cart.current_cart(call)
+                    cart, cart_known = await silpo_cart.current_cart(call), True
                     if cart and cart.count:
                         # те, що вже лежить у кошику, вдруге не кладемо (повторне «Замовити» не подвоює кошик)
                         dup = [w for w in wants if w.product_id and str(w.product_id) in cart.names]
@@ -2038,7 +2040,7 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
                         sample = [n for n in cart.names.values() if n][:5]
                         return render(request, "cart.html", u, confirm=True, had=cart.count, sample=sample,
                                       **{**ctx, "wanted": len(fresh), "dup": len(dup),
-                                         "cart_hidden": {**(ctx.get("cart_hidden") or {}),
+                                         "cart_hidden": {**(ctx.get("cart_hidden") or {}), "cid": cart.cart_id,
                                                          "incart": ",".join(str(w.product_id) for w in dup)}})
                 else:
                     skip = set(filter(None, str(form.get("incart", "")).split(",")))
@@ -2052,7 +2054,8 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
                         known = {b["id"]: b for b in await silpo_branches(get_call)}
                         branch = {**known.get(branch["id"], {}), **{k: v for k, v in branch.items() if v is not None}}
                 res = await silpo_cart.build(call, wants, branch, top_up=True,    # повтор не подвоює кошик
-                                             branches={b["id"]: b for b in await silpo_branches(get_call)})
+                                             branches={b["id"]: b for b in await silpo_branches(get_call)},
+                                             cart=cart, known=cart_known, cart_id=str(form.get("cid") or "") or None)
         except Exception as e:
             err = root_error(e)
             if isinstance(err, silpo_cart.CartError):
@@ -2063,21 +2066,23 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
                               error="«Сільпо» просить трохи зачекати — забагато змін кошика поспіль. Спробуйте ще раз за хвилину.")
             return render(request, "cart.html", u, status=502, **ctx,
                           error=f"«Сільпо» відповіло помилкою: {str(err)[:200]}. Спробуйте ще раз за хвилину.")
+        later = BackgroundTasks()        # сповіщення — вже після відповіді, щоб не затримувати сторінку
         if res["placed"]:
             n_pl = len(res["placed"])
-            await asyncio.to_thread(push_user, u["id"], "🛒 Кошик у «Сільпо» зібрано",
-                                    f"{n_pl} {plural(n_pl, 'товар', 'товари', 'товарів')} уже в кошику. Оплатіть — рецепти збережено.",
-                                    "/silpo/cart", "cart")
-        chat = tg_chat(u["id"])
-        if chat and res["placed"]:
-            await asyncio.to_thread(tg.send, chat["chat_id"],
-                                    f"🛒 Кошик у «Сільпо» зібрано: {len(res['placed'])} "
-                                    f"{plural(len(res['placed']), 'товар', 'товари', 'товарів')}.\n"
-                                    "Після оплати повертайтесь — рецепти вже збережено 🍳",
-                                    [("Мої рецепти", f"{base_url}/cook?bought=1")])
+            later.add_task(push_user, u["id"], "🛒 Кошик у «Сільпо» зібрано",
+                           f"{n_pl} {plural(n_pl, 'товар', 'товари', 'товарів')} уже в кошику. Оплатіть — рецепти збережено.",
+                           "/silpo/cart", "cart")
+            chat = tg_chat(u["id"])
+            if chat:
+                later.add_task(tg.send, chat["chat_id"],
+                               f"🛒 Кошик у «Сільпо» зібрано: {n_pl} {plural(n_pl, 'товар', 'товари', 'товарів')}.\n"
+                               "Після оплати повертайтесь — рецепти вже збережено 🍳",
+                               [("Мої рецепти", f"{base_url}/cook?bought=1")])
         analytics.track(conn, u["id"], event, placed=len(res["placed"]), missing=len(res["missing"]),
                         had=res["had"], total=res["total"], checkout=bool(res["checkout"]), saving=round(saving, 2), **extra)
-        return remember_cart(render(request, "cart.html", u, res=res, **ctx), res["count"], u["id"])
+        resp = remember_cart(render(request, "cart.html", u, res=res, **ctx), res["count"], u["id"])
+        resp.background = later
+        return resp
 
     @app.get("/tts")
     def tts_audio(rid: str = "", t: str = "", v: str = ""):
