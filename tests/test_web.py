@@ -1279,7 +1279,8 @@ def test_tts_recipe_voice_cached_and_only_recipe_text(client, monkeypatch):
     assert client.get("/tts", params={"rid": rec.id, "t": step}).content == b"ID3mp3" and len(calls) == 1   # кеш
     k = next(iter(rec.ingredients)); name = menu.INGREDIENTS[k][0]
     assert client.get("/tts", params={"rid": rec.id, "t": f"Підготуйте. 🥚 {name} — 400 г"}).status_code == 200
-    assert "чотириста грамів" in calls[-1] and calls[-1].startswith("Для цього рецепта знадобиться:")
+    said = calls[-1].replace("\u0301", "")                               # без знаків наголосу
+    assert "чотириста грамів" in said and said.startswith("Для цього рецепта знадобиться:") and "гра́мів" in calls[-1]
     assert client.get("/tts", params={"rid": rec.id, "t": "Будь-який чужий текст для озвучки"}).status_code == 403
     assert client.get("/tts", params={"rid": rec.id, "t": "Підготуйте. Біткоїн — 1 шт"}).status_code == 403
     assert tts.spoken("Яйця — 3 шт. Олія — 20 мл, 1,5 год") == "Яйця, три штуки. Олія, двадцять мілілітрів, півтори години"

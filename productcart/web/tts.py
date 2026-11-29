@@ -14,7 +14,7 @@ import re
 
 import httpx
 
-from . import logs, security
+from . import logs, security, stress
 
 log = logging.getLogger(__name__)
 BASE = "https://api.elevenlabs.io/v1"
@@ -223,12 +223,20 @@ def allowed(text: str, steps, ingredient_names, extras=()) -> bool:
     return True
 
 
-def audio(conn, text: str, pick: str | None = None, mpick: str | None = None) -> bytes | None:
+def stressed(apick: str | None = None) -> bool:
+    """Ставити наголоси зі словника (stress.py): параметр зразка «a» або ELEVENLABS_STRESS (за замовч. так)."""
+    v = apick if apick in ("0", "1") else (os.environ.get("ELEVENLABS_STRESS") or "1")
+    return v == "1"
+
+
+def audio(conn, text: str, pick: str | None = None, mpick: str | None = None, apick: str | None = None) -> bytes | None:
     """mp3 для тексту: з кешу або щойно від ElevenLabs. None — немає ключа або сервіс не відповів."""
     k = key()
     if not k:
         return None
     say = spoken(text)
+    if stressed(apick):
+        say = stress.add(say)
     vid, m = voice(pick, conn), model(mpick)
     if not vid:
         return None

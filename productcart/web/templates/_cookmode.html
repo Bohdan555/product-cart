@@ -137,40 +137,83 @@
   }
   // «Живий» голос (ElevenLabs через /tts, один раз озвучене зберігається). Немає / не вийшло — голос пристрою.
   var cloud = !!D.rid, snd = null;
-  function hush() { if (snd) try { snd.pause(); } catch (e) {} if (window.speechSynthesis) speechSynthesis.cancel(); }
+  function hush() { if (snd) try { snd.pause(); } catch (e) {} if (window.speechSynthesis) speechSynthesis.cancel(); if (talking) micResume(); }
   function sayPage(text) {
     if (!cloud) return say(text);
-    hush(); snd = snd || new Audio(); snd.preload = 'auto';
+    hush(); snd = snd || new Audio(); snd.preload = 'auto'; micPause();
+    snd.onended = function () { micResume(); };
     snd.onerror = function () { cloud = false; say(text); };      // озвучки немає — далі голосом пристрою
-    snd.src = '/tts?k=5&rid=' + encodeURIComponent(D.rid) + '&t=' + encodeURIComponent(text);   // k — версія вимови (змінили правила читання → нова адреса, кеш Vercel не заважає)
+    snd.src = '/tts?k=6&rid=' + encodeURIComponent(D.rid) + '&t=' + encodeURIComponent(text);   // k — версія вимови (змінили правила читання → нова адреса, кеш Vercel не заважає)
     var pr = snd.play(); if (pr && pr.catch) pr.catch(function (e) { if (e && e.name !== 'AbortError') say(text); });
   }
   function say(text) {
     if (!window.speechSynthesis) return;
     try {
-      hush(); var v = bestVoice();
+      hush(); var v = bestVoice(); micPause();
       // по реченню: довгий текст iOS інколи обриває на півслові
-      spoken(text).split(/(?<=[.!?;])\s+/).filter(Boolean).forEach(function (part) {
-        var u = new SpeechSynthesisUtterance(part); u.lang = 'uk-UA'; u.rate = .95; u.pitch = 1; if (v) u.voice = v; speechSynthesis.speak(u);
+      var parts = spoken(text).split(/(?<=[.!?;])\s+/).filter(Boolean);
+      if (!parts.length) return micResume();
+      parts.forEach(function (part, k) {
+        var u = new SpeechSynthesisUtterance(part); u.lang = 'uk-UA'; u.rate = .95; u.pitch = 1; if (v) u.voice = v;
+        if (k === parts.length - 1) { u.onend = micResume; u.onerror = micResume; }
+        speechSynthesis.speak(u);
       });
     } catch (e) {}
   }
   var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (SR) $('cmMic').hidden = false;
+  // ---- голосові команди: слухаємо по фразі; поки асистент говорить — мікрофон на паузі (інакше iPhone
+  // глушить одне одним, а мікрофон чує сам голос асистента), одразу після — знову слухаємо ----
+  var talking = false, fails = 0, lastEnd = 0;
+  function report(err, extra) {
+    try { var fd = new FormData(); fd.append('event', 'cook-mic'); fd.append('error', err || ''); fd.append('extra', extra || '');
+      if (navigator.sendBeacon) navigator.sendBeacon('/client-log', fd); else fetch('/client-log', { method: 'POST', body: fd }); } catch (e) {}
+  }
+  function hint(t) { $('cmHint').textContent = t; }
+  var HELP = 'Слухаю: «далі», «назад», «повтори», «таймер», «стоп»';
+  function command(t) {
+    t = t.toLowerCase();
+    if (/дал|наступ|вперед|дальше|готово/.test(t)) { hint('Почула: «далі»'); go(1); return true; }
+    if (/назад|попередн|верни/.test(t)) { hint('Почула: «назад»'); go(-1); return true; }
+    if (/повтор|ще раз|що\??$|не почул/.test(t)) { hint('Почула: «повтори»'); show(); return true; }
+    if (/таймер|засік|постав/.test(t)) { hint('Почула: «таймер»'); startTimer(); return true; }
+    if (/стоп|тихо|замовкни|пауза|досить/.test(t)) { hint('Почула: «стоп»'); hush(); return true; }
+    return false;
+  }
+  function startRec() {
+    if (!listening || talking || !dlg.open) return;
+    if (rec) try { rec.abort(); } catch (e) {}
+    var r = rec = new SR(), done = false, heard = '';
+    r.lang = 'uk-UA'; r.continuous = false; r.interimResults = true; r.maxAlternatives = 3;
+    r.onresult = function (e) {
+      for (var k = e.resultIndex; k < e.results.length && !done; k++) {
+        var res = e.results[k];
+        for (var a = 0; a < res.length && !done; a++) { heard = res[a].transcript; if (command(heard)) { done = true; fails = 0; } }
+        if (!done && res.isFinal && heard) hint('Не розібрала «' + heard.trim() + '». ' + HELP);
+      }
+      if (done) try { r.abort(); } catch (err) {}
+    };
+    r.onerror = function (e) {
+      if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { listen(false); hint('Немає доступу до мікрофона — дозвольте його в налаштуваннях браузера'); }
+      if (e.error !== 'no-speech' && e.error !== 'aborted') report(e.error, 'talking=' + talking);
+    };
+    r.onend = function () {
+      if (rec !== r || !listening || talking || !dlg.open) return;
+      var now = Date.now(); fails = now - lastEnd < 1500 && !heard ? fails + 1 : 0; lastEnd = now;
+      if (fails > 6) { report('restart-loop', ''); listen(false); hint('Мікрофон не відповідає — торкніться 🎙 ще раз'); return; }
+      setTimeout(startRec, 200);                 // телефон завершує розпізнавання після паузи — слухаємо далі
+    };
+    try { r.start(); } catch (e) { report('start:' + (e.name || ''), ''); }
+  }
+  function micPause() { talking = true; if (rec) { var r = rec; rec = null; try { r.abort(); } catch (e) {} } }
+  function micResume() { talking = false; if (listening) setTimeout(startRec, 350); }
   function listen(on) {
     listening = on; $('cmMic').setAttribute('aria-pressed', on ? 'true' : 'false');
-    $('cmHint').textContent = on ? 'Скажіть «далі», «назад», «повтори» або «таймер»' : '';
-    if (!on) { if (rec) try { rec.abort(); } catch (e) {} rec = null; return; }
-    rec = new SR(); rec.lang = 'uk-UA'; rec.continuous = true; rec.interimResults = false;
-    rec.onresult = function (e) {
-      var t = e.results[e.results.length - 1][0].transcript.toLowerCase();
-      if (/дал|наступ|вперед/.test(t)) go(1); else if (/назад|попередн/.test(t)) go(-1);
-      else if (/повтор|ще раз/.test(t)) { show(); } else if (/таймер|старт|засік/.test(t)) startTimer();
-    };
-    rec.onend = function () { if (listening && dlg.open) try { rec.start(); } catch (e) {} };
-    rec.onerror = function (e) { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { listen(false); $('cmHint').textContent = 'Немає доступу до мікрофона'; } };
-    try { rec.start(); } catch (e) {}
+    hint(on ? HELP : '');
+    if (!on) { if (rec) { var r = rec; rec = null; try { r.abort(); } catch (e) {} } return; }
+    fails = 0; if (!talking) startRec();
   }
+
 
   function open() { i = 0; dlg.showModal(); show(); wake(); $('cmSpeak').setAttribute('aria-pressed', speak ? 'true' : 'false'); }
   function close() {
