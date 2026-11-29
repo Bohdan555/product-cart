@@ -3,6 +3,7 @@
 Мова спілкування: українська. Відповідай коротко, по суті; деталі — у `docs/product-context.md` (читай лише коли потрібно).
 
 **Уроки й правила проєкту — `docs/lessons.md` (прочитай перед роботою; нове правило — дописуй туди одразу).**
+**Де ми зупинились і що відкрите — `docs/status.md` (прочитай на початку; наприкінці сесії — онови).**
 
 ## Продукт
 PWA-сайт: «що приготувати з того, що є» + меню на тиждень з акцій «Сільпо» + список/кошик покупок.
@@ -19,7 +20,8 @@ Neon Postgres на Vercel, SQLite локально й у тестах. «Сіл�
 4. Деплой — ОКРЕМОЮ командою від коміту: `vercel deploy --prod --yes --token proxyinjectedplaceholder00`.
 5. Візуальна перевірка: локально `DB_PATH=<scratch>/x.db APP_SECRET=<16+ символів> .venv/bin/uvicorn api.index:app --port 8765` + Playwright (iPhone 13), знімки до/після.
 6. Логи: `vercel logs --since 59m --json` (Hobby тримає 1 год).
-7. Тестування сайту: агент `qa-tester` (`.claude/agents/qa-tester.md`) або напряму `node tools/qa/smoke.js <URL> <out> [--login]`.
+7. Тестування сайту: агент `qa-tester` (`.claude/agents/qa-tester.md`) або напряму `node tools/qa/smoke.js <URL> <out> [--login]`; свайпи / кошик / рецепт — `node tools/qa/{swipe,cart_clear,recipe}.js <out> [URL]`.
+8. Середовище: `.venv`, Vercel CLI і прив'язку `.vercel/` ставить скрипт налаштування хмарного середовища — нічого не встановлюй вручну, якщо `.venv/bin/python` вже є.
 
 ## Git
 - Усі коміти лише від імені `bohdan <bohdan549@gmail.com>`.
