@@ -17,8 +17,10 @@ import httpx
 from . import logs, security
 
 log = logging.getLogger(__name__)
-API = "https://api.elevenlabs.io/v1/text-to-speech/{voice}?output_format=mp3_22050_32"
-MODEL = "eleven_multilingual_v2"
+BASE = "https://api.elevenlabs.io/v1"
+API = BASE + "/text-to-speech/{voice}?output_format=mp3_44100_64"
+MODELS = {"v2": "eleven_multilingual_v2", "v3": "eleven_v3"}     # обрана — ELEVENLABS_MODEL (ключ звідси)
+SPEECH = "3"          # версія підготовки тексту (числа словами, розмовні фрази) — входить у ключ кешу
 DEFAULT_VOICE = "21m00Tcm4TlvDq8ikWAM"      # змінюється змінною ELEVENLABS_VOICE
 MAX_CHARS = 700
 DAY_CAP = int(os.environ.get("ELEVENLABS_DAY_CHARS") or 40000)   # нових символів на добу — запобіжник від перевитрати
@@ -33,11 +35,70 @@ VOICES = {"rachel": "21m00Tcm4TlvDq8ikWAM", "sarah": "EXAVITQu4vr4xnSDxMaL", "ch
           "lily": "pFZP5JQG7iQjIQuC4Bku", "george": "JBFqnCBsd6RMkjVDRZzb", "daniel": "onwK4e9ZLuTAKqWW03F9"}
 
 
-def voice(pick: str | None = None) -> str:
-    """Голос для озвучки; pick — лише зі списку VOICES (зразки для вибору), інакше — обраний."""
+def model(pick: str | None = None) -> str:
+    return pick if pick in MODELS else (os.environ.get("ELEVENLABS_MODEL") or "v2")
+
+
+def _get(path: str, **params):
+    r = httpx.get(BASE + path, params=params, headers={"xi-api-key": key() or ""}, timeout=20)
+    r.raise_for_status()
+    return r.json()
+
+
+def shared_uk(conn) -> list[dict]:
+    """Українські голоси з бібліотеки ElevenLabs (найпопулярніші), кеш на добу. Без ключа — []."""
+    import json
+    if not key():
+        return []
+    raw = conn.execute("SELECT value FROM settings WHERE key='tts_shared_uk'").fetchone()
+    day = security.iso(security.now()).split("T")[0]
+    if raw:
+        data = json.loads(raw["value"])
+        if data.get("day") == day:
+            return data["items"]
+    try:
+        res = _get("/shared-voices", page_size=30, language="uk", sort="usage_character_count_1y")
+    except httpx.HTTPError as e:
+        logs.event(log, "tts.shared_error", logging.WARNING, err=type(e).__name__)
+        return []
+    items = [{"id": v.get("voice_id"), "owner": v.get("public_owner_id"), "name": v.get("name"), "gender": v.get("gender"),
+              "age": v.get("age"), "accent": v.get("accent"), "use": v.get("use_case"), "desc": (v.get("description") or "")[:160],
+              "preview": v.get("preview_url")} for v in res.get("voices", []) if v.get("voice_id") and v.get("public_owner_id")]
+    conn.execute("INSERT INTO settings (key, value) VALUES ('tts_shared_uk', ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+                 (json.dumps({"day": day, "items": items}, ensure_ascii=False),))
+    return items
+
+
+def _ensure(conn, sv: dict) -> str | None:
+    """Голос із бібліотеки треба один раз додати до «Моїх голосів», щоб ним озвучувати."""
+    k = f"tts_added:{sv['id']}"
+    r = conn.execute("SELECT value FROM settings WHERE key=?", (k,)).fetchone()
+    if r:
+        return r["value"]
+    try:
+        resp = httpx.post(f"{BASE}/voices/add/{sv['owner']}/{sv['id']}", headers={"xi-api-key": key() or ""},
+                          json={"new_name": f"{sv['name']} (Кошик)"[:60]}, timeout=20)
+    except httpx.HTTPError:
+        return None
+    if resp.status_code != 200:
+        logs.event(log, "tts.add_voice_error", logging.WARNING, status=resp.status_code, body=resp.text[:200])
+        return None
+    vid = resp.json().get("voice_id") or sv["id"]
+    conn.execute("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", (k, vid))
+    return vid
+
+
+def voice(pick: str | None = None, conn=None) -> str | None:
+    """Голос: pick — ключ із VOICES або «s:<id>» українського з бібліотеки (лише з першої десятки), інакше — обраний."""
     if pick in VOICES:
         return VOICES[pick]
+    if pick and pick.startswith("s:") and conn is not None:
+        sv = next((x for x in shared_uk(conn)[:10] if x["id"] == pick[2:]), None)
+        return _ensure(conn, sv) if sv else None
     v = os.environ.get("ELEVENLABS_VOICE") or DEFAULT_VOICE
+    if v.startswith("s:") and conn is not None:
+        sv = next((x for x in shared_uk(conn) if x["id"] == v[2:]), None)
+        return (_ensure(conn, sv) if sv else None) or DEFAULT_VOICE
     return VOICES.get(v, v)
 
 
@@ -56,12 +117,71 @@ def _plural(n: float, forms) -> str:
     return forms[2] if 10 < n < 20 else forms[0] if k == 1 else forms[1] if 2 <= k <= 4 else forms[2]
 
 
+# ---- числа словами (українська, називний відмінок, рід — за наступним словом) ----
+_ONES = ["нуль", "один", "два", "три", "чотири", "п'ять", "шість", "сім", "вісім", "дев'ять"]
+_TEENS = ["десять", "одинадцять", "дванадцять", "тринадцять", "чотирнадцять", "п'ятнадцять", "шістнадцять", "сімнадцять",
+          "вісімнадцять", "дев'ятнадцять"]
+_TENS = ["", "", "двадцять", "тридцять", "сорок", "п'ятдесят", "шістдесят", "сімдесят", "вісімдесят", "дев'яносто"]
+_HUND = ["", "сто", "двісті", "триста", "чотириста", "п'ятсот", "шістсот", "сімсот", "вісімсот", "дев'ятсот"]
+_FEM = ("хвилин", "годин", "шту", "ложк", "склянк", "дрібк", "пачк", "банк", "головк", "частин", "секунд", "жмен", "скибк", "чашк")
+
+
+def _under_1000(n: int, fem: bool) -> list[str]:
+    out = []
+    if n >= 100:
+        out.append(_HUND[n // 100]); n %= 100
+    if 10 <= n < 20:
+        out.append(_TEENS[n - 10]); return out
+    if n >= 20:
+        out.append(_TENS[n // 10]); n %= 10
+    if n or not out:
+        out.append(("одна" if n == 1 else "дві" if n == 2 else _ONES[n]) if fem else _ONES[n])
+    return out
+
+
+def words(n: int, fem: bool = False) -> str:
+    """1 → «один» / «одна», 382 → «триста вісімдесят два», 1500 → «тисяча п'ятсот»."""
+    if n >= 1_000_000 or n < 0:
+        return str(n)
+    th, rest = divmod(n, 1000)
+    out = []
+    if th:
+        out += ([] if th == 1 else _under_1000(th, True)) + [_plural(th, ("тисяча", "тисячі", "тисяч", "тисячі"))]
+    if rest or not out:
+        out += _under_1000(rest, fem) if rest or not th else []
+    return " ".join(out)
+
+
+def _number(m: re.Match) -> str:
+    raw, after = m.group(0), m.string[m.end():m.end() + 14].lower().lstrip()
+    before = m.string[max(0, m.start() - 20):m.start()].lower().split()
+    fem = after.startswith(_FEM)
+    if "," not in raw and "." not in raw:
+        w = words(int(raw), fem)
+        if fem and before and before[-1].endswith("те"):      # «додайте одну ложку» (знахідний після дієслова)
+            w = re.sub(r"одна$", "одну", w)
+        return w
+    whole, frac = re.split(r"[,.]", raw)
+    if frac == "5":       # 0,5 → «пів», 1,5 → «півтори/півтора», 2,5 → «два з половиною»
+        w = int(whole)
+        return "пів" if w == 0 else ("півтори" if fem else "півтора") if w == 1 else f"{words(w, fem)} з половиною"
+    return f"{words(int(whole), True)} цілих {words(int(frac), True)} {'десятих' if len(frac) == 1 else 'сотих'}"
+
+
 def spoken(text: str) -> str:
-    """«Сир — 400 г» → «Сир, 400 грамів»; емодзі геть. Так само, як читає голос пристрою (_cookmode.html)."""
+    """Текст для голосу, як говорить людина: «Сир — 400 г» → «сир, чотириста грамів», «1,5 год» → «півтори години»,
+    «Підготуйте. А — 1 шт. Б — 2 шт.» → «Для цього рецепта знадобиться: А, одна штука; Б, дві штуки.»"""
     t = _EMOJI.sub("", text or "")
+    if t.strip().startswith("Підготуйте."):
+        items = [x.strip().rstrip(".") for x in t.strip()[len("Підготуйте."):].split(". ") if x.strip()]
+        items = [it[:1].lower() + it[1:] for it in items]
+        t = "Для цього рецепта знадобиться: " + ("; ".join(items[:-1]) + "; і " + items[-1] if len(items) > 1 else "".join(items)) + "."
     t = re.sub(r"(\d+(?:[,.]\d+)?)\s*(кг|мл|шт|хв|год|г|л)(?![а-яіїєґА-ЯІЇЄҐ])",
                lambda m: f"{m.group(1)} {_plural(float(m.group(1).replace(',', '.')), _UNITS[m.group(2).lower()])}", t)
     t = re.sub(r"(\d+)\s*°\s*[CС]?", lambda m: f"{m.group(1)} {_plural(float(m.group(1)), ('градус', 'градуси', 'градусів', 'градуса'))}", t)
+    t = re.sub(r"(\d)\s*[–-]\s*(\d)", r"\1-\2", t)                     # «4–5 хвилин» → «чотири-п'ять хвилин»
+    t = re.sub(r"при (\d+ градус)", r"при температурі \1", t)
+    t = re.sub(r"\d+(?:[,.]\d+)?", _number, t)
     t = re.sub(r"\s+[—–-]\s+", ", ", t)
     return re.sub(r"\s+", " ", t).strip()
 
@@ -88,14 +208,16 @@ def allowed(text: str, steps, ingredient_names, extras=()) -> bool:
     return True
 
 
-def audio(conn, text: str, pick: str | None = None) -> bytes | None:
+def audio(conn, text: str, pick: str | None = None, mpick: str | None = None) -> bytes | None:
     """mp3 для тексту: з кешу або щойно від ElevenLabs. None — немає ключа або сервіс не відповів."""
     k = key()
     if not k:
         return None
     say = spoken(text)
-    vid = voice(pick)
-    h = hashlib.sha256(f"{vid}|{MODEL}|{say}".encode()).hexdigest()
+    vid, m = voice(pick, conn), model(mpick)
+    if not vid:
+        return None
+    h = hashlib.sha256(f"{vid}|{m}|{SPEECH}|{say}".encode()).hexdigest()
     r = conn.execute("SELECT audio FROM tts_cache WHERE h=?", (h,)).fetchone()
     if r:
         return base64.b64decode(r["audio"])
@@ -105,10 +227,12 @@ def audio(conn, text: str, pick: str | None = None) -> bytes | None:
         logs.event(log, "tts.day_cap", logging.WARNING, used=used)
         return None
     try:
-        resp = httpx.post(API.format(voice=vid), headers={"xi-api-key": k, "accept": "audio/mpeg"},
-                          json={"text": say, "model_id": MODEL,
-                                "voice_settings": {"stability": 0.5, "similarity_boost": 0.8, "style": 0.0, "use_speaker_boost": True}},
-                          timeout=40)
+        body = {"text": say, "model_id": MODELS[m]}
+        if m == "v3":     # нова модель: виразніша; мову задаємо явно, стабільність — «природна»
+            body |= {"language_code": "uk", "voice_settings": {"stability": 0.5, "similarity_boost": 0.8}}
+        else:
+            body |= {"voice_settings": {"stability": 0.4, "similarity_boost": 0.8, "style": 0.15, "use_speaker_boost": True, "speed": 0.95}}
+        resp = httpx.post(API.format(voice=vid), headers={"xi-api-key": k, "accept": "audio/mpeg"}, json=body, timeout=60)
     except httpx.HTTPError as e:
         logs.event(log, "tts.error", logging.WARNING, err=type(e).__name__)
         return None

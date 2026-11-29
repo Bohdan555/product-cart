@@ -142,7 +142,7 @@
     if (!cloud) return say(text);
     hush(); snd = snd || new Audio(); snd.preload = 'auto';
     snd.onerror = function () { cloud = false; say(text); };      // озвучки немає — далі голосом пристрою
-    snd.src = '/tts?k=2&rid=' + encodeURIComponent(D.rid) + '&t=' + encodeURIComponent(text);   // k — версія вимови (змінили правила читання → нова адреса, кеш Vercel не заважає)
+    snd.src = '/tts?k=3&rid=' + encodeURIComponent(D.rid) + '&t=' + encodeURIComponent(text);   // k — версія вимови (змінили правила читання → нова адреса, кеш Vercel не заважає)
     var pr = snd.play(); if (pr && pr.catch) pr.catch(function (e) { if (e && e.name !== 'AbortError') say(text); });
   }
   function say(text) {

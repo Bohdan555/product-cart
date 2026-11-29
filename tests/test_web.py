@@ -1278,8 +1278,10 @@ def test_tts_recipe_voice_cached_and_only_recipe_text(client, monkeypatch):
     assert client.get("/tts", params={"rid": rec.id, "t": step}).content == b"ID3mp3" and len(calls) == 1   # кеш
     k = next(iter(rec.ingredients)); name = menu.INGREDIENTS[k][0]
     assert client.get("/tts", params={"rid": rec.id, "t": f"Підготуйте. 🥚 {name} — 400 г"}).status_code == 200
-    assert "400 грамів" in calls[-1]
+    assert "чотириста грамів" in calls[-1] and calls[-1].startswith("Для цього рецепта знадобиться:")
     assert client.get("/tts", params={"rid": rec.id, "t": "Будь-який чужий текст для озвучки"}).status_code == 403
     assert client.get("/tts", params={"rid": rec.id, "t": "Підготуйте. Біткоїн — 1 шт"}).status_code == 403
-    assert tts.spoken("Яйця — 3 шт. Олія — 20 мл, 1,5 год") == "Яйця, 3 штуки. Олія, 20 мілілітрів, 1,5 години"
-    assert tts.spoken("запікайте 35 хв при 200 °C") == "запікайте 35 хвилин при 200 градусів"
+    assert tts.spoken("Яйця — 3 шт. Олія — 20 мл, 1,5 год") == "Яйця, три штуки. Олія, двадцять мілілітрів, півтори години"
+    assert tts.spoken("запікайте 35 хв при 200 °C") == "запікайте тридцять п'ять хвилин при температурі двісті градусів"
+    assert tts.spoken("Додайте 1 ложку, варіть 4–5 хв") == "Додайте одну ложку, варіть чотири-п'ять хвилин"
+    assert tts.words(1250) == "тисяча двісті п'ятдесят" and tts.words(2, fem=True) == "дві"

@@ -2085,7 +2085,7 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
         return resp
 
     @app.get("/tts")
-    def tts_audio(rid: str = "", t: str = "", v: str = ""):
+    def tts_audio(rid: str = "", t: str = "", v: str = "", m: str = ""):
         """Озвучка кроку рецепта «живим» голосом (ElevenLabs, кеш). 404 — озвучки немає, сторінка читає голосом пристрою."""
         rec = menu.RECIPE_BY_ID.get(rid)
         if not rec or not tts.key():
@@ -2093,10 +2093,16 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
         names = [menu.INGREDIENTS[k][0] for k in rec.ingredients if k in menu.INGREDIENTS]
         if not tts.allowed(t, rec.steps, names, getattr(rec, "extras", ()) or ()):
             return Response(status_code=403)
-        data = tts.audio(conn, t, v or None)
+        data = tts.audio(conn, t, v or None, m or None)
         if not data:
             return Response(status_code=503)
         return Response(data, media_type="audio/mpeg", headers={"Cache-Control": "public, max-age=31536000, immutable"})
+
+    @app.get("/tts/voices")
+    def tts_voices():
+        """Українські голоси з бібліотеки ElevenLabs (для вибору голосу озвучки): назва, стать, опис, зразок."""
+        return JSONResponse({"model": tts.model(), "voice": os.environ.get("ELEVENLABS_VOICE") or "rachel",
+                             "shared": tts.shared_uk(conn)[:10]})
 
     @app.get("/photos", response_class=HTMLResponse)
     def photo_credits(request: Request):
