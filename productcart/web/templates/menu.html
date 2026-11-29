@@ -154,6 +154,8 @@
       <span class="ct-c" aria-hidden="true"></span><span class="ct-n">{{ l.name }}</span><span class="ct-p">є вдома</span><button type="submit" class="ct-hit" aria-label="{{ l.name }}: немає вдома — купити"></button></form>
   {% endfor %}
   </div>
+  <div class="ct-empty" hidden><p class="ct-e-t">Кошик порожній</p><p class="ct-e-s">Продукти для меню тижня прибрано</p>
+    <button type="button" class="btn alt" id="ctRestore">Повернути продукти</button></div>
   <div class="ct-go">
   {% if guest %}<a class="btn" href="/register">Увійти й замовити</a>
   {% elif link and not is_demo %}
@@ -184,22 +186,35 @@
     var gb = document.querySelector('.ct-go .btn');      // порожній кошик — замовляти нічого
     if (gb) { gb.classList.toggle('is-off', !on); if (on) gb.removeAttribute('aria-disabled'); else gb.setAttribute('aria-disabled', 'true'); if ('disabled' in gb && gb.tagName === 'BUTTON') gb.disabled = !on; }
   }
-  // «Очистити» — зняти всі галочки (нічого не купуємо); коли кошик порожній — «Вибрати все»
-  var clr = document.getElementById('ctClear');
+  // «Очистити» — прибрати з кошика всі товари (порожній кошик, значок 0); «Повернути продукти» — усе назад
+  var clr = document.getElementById('ctClear'), sec = box.closest('.ct'), empty = sec.querySelector('.ct-empty');
   function clrLabel() { if (clr) clr.textContent = boxes.some(function (b) { return b.checked; }) ? 'Очистити' : 'Вибрати все'; }
+  function setAll(on) {
+    boxes.forEach(function (b) { b.checked = on; if (on) delete skip[b.dataset.buy]; else skip[b.dataset.buy] = 1; });
+    if (on) delete skip.__cleared; else skip.__cleared = 1;
+    try { localStorage.setItem(KEY, JSON.stringify(skip)); } catch (e) {}
+    sync(); clrLabel(); showEmpty();
+  }
+  function showEmpty() { var e = !!skip.__cleared; sec.classList.toggle('is-empty', e); empty.hidden = !e; if (clr) clr.hidden = e; }
   if (clr) clr.addEventListener('click', function () {
     var on = !boxes.some(function (b) { return b.checked; });
-    boxes.forEach(function (b) { b.checked = on; if (on) delete skip[b.dataset.buy]; else skip[b.dataset.buy] = 1; });
-    try { localStorage.setItem(KEY, JSON.stringify(skip)); } catch (e) {}
-    if (window.haptic) haptic(15); sync(); clrLabel();
-    if (!on && window.toast) toast('Кошик очищено');
+    if (window.haptic) haptic(15); setAll(on);
+    if (!on) undo();
   });
+  document.getElementById('ctRestore').addEventListener('click', function () { setAll(true); });
+  function undo() {
+    var t = document.getElementById('ctUndo'); if (t) t.remove();
+    t = document.createElement('div'); t.id = 'ctUndo'; t.className = 'ui-toast undo on'; t.setAttribute('role', 'status');
+    t.innerHTML = '<span>Кошик очищено</span>'; var r = document.createElement('button'); r.type = 'button'; r.textContent = 'Повернути'; t.appendChild(r);
+    document.body.appendChild(t); var h = setTimeout(function () { t.classList.remove('on'); setTimeout(function () { t.remove(); }, 400); }, 4500);
+    r.onclick = function () { clearTimeout(h); t.remove(); setAll(true); };
+  }
   boxes.forEach(function (b) {
     if (skip[b.dataset.buy]) b.checked = false;
     b.addEventListener('change', function () { if (b.checked) delete skip[b.dataset.buy]; else skip[b.dataset.buy] = 1;
       try { localStorage.setItem(KEY, JSON.stringify(skip)); } catch (e) {} if (window.haptic) haptic(8); sync(); clrLabel(); });
   });
-  sync(); clrLabel();
+  sync(); clrLabel(); showEmpty();
 })();
 </script>
 

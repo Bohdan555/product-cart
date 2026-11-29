@@ -2148,7 +2148,7 @@ body:has(.hm-tiles) footer{display:none}   /* головна коротка: п�
 
 /* ---- UX-рецензія: виправлення ---- */
 /* Рецепт і кошик: нижнє меню ховаємо — головна дія липне до низу, зміст не закритий */
-body:has(.rc-hero) .dock,body:has(.ct-go) .dock{display:none}
+body:has(.rc-hero) .dock,body:has(.ct-go):not(:has(.ct.is-empty)) .dock{display:none}
 body:has(.rc-hero) .cm-open{bottom:calc(14px + env(safe-area-inset-bottom))}
 .ct-go{bottom:calc(14px + env(safe-area-inset-bottom))}
 /* Кошик: підказка вгорі, сірі рядки читаються, «мабуть, є» натискається всім рядком */
@@ -2355,3 +2355,9 @@ body:has(.rc-hero) .rc-act .cm-open{position:static;margin:0}
 .rc-act .td-cart{margin:4px 0 0;min-height:44px;background:none;box-shadow:none;color:var(--ink);font-size:15px;font-weight:600}
 .rc-act .td-cart .ico{--ic:transparent}
 .rc-act .td-gate-link{display:flex;justify-content:center;margin:4px 0 0}
+/* Кошик після «Очистити»: товарів немає зовсім (не просто зняті галочки) */
+.ct.is-empty .ct-list,.ct.is-empty .ct-sum,.ct.is-empty .ct-hint,.ct.is-empty .ct-go{display:none}
+.ct-empty{text-align:center;padding:64px 16px 24px}
+.ct-empty .ct-e-t{font:700 22px/1.2 var(--display);margin:0 0 6px}
+.ct-empty .ct-e-s{color:var(--muted);margin:0 0 22px}
+.ct-empty .btn{min-height:48px;padding:0 24px;border-radius:999px}
