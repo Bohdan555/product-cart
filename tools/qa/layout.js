@@ -8,7 +8,7 @@ const DEVICES = ['iPhone SE', 'iPhone 13', 'iPhone 15 Pro Max', 'Pixel 7'];
 // сторінка → що мусить бути видно й не перекрито (головна дія)
 const PAGES = [
   ['/', ['#hxGo']],
-  ['/recipes', ['.rx-row .rx-c', '.rx-add']],
+  ['/recipes', ['.rx-search', '.rx-add']],
   ['/today', ['#vfMic', '#vfGo']],
   ['/today/dishes?have=rice,eggs,chicken_fillet&t=60&n=2&meal=dinner', ['.sw-card:not([hidden]):not(.gone)', '#dkBtns .sw-seg.r']],
   ['/today/dish/crepes-cottage?have=milk,eggs&t=60&n=3&meal=breakfast', ['#cmOpen']],

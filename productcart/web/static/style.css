@@ -2671,3 +2671,4 @@ html,body{overflow-x:clip}
 .rx-empty b{display:block;color:var(--ink);font-weight:600;margin-bottom:2px}
 .rx-all{display:flex;justify-content:center;align-items:center;min-height:48px;margin:26px 0 8px;border-radius:999px;border:1px solid var(--line);color:var(--ink);text-decoration:none;font:500 16px var(--body)}
 body:has(.hx) footer{display:none}
+@media (max-width:380px){.hx-seg button{font-size:14.5px;padding:0 4px;white-space:nowrap}}
