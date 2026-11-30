@@ -584,6 +584,18 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
             pool = sorted(pool, key=lambda r: (-score(r), r.id))[:8]          # 8 найкращих — щодня інша з них
         return pool[seed % len(pool)], personal
 
+    def taste_counts(p: Profile) -> tuple[int, int]:
+        """(смакує, не їм) — у картках анкети, як їх бачить людина: «Курка» — одна, хоч у ній філе, стегна й крильця."""
+        def n(keys):
+            keys, cnt = set(keys), 0
+            for c in tastes.CARDS:
+                grp = set(c[3])
+                if grp & keys:
+                    cnt += 1
+                    keys -= grp
+            return cnt + len(keys)
+        return n(p.food_likes), n(p.food_dislikes)
+
     @app.get("/me", response_class=HTMLResponse)
     def me_page(request: Request):
         """Профіль: статистика, кухня (сім'я, час, смаки, свої страви), підключення («Сільпо», Telegram)."""
@@ -591,7 +603,7 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
         p = load_profile(u["id"])[0] if u else guest_profile(request)
         mine = menu.user_recipes(p)
         days = day_labels(p)[:p.dinners]
-        ctx = dict(p=p, mine=mine, days=days,
+        ctx = dict(p=p, mine=mine, days=days, taste_n=taste_counts(p),
                    link=silpo_link(u["id"]) if u else None, chat=tg_chat(u["id"]) if u else None,
                    push_n=len(push_subs(u["id"])) if u else 0,
                    likes=[TAG_LABELS.get(t, t) for t in p.likes][:4], hides=[TAG_LABELS.get(t, t) for t in p.dislikes][:3],

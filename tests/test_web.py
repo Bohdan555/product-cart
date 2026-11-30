@@ -1131,19 +1131,19 @@ def test_tastes_swipe_saves_and_filters(client):
     token = register(client)
     r = client.post("/tastes", data={"csrf": token, "like": ["chicken", "potato"], "no": ["liver", "fish"], "skip": ["tofu"]})
     assert r.json()["ok"]
-    assert "смакує" in client.get("/me").text
+    assert "смакує 2 · не їм 2" in client.get("/me").text           # рахуємо картки, а не продукти в них (курка = 3 продукти)
     q = {"have": "eggs,onion", "t": "60", "n": "2", "meal": "dinner"}
     ids = re.findall(r'data-dish="([^"]+)"', client.get("/today/dishes", params=q).text)
     assert ids and not any({"liver", "fish", "mackerel", "herring"} & set(menu.RECIPE_BY_ID[i].ingredients) for i in ids if i in menu.RECIPE_BY_ID)
     # передумав: печінку тепер «смакує»
     client.post("/tastes", data={"csrf": token, "like": ["liver"]})
-    assert "не їм 3" in client.get("/me").text
+    assert "смакує 3 · не їм 1" in client.get("/me").text
     assert client.post("/tastes", data={"csrf": "bad", "like": ["liver"]}).status_code == 400
     # «↺ Назад»: відповідь на картку забуваємо — печінка ні «смакує», ні «не їм»
     n_like = lambda: int(re.search(r"смакує (\d+)", client.get("/me").text).group(1))
     before = n_like()
     client.post("/tastes", data={"csrf": token, "undo": ["liver"]})
-    assert n_like() == before - len(tastes.BY_ID["liver"][3]) and "не їм 3" in client.get("/me").text
+    assert n_like() == before - 1 and "смакує 2 · не їм 1" in client.get("/me").text
 
 
 def test_me_tiles_with_diets_and_kitchen(client):
