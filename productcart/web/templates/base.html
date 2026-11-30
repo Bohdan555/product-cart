@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-title" content="Кошик">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 {% if user %}<meta name="csrf" content="{{ user.csrf }}">{% endif %}
-<meta name="turbo-cache-control" content="no-preview">
+<meta name="turbo-cache-control" content="{% block turbocache %}no-preview{% endblock %}">
 <meta name="view-transition" content="same-origin">
 <script>
 /* Розмір тексту з налаштувань iPhone (Дисплей → Розмір тексту / Доступність → Більший текст): Safari віддає його

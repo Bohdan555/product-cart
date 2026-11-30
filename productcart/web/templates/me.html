@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% block turbocache %}no-cache{% endblock %}{# «назад» — завжди свіжі дані (смаки, налаштування, закладки), не збережена копія #}
 {% block title %}Профіль — Кошик з акцій{% endblock %}
 {% block body %}
 {% import "_pf.html" as pf with context %}

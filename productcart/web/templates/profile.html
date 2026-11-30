@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% block turbocache %}no-cache{% endblock %}{# «назад» — завжди свіжі дані (смаки, налаштування, закладки), не збережена копія #}
 {% block title %}Харчування — Кошик з акцій{% endblock %}
 {% block hback %}<a class="td-back hback" href="/me" aria-label="Назад">←</a>{% endblock %}
 {% block body %}

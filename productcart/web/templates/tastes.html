@@ -5,7 +5,7 @@
 <div class="ts-bar" aria-hidden="true"><i id="tsBar"></i></div>
 <div class="sw-deck ts-deck" id="tsDeck" data-fit="#tsBtns" data-csrf="{{ user.csrf if user else '' }}" aria-live="polite">
   {% for c in cards|sort(attribute='state') %}
-  <article class="td-dish sw-card ts-card{% if not c.photo %} nophoto{% endif %}" data-id="{{ c.id }}" style="--c:var(--{{ ['p-citrus','p-tomato','p-basil','p-plum','p-sky','p-berry'][loop.index0 % 6] }})"{% if loop.index0 > 1 %} hidden{% endif %}>
+  <article class="td-dish sw-card ts-card{% if not c.photo %} nophoto{% endif %}" data-id="{{ c.id }}" data-state="{{ c.state }}" style="--c:var(--{{ ['p-citrus','p-tomato','p-basil','p-plum','p-sky','p-berry'][loop.index0 % 6] }})"{% if loop.index0 > 1 %} hidden{% endif %}>
     <div class="td-ph">
       {% if c.photo %}<img src="{{ c.photo }}" alt="" {% if loop.index0 > 1 %}loading="lazy"{% endif %} draggable="false">{% else %}<span class="e" aria-hidden="true">{{ c.emoji }}</span>{% endif %}
     </div>
@@ -25,7 +25,8 @@
 <script>
 (function () {
   var deck = document.getElementById('tsDeck'); if (!deck || deck._bound) return; deck._bound = true;
-  var total = deck.querySelectorAll('.ts-card').length, done = 0, n = { like: 0, no: 0 }, tot = { like: {{ taste_n[0] }}, no: {{ taste_n[1] }} };
+  var total = deck.querySelectorAll('.ts-card').length, done = deck.querySelectorAll('.ts-card[data-state]:not([data-state=""])').length,   // уже відповідені рахуємо одразу: «4 з 26», а не «1 з 26»
+  n = { like: 0, no: 0 }, tot = { like: {{ taste_n[0] }}, no: {{ taste_n[1] }} };
   var skip = document.getElementById('tsSkip');   // відповіли хоч на одну — «Пізніше» стає «Завершити»: зберігаємо те, що є, і виходимо
   function skipTxt() {
     var on = done > 0; if (skip.classList.contains('on') === on && skip.textContent) return;

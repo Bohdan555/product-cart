@@ -19,6 +19,12 @@ const clear = p => p.evaluate(() => { const b = document.querySelector('#tsBtns'
     qa.check(sch + ': кнопки анкети не під нижнім меню', (await clear(p)));
     await p.click('#tsSkip'); await p.waitForURL(/\/me/); await p.waitForTimeout(700);
     qa.check(sch + ': «Завершити» повертає в профіль зі збереженими смаками', /Смакує 4 · Не їм 2/.test(await p.$eval('.pf', e => e.innerText)));
+    // «←» з анкети (не «Завершити») — профіль теж свіжий, а не збережена копія; лічильник анкети враховує вже відповідені
+    await p.click('a.pf-row[href^="/tastes"]'); await p.waitForURL(/\/tastes/); await p.waitForTimeout(700);
+    qa.check(sch + ': повторно — лічильник «7 з 26» (6 уже відповіли)', (await p.$eval('.ts-card:not(.gone) .ts-n', e => e.textContent)) === '7 з 26', await p.$eval('.ts-card:not(.gone) .ts-n', e => e.textContent));
+    await p.click('#tsBtns [data-sw=r]'); await p.waitForTimeout(600);
+    await qa.back(p); await p.waitForTimeout(1000);
+    qa.check(sch + ': «←» з анкети — у профілі вже нова відповідь (Смакує 5)', /Смакує 5 · Не їм 2/.test(await p.$eval('.pf', e => e.innerText)), await p.$eval('.pf-row[data-icon=taste] .pf-rv', e => e.textContent));
     await p.click('a.pf-row[href="/dishes"]'); await p.waitForURL(/\/dishes/); await p.waitForTimeout(700);
     qa.check(sch + ': «Мої рецепти» з профілю — у меню лишається «Профіль»', (await tab()) === 'me', await tab());
     await p.goto(qa.U + '/profile'); await p.waitForTimeout(800);
@@ -32,8 +38,8 @@ const clear = p => p.evaluate(() => { const b = document.querySelector('#tsBtns'
     qa.check(sch + ': зі згодою — зберігаються', (await p.textContent('#prSaved')).includes('Збережено'));
     await p.goto(qa.U + '/me'); await p.waitForTimeout(800);
     const t = await p.$eval('.pf', e => e.innerText);
-    qa.check(sch + ': профіль: смаки картками (4 і 2), 2 людини, без лактози, духовка',
-      /Смакує 4 · Не їм 2/.test(t) && /2 людини/.test(t) && /Без лактози/.test(t) && /Духовка/.test(t), t.replace(/\n/g, ' | ').slice(0, 240));
+    qa.check(sch + ': профіль: смаки картками (5 і 2), 2 людини, без лактози, духовка',
+      /Смакує 5 · Не їм 2/.test(t) && /2 людини/.test(t) && /Без лактози/.test(t) && /Духовка/.test(t), t.replace(/\n/g, ' | ').slice(0, 240));
     qa.check(sch + ': без горизонтального скролу', await qa.noHScroll(p));
     await p.context().close();
   }
