@@ -7,8 +7,8 @@
      на сьогодні + щось новеньке     → колода страв без продуктів (з акцій і за смаками)
      на тиждень  + з того, що є вдома → «Що є вдома» на тиждень (/pantry; гість — меню тижня)
      на тиждень  + щось новеньке     → меню тижня (/menu) #}
-<div class="hx" id="hx">
-  <h1 class="hx-h">Що готуємо?</h1>
+<div class="hx" id="hx" data-t="day">
+  <h1 class="hx-h" id="hxH">Що готуємо?</h1>
   <div class="hx-seg" role="radiogroup" aria-label="На коли" data-k="when">
     <button type="button" role="radio" data-v="today" aria-checked="true">На сьогодні</button>
     <button type="button" role="radio" data-v="week" aria-checked="false">На тиждень</button>
@@ -22,9 +22,14 @@
 <script>
 (function () {
   var box = document.getElementById('hx'); if (!box || box._bound) return; box._bound = true;
+  // Час доби — за годинником телефона людини: заголовок і які страви показати першими
+  var q = new URLSearchParams(location.search), hr = q.has('h') ? +q.get('h') : new Date().getHours();
+  var T = hr >= 5 && hr < 11 ? ['morning', 'Що на сніданок?', 'breakfast'] : hr < 16 && hr >= 11 ? ['day', 'Що на обід?', 'dinner']
+        : hr >= 16 && hr < 22 ? ['evening', 'Що на вечерю?', 'dinner'] : ['night', 'Чим перекусити?', 'dinner'];
+  box.dataset.t = T[0]; document.getElementById('hxH').textContent = T[1];
   var GO = {
     'today-home': '/today',
-    'today-new': '/today/dishes?t=60&n={{ people }}&meal={{ meal }}',
+    'today-new': '/today/dishes?t=60&n={{ people }}&meal=' + T[2],
     'week-home': '{{ "/pantry" if user else "/menu" }}',
     'week-new': '/menu'
   };

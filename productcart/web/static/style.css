@@ -2737,3 +2737,23 @@ body:has(.rp) footer{display:none}
 /* екран рецепта: «Готувати» завжди під пальцем — липка капсула внизу, таб-бар ховаємо (як було з фото-шапкою) */
 body:has(.rp .rp-act) .dock{display:none}
 .rp .rp-act{position:sticky!important;bottom:0;z-index:5;padding:12px 0 calc(12px + env(safe-area-inset-bottom,0px))!important;margin-top:16px;background:linear-gradient(transparent,var(--bg) 22%)!important}
+/* Головна: світне коло за заголовком — «сонце» доби (персикове зранку, вершкове вдень, помаранчевий захід, синя ніч) */
+.hx{position:relative;isolation:isolate}
+.hx-h{position:relative;z-index:0}
+.hx-h::before{content:"";position:absolute;left:50%;top:50%;width:min(250px,66vw);aspect-ratio:1;border-radius:50%;transform:translate(-50%,-66%);z-index:-1;pointer-events:none;
+  background:radial-gradient(circle at 50% 50%,var(--orb) 0%,var(--orb) 34%,transparent 66%);filter:blur(16px);opacity:.9}
+.hx[data-t=morning]{--orb:rgba(255,178,128,.75)}
+.hx[data-t=day]{--orb:rgba(255,222,160,.8)}
+.hx[data-t=evening]{--orb:rgba(255,110,50,.55)}
+.hx[data-t=night]{--orb:rgba(120,130,220,.45)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .hx[data-t=morning]{--orb:rgba(255,150,100,.38)}
+  :root:not([data-theme=light]) .hx[data-t=day]{--orb:rgba(255,175,90,.32)}
+  :root:not([data-theme=light]) .hx[data-t=evening]{--orb:rgba(255,95,40,.38)}
+  :root:not([data-theme=light]) .hx[data-t=night]{--orb:rgba(110,120,255,.32)}}
+:root[data-theme=dark] .hx[data-t=morning]{--orb:rgba(255,150,100,.38)}
+:root[data-theme=dark] .hx[data-t=day]{--orb:rgba(255,175,90,.32)}
+:root[data-theme=dark] .hx[data-t=evening]{--orb:rgba(255,95,40,.38)}
+:root[data-theme=dark] .hx[data-t=night]{--orb:rgba(110,120,255,.32)}
+@media (prefers-reduced-motion:no-preference){.hx-h::before{animation:hxo 7s ease-in-out infinite}}
+@keyframes hxo{0%,100%{transform:translate(-50%,-66%) scale(1)}50%{transform:translate(-50%,-66%) scale(1.06)}}
+@media (prefers-reduced-transparency:reduce){.hx-h::before{filter:none;opacity:.5}}

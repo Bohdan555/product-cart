@@ -8,6 +8,14 @@ const qa = require('./lib').make('journeys');
   // ---- 1. Гість: головна → «що є вдома» → страви → рецепт → покроковий режим → назад ----
   await p.goto(qa.U + '/'); await p.waitForTimeout(800);
   await ok('головна: «Що готуємо?» з кнопкою «Готувати»', '#hxGo');
+  for (const [h, t, m] of [[8, 'Що на сніданок?', 'breakfast'], [13, 'Що на обід?', 'dinner'], [19, 'Що на вечерю?', 'dinner'], [2, 'Чим перекусити?', 'dinner']]) {
+    await p.goto(qa.U + '/?h=' + h); await p.waitForTimeout(300);
+    qa.check('головна о ' + h + ':00: «' + t + '»', (await p.$eval('#hxH', e => e.textContent)) === t, await p.$eval('#hxH', e => e.textContent));
+    await p.click('[data-k=what] [data-v=new]'); await p.waitForTimeout(100);
+    qa.check('головна о ' + h + ':00: «Щось новеньке» → ' + m, (await p.$eval('#hxGo', e => e.getAttribute('href'))).includes('meal=' + m));
+    await p.click('[data-k=what] [data-v=home]');
+  }
+  await p.goto(qa.U + '/'); await p.waitForTimeout(300);
   qa.check('головна: без горизонтального скролу', await qa.noHScroll(p));
   await p.goto(qa.U + '/today'); await p.waitForTimeout(600);
   await ok('«Що є вдома»: мікрофон', '#vfMic');
