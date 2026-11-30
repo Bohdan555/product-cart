@@ -2764,5 +2764,10 @@ body:has(.rp .rp-act) .dock{display:none}
 @media (prefers-reduced-motion:reduce){.sw-card.next{transform:translateY(12px) scale(.95)!important}}
 /* Фото страв — природні кольори (без «перефарбування» в помаранчевий), затемнення лише внизу під текстом */
 .td-ph img,.hm-hero-card img,.td-hero img,.eat-open img,.tile img,#menuroot .day .tile img,.phrow img,.rx-ph img,.rp-ph img{filter:saturate(1.05) contrast(1.02)!important}
-.sw-card .t,.sw-card .td-need{text-shadow:0 1px 14px rgba(0,0,0,.5)}
+.sw-card:not(.nophoto) .t,.sw-card:not(.nophoto) .td-need{text-shadow:0 1px 14px rgba(0,0,0,.5)}
 .sw-card .td-ph::after{background:linear-gradient(180deg,rgba(0,0,0,0) 48%,rgba(0,0,0,.18) 62%,rgba(0,0,0,.62) 82%,rgba(0,0,0,.78))}
+/* Колір страви (обрав власник, А+Б): низ картки перетікає в колір їжі (--dc), під карткою — сяйво цього кольору (--dg).
+   Колір рахує today_dishes.html з маленької копії фото; без нього — як раніше (чорний низ, звичайна тінь). */
+.sw-deck .sw-card:not(.nophoto){background:rgb(var(--dc,34 34 34))}
+.sw-deck .sw-card .td-ph::after{background:linear-gradient(in oklab 180deg,rgb(var(--dc,0 0 0)/0) 44%,rgb(var(--dc,0 0 0)/.35) 58%,rgb(var(--dc,0 0 0)/.85) 76%,rgb(var(--dc,0 0 0)/.97))}
+.sw-deck .sw-card[style*=--dg]:not(.next){box-shadow:0 34px 70px -22px rgb(var(--dg,0 0 0)/.95),0 12px 36px -14px rgb(var(--dg,0 0 0)/.7)}
