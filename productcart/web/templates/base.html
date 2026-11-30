@@ -64,6 +64,32 @@ document.addEventListener('click', function (e) {
     .then(function (d) { if (typeof d.liked === 'boolean') set(d.liked); if (window.toast) toast(d.liked ? 'Збережено в улюблені' : 'Прибрано з улюблених'); })
     .catch(function () { set(!on); });
 });
+/* Колір страви з фото: --dc (темний, під білий текст) і --dg (сяйво) на елементі з data-tint (усередині — img з crossorigin) */
+(function () {
+  function toHsl(r, g, b) { r /= 255; g /= 255; b /= 255; var mx = Math.max(r, g, b), mn = Math.min(r, g, b), h = 0, s = 0, l = (mx + mn) / 2, d = mx - mn;
+    if (d) { s = d / (1 - Math.abs(2 * l - 1)); h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h *= 60; if (h < 0) h += 360; } return [h, s, l]; }
+  function fromHsl(h, s, l) { var c = (1 - Math.abs(2 * l - 1)) * s, x = c * (1 - Math.abs((h / 60) % 2 - 1)), m = l - c / 2, v = [[c, x, 0], [x, c, 0], [0, c, x], [0, x, c], [x, 0, c], [c, 0, x]][Math.floor(h / 60) % 6];
+    return Math.round((v[0] + m) * 255) + ' ' + Math.round((v[1] + m) * 255) + ' ' + Math.round((v[2] + m) * 255); }
+  window.dishTint = function (el) {
+    var im = el.querySelector('img'); if (!im || el.style.getPropertyValue('--dg')) return;
+    function go() {
+      try {
+        var cv = document.createElement('canvas'); cv.width = 24; cv.height = 32; var x = cv.getContext('2d', { willReadFrequently: true });
+        x.drawImage(im, 0, 0, 24, 32); var px = x.getImageData(0, 8, 24, 24).data, r = 0, g = 0, b = 0, n = 0;
+        for (var i = 0; i < px.length; i += 4) {   // яскраві, насичені пікселі важать більше — сама їжа, а не тло
+          var R = px[i], G = px[i + 1], B = px[i + 2], mx = Math.max(R, G, B), mn = Math.min(R, G, B), w = (mx - mn) / 255 * (mx / 255) + .02;
+          r += R * w; g += G * w; b += B * w; n += w;
+        }
+        var hsl = toHsl(r / n, g / n, b / n);
+        var dc = fromHsl(hsl[0], Math.min(.72, hsl[1] + .1), .19), dg = fromHsl(hsl[0], Math.min(.95, hsl[1] + .25), .58);
+        [el, el.dataset.tint ? el.closest(el.dataset.tint) : null].forEach(function (t) { if (t) { t.style.setProperty('--dc', dc); t.style.setProperty('--dg', dg); } });   // data-tint=".rp" — і на батьківський блок
+      } catch (e) {}
+    }
+    if (im.complete && im.naturalWidth) go(); else im.addEventListener('load', go, { once: true });
+  };
+  function all() { document.querySelectorAll('[data-tint]').forEach(window.dishTint); }
+  document.addEventListener('turbo:load', all); if (document.readyState !== 'loading') all(); else document.addEventListener('DOMContentLoaded', all);
+})();
 window.swipe = function (root, o) {
   o.api = { refresh: function () { refresh(); } };
   var s = null, lastDrag = 0, em = o.emoji || ['🥲', '😋'];

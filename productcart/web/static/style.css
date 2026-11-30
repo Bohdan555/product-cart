@@ -2771,3 +2771,12 @@ body:has(.rp .rp-act) .dock{display:none}
 .sw-deck .sw-card:not(.nophoto){background:rgb(var(--dc,34 34 34))}
 .sw-deck .sw-card .td-ph::after{background:linear-gradient(in oklab 180deg,rgb(var(--dc,0 0 0)/0) 44%,rgb(var(--dc,0 0 0)/.35) 58%,rgb(var(--dc,0 0 0)/.85) 76%,rgb(var(--dc,0 0 0)/.97))}
 .sw-deck .sw-card[style*=--dg]:not(.next){box-shadow:0 34px 70px -22px rgb(var(--dg,0 0 0)/.95),0 12px 36px -14px rgb(var(--dg,0 0 0)/.7)}
+/* Колір страви на рецептах: сяйво під фото-«пігулкою» й легкий кольоровий фон за фото рецепта (--dg ставить dishTint) */
+.rp-ph[style*="--dg"]{box-shadow:0 30px 60px -18px rgb(var(--dg)/.85),0 10px 26px -14px rgb(var(--dg)/.6);overflow:hidden}
+.rp{position:relative;isolation:isolate}
+.rp::before{content:"";position:absolute;left:50%;top:20px;width:150vw;height:460px;transform:translateX(-50%);z-index:-1;pointer-events:none;opacity:0;transition:opacity .6s ease;
+  background:radial-gradient(in oklab 50% 50% at 50% 50%,rgb(var(--dg,0 0 0)/.34),rgb(var(--dg,0 0 0)/.12) 42%,rgb(var(--dg,0 0 0)/0) 70%)}
+.rp[style*="--dg"]::before{opacity:1}
+:root[data-theme=dark] .rp::before{filter:brightness(.8)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .rp::before{filter:brightness(.8)}}
+.rx-ph[style*="--dg"]{box-shadow:0 16px 28px -14px rgb(var(--dg)/.85)}
