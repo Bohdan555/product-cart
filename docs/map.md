@@ -5,10 +5,10 @@
 ## Екрани → шаблон → обробник (`productcart/web/app.py`)
 | Екран | Адреса | Шаблон | Що всередині |
 |---|---|---|---|
-| Головна «Готуємо» | `/` · `/home/pick` | `home.html` | рекомендація `home_pick()`, свайп ← інша / → попередня |
+| Головна «Що готуємо?» | `/` · `/home/pick` | `home.html` | колода з однієї страви `home_pick()` (для всіх, `personal` — «Сьогодні радимо»), свайп ← не моє / → рецепт, підказка-гойдання |
 | «Що є вдома» (голос) | `/today` | `today.html`, `_say.html` | розпізнавання мови, звук → продукти |
 | Колода страв | `/today/dishes` | `today_dishes.html` | свайп ← не моє (`/dish/snooze`) / → готую |
-| Рецепт | `/today/dish/{id}` | `today_dish.html`, `_cookmode.html`, `_vote.html` | нижня панель `.rc-act`, покроковий режим, `/today/cart` → «Сільпо» |
+| Рецепт | `/today/dish/{id}` | `today_dish.html`, `_cookmode.html`, `_vote.html` | перемикач «Продукти / Рецепт» (`.rc-seg`), нижня панель `.rc-act`, покроковий режим, `/today/cart` → «Сільпо» |
 | Тиждень | `/menu` (`/week` → сюди) | `menu.html` (view=week) | дні, свайп по страві → `/menu/swap` |
 | Кошик (наш список) | `/buy` | `menu.html` (view=buy) | галочки, «Очистити» (`skip:` у localStorage), «Замовити» → `/menu/silpo-cart` |
 | Кошик «Сільпо» | `/silpo/cart` | `silpo_cart.html`, `cart.html` | перегляд/зміна/очищення; `cart.html` — підтвердження й результат замовлення |
@@ -19,7 +19,7 @@
 | Підключення «Сільпо» | `/silpo`, `/auth/silpo/callback` | `silpo.html` | OAuth (`web/silpo_oauth.py`), вибір магазину |
 
 ## Спільне для всіх сторінок
-- `templates/base.html` — шапка, нижнє меню (`.dock`), `markTab()`, історія «←» (`navstack`), значок кошика `setCartCount`, **свайп `window.swipe()`** (емодзі на фото + капсула «Не моє · Назад · Смачно» — `templates/_swcap.html`).
+- `templates/base.html` — шапка («КОШИК» `.wmark` + персонаж-кошик `.masc`), нижнє меню (`.dock`), `markTab()`, історія «←» (`navstack`), значок кошика `setCartCount`, **свайп `window.swipe()`** (емодзі на фото + капсула «Не моє · Назад · Смачно» — `templates/_swcap.html`).
 - `static/ui.js` — тости, вібрація `haptic`, «набігання» чисел, конфеті. `static/sw.js` — офлайн/PWA.
 - `static/style.css` — шарами: зверху база, далі «Liquid Glass» і **екранні шари в кінці файлу** (hm-* головна, rc-* рецепт, wk-* тиждень, ct-* кошик, tv-* голос смаків, sw-*/ts-* картки). Нове — дописувати в кінець.
 - `web/icons.py` — іконки інтерфейсу (`ic("cart")`).

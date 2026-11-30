@@ -1,22 +1,23 @@
 {% extends "base.html" %}
 {% block title %}Кошик з акцій — що приготувати з того, що є, і з акцій «Сільпо»{% endblock %}
 {% block body %}
-<h1 class="hm-h">Готуємо</h1>
+<h1 class="hm-h">Що готуємо?</h1>
 {% set brk = meal == "breakfast" %}
 {% if pick %}
-<div class="hm-pick" id="hmPick" data-fit="#hmBtns" data-fit-max="400" data-id="{{ pick.id }}" data-csrf="{{ user.csrf if user else '' }}">
-<a class="hm-hero-card" href="/today/dish/{{ pick.id }}?meal={{ meal }}">
+<nav class="hm-seg" aria-label="На коли"><a class="on" href="/" aria-current="page">Сьогодні</a><a href="/menu">Тиждень</a></nav>
+<div class="hm-pick" id="hmPick" data-fit="#hmInfo,#hmBtns,#hmOther" data-fit-max="460" data-id="{{ pick.id }}" data-csrf="{{ user.csrf if user else '' }}">
+<a class="hm-hero-card" href="/today/dish/{{ pick.id }}?meal={{ meal }}" aria-describedby="hmInfo">
   <img src="{{ hero }}" alt="" fetchpriority="high">
-  <span class="sw-band" aria-hidden="true"></span>
-  <span class="hm-hc-t"><small>Сьогодні радимо · {{ pick.minutes }} хв</small><b>{{ pick.title }}</b></span>
+  <span class="hm-st y" aria-hidden="true">Смачно</span><span class="hm-st n" aria-hidden="true">Не моє</span>
 </a>
+<div class="hm-hc-t" id="hmInfo"><b>{{ pick.title }}</b><small>{{ "Сьогодні радимо · " if personal else "" }}{{ pick.minutes }} хв</small></div>
 </div>
-{% from "_swcap.html" import swcap with context %}{{ swcap("hmBtns", "Не хочу", "Смачно", "Не хочу цю — показати іншу", "Смачно — відкрити рецепт") }}
+{% from "_swcap.html" import swcap with context %}{{ swcap("hmBtns", "Не моє", "Смачно", "Не моє — показати іншу", "Смачно — відкрити рецепт") }}
 <script>
 (function () {   // «Інша»: цю й схожі страви поки не пропонуємо (як 🥲 на картці) і показуємо наступну — без перезавантаження
   var box = document.getElementById('hmPick'); if (!box || box._bound) return; box._bound = true;
   var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  var card = box.querySelector('.hm-hero-card'), img = card.querySelector('img'), t = card.querySelector('.hm-hc-t');
+  var card = box.querySelector('.hm-hero-card'), img = card.querySelector('img'), t = box.querySelector('.hm-hc-t');
   card.classList.remove('out-l', 'out-r', 'in-l', 'in-r', 'drag'); card.style.transform = ''; card.style.removeProperty('--sx'); box.classList.remove('out');
   function snooze(id, undo) {
     var fd = new FormData(); fd.append('csrf', box.dataset.csrf); fd.append('id', id); if (undo) fd.append('undo', '1');
@@ -28,7 +29,7 @@
     var pre = new Image();
     pre.onload = pre.onerror = function () {
       box.dataset.id = d.id; card.href = d.href; img.src = d.photo;
-      t.querySelector('small').textContent = 'Сьогодні радимо · ' + d.minutes + ' хв'; t.querySelector('b').textContent = d.title;
+      t.querySelector('small').textContent = t.querySelector('small').textContent.replace(/\d+ хв/, d.minutes + ' хв'); t.querySelector('b').textContent = d.title;
       settle(true);
     };
     pre.src = d.photo;
@@ -65,7 +66,7 @@
   card.setAttribute('draggable', 'false'); img.setAttribute('draggable', 'false');
   swipe(box, {
     card: function (x) { return !busy && card.contains(x) ? card : null; },
-    top: function () { return card; }, emoji: ['Не хочу', 'Смачно'], btns: '#hmBtns',
+    top: function () { return card; }, emoji: ['Не моє', 'Смачно'], btns: '#hmBtns', still: true,
     undo: back, canUndo: function () { return hist.length > 0 && !busy; },
     start: function () { try { localStorage.setItem('hm-swiped', '1'); } catch (e) {} box.classList.add('known'); },
     done: function (c, d) { if (d === 'l') skip(true); else like(); }
@@ -74,19 +75,8 @@
   if (window.fitCards) fitCards();
 })();
 </script>
-<a class="hm-other" href="/today">{{ ic("mic", "sm") }} Підібрати з того, що є вдома</a>
-{% else %}
-<a class="hm-hero-card" href="/today">
-  <img src="{{ hero }}" alt="" fetchpriority="high">
-  <span class="hm-hc-t"><small>Сьогодні</small><b>Що приготувати {{ "на сніданок" if brk else "на вечерю" }}?</b></span>
-  <span class="hm-hc-b">Підібрати страву</span>
-</a>
+<nav class="hm-links" id="hmOther" aria-label="Ще"><a class="hm-other" href="/today">{{ ic("mic", "sm") }} {{ "Що є вдома" if taste_ask else "Підібрати з того, що є вдома" }}</a>{% if taste_ask %}<a class="hm-other" href="/tastes?next=/">{{ ic("taste", "sm") }} Мої смаки</a>{% endif %}</nav>
 {% endif %}
-<nav class="hm-tiles" aria-label="Ще">
-  <a href="/menu"><i aria-hidden="true">{{ ic("calendar") }}</i><b>Тиждень</b><small>Меню й покупки</small></a>
-  {% if user and not taste_ask %}<a href="/dishes"><i aria-hidden="true">{{ ic("book") }}</i><b>Мої страви</b><small>Свої рецепти</small></a>
-  {% else %}<a href="/tastes?next=/"><i aria-hidden="true">{{ ic("taste") }}</i><b>Смаки</b><small>Пів хвилини</small></a>{% endif %}
-</nav>
 {% if cooking %}
 <a class="ck-card" href="/cook">
   <span class="ck-thumbs" aria-hidden="true">{% for it in cooking %}<i>{{ it.recipe.emoji }}</i>{% endfor %}</span>

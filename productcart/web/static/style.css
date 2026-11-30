@@ -2464,3 +2464,149 @@ body:has(.rc-hero) .rc-act .cm-open{position:static;margin:0}
 .hm-pick .hm-hc-t{bottom:84px}
 .wk-reel .wk-card .eat-t{bottom:84px}
 @container (max-height:300px){.sw-card .td-meta{margin-bottom:84px}}
+
+/* ===================== Стиль 2026 «Кошик»: монохром + помаранчевий (обрав власник, грудень 2026) =====================
+   Тонкі великі заголовки, графітовий/кремовий фон, головна дія — чорна (вночі — світла) капсула.
+   Помаранчевий — лише гроші й радість: знижки, економія, повний кошик-персонаж. */
+:root{--bg:#F4F2EE;--card:#FFFFFF;--ink:#1A1A1A;--muted:#6E6A64;--line:rgba(26,26,26,.1);--chip:rgba(26,26,26,.07);--soft:rgba(26,26,26,.05);
+  --accent:#1E1E1E;--accent-ink:#F4F2EE;--tint:#1A1A1A;--sticker:#FF5A1F;--sticker-ink:#fff;--ok:#2E7D3E;--warn:#B93D0B;
+  --deal:#B93D0B;--brand:#FF5A1F;--seg:#E9E6E1;--seg-on:#FFFFFF;--seg-on-ink:#1A1A1A}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#121212;--card:#1E1E1E;--ink:#F2F0EC;--muted:#A9A59F;--line:rgba(255,255,255,.1);
+  --chip:rgba(255,255,255,.08);--soft:rgba(255,255,255,.05);--accent:#F2F0EC;--accent-ink:#121212;--tint:#F2F0EC;--sticker:#FF6A33;--sticker-ink:#121212;
+  --ok:#7FD18B;--warn:#FF8A5C;--deal:#FF7A45;--brand:#FF6A33;--seg:#1E1E1E;--seg-on:#000;--seg-on-ink:#F2F0EC;
+  --glass:rgba(36,36,36,.62);--glass-strong:rgba(40,40,40,.8);--glass-edge:rgba(255,255,255,.12)}}
+:root[data-theme=dark]{--bg:#121212;--card:#1E1E1E;--ink:#F2F0EC;--muted:#A9A59F;--line:rgba(255,255,255,.1);--chip:rgba(255,255,255,.08);--soft:rgba(255,255,255,.05);
+  --accent:#F2F0EC;--accent-ink:#121212;--tint:#F2F0EC;--sticker:#FF6A33;--sticker-ink:#121212;--ok:#7FD18B;--warn:#FF8A5C;--deal:#FF7A45;--brand:#FF6A33;
+  --seg:#1E1E1E;--seg-on:#000;--seg-on-ink:#F2F0EC;--glass:rgba(36,36,36,.62);--glass-strong:rgba(40,40,40,.8);--glass-edge:rgba(255,255,255,.12)}
+body{background:var(--bg);color:var(--ink)}
+/* колишній зелений — тепер головний колір теми */
+.pn-cook,.hm-search b{background:var(--accent);color:var(--accent-ink)}
+.nrow input[type=checkbox]:checked{background:var(--accent)}
+.sw-tint.r{background:#000}
+
+/* ---- Типографіка: великі заголовки тонкі, як у макеті ---- */
+.xh,.hm-h,.ct-h,.rc-hero h1,.td-h1{font-weight:300!important;letter-spacing:-.02em}
+.xh,.hm-h,.ct-h{font-size:34px;line-height:1.15}
+.td-h{font-weight:500}
+
+/* ---- Шапка: слово «КОШИК» + персонаж-кошик ---- */
+header.top{display:flex;align-items:center;gap:10px;min-height:52px!important;padding:6px 0 0!important}
+.wmark{font:400 16px/1 var(--display);letter-spacing:.14em;color:var(--ink);text-decoration:none;padding:12px 0}
+header.top:has(.hback) .wmark{display:none}
+.masc{position:relative;margin-left:auto;width:48px;height:48px;display:grid;place-items:center;text-decoration:none;flex:none;color:var(--muted)}
+.masc svg{width:40px;height:37px;overflow:visible}
+.masc .m-h,.masc .m-sad{stroke:currentColor}
+.masc .m-b{fill:none;stroke:currentColor}
+.masc .m-e{fill:currentColor}
+.masc .m-joy{display:none;fill:#fff}
+.masc.full{color:var(--brand)}
+.masc.full .m-b{fill:var(--brand);stroke:var(--brand)}
+.masc.full .m-e{fill:#fff}
+.masc.full .m-sad{display:none}.masc.full .m-joy{display:block}
+.masc.full svg{animation:masc-hop .5s cubic-bezier(.3,1.6,.5,1)}
+.masc b{position:absolute;top:2px;right:0;min-width:18px;height:18px;padding:0 4px;border-radius:9px;background:var(--ink);color:var(--bg);font:700 11px/18px var(--body);text-align:center}
+@keyframes masc-hop{0%{transform:scale(.8)}100%{transform:none}}
+@media (prefers-reduced-motion:reduce){.masc.full svg{animation:none}}
+/* значок у нижній панелі — нейтральний, помаранчевий лише у персонажа */
+.dock .cartN{background:var(--brand);color:#fff}
+
+/* ---- Нижня панель: активна вкладка — суцільна «таблетка» ---- */
+.dock a.on,.dock a.dcart.on{background:var(--seg);color:var(--ink)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .dock a.on{background:#000}}
+:root[data-theme=dark] .dock a.on{background:#000}
+
+/* ---- Кнопки й перемикачі ---- */
+.btn{background:var(--accent);color:var(--accent-ink)}
+.btn.alt{background:var(--chip);color:var(--ink)}
+.hm-seg,.rc-seg{display:flex;background:var(--seg);border-radius:999px;padding:3px;margin:0 0 14px}
+.hm-seg a,.rc-seg button{flex:1;min-height:40px;display:grid;place-items:center;border:0;border-radius:999px;background:none;color:var(--muted);
+  font:500 15px/1 var(--body);text-decoration:none;cursor:pointer;transition:background-color .15s,color .15s}
+.hm-seg a.on,.rc-seg button.on{background:var(--seg-on);color:var(--seg-on-ink);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+
+/* ---- Головна: колода (варіант В) — чисте фото, назва під ним, без кнопок ---- */
+.hm-h{margin:8px 0 14px}
+.hm-pick{position:relative}
+.hm-pick .hm-hero-card{display:block;position:relative;border-radius:var(--r-xl);overflow:hidden;box-shadow:0 14px 34px -18px rgba(0,0,0,.45);
+  touch-action:pan-y;-webkit-user-select:none;user-select:none;transform-origin:50% 115%}
+.hm-pick .hm-hero-card img{width:100%;height:100%;object-fit:cover;display:block}
+.hm-pick .hm-hero-card>.sw-band{display:none}
+.hm-pick .hm-hc-t,.hm-pick .hm-hc-t{position:static!important;padding:14px 4px 0;color:var(--ink);background:none;text-shadow:none}
+.hm-pick .hm-hc-t b{display:block;font:400 24px/1.15 var(--display);letter-spacing:-.015em}
+.hm-pick .hm-hc-t small{display:block;margin-top:6px;font:400 15px/1.3 var(--body);color:var(--muted)}
+/* печатки «СМАЧНО» / «НЕ МОЄ»: проступають, коли тягнеш, і в підказці */
+.hm-st{position:absolute;top:26px;z-index:7;padding:6px 14px;border:3px solid #fff;border-radius:12px;color:#fff;
+  font:800 22px/1 var(--display);letter-spacing:.08em;text-transform:uppercase;pointer-events:none;opacity:0}
+.hm-st.y{left:20px;transform:rotate(-14deg);background:rgba(255,90,31,.92);opacity:min(1, max(0, var(--sx, 0)) * 1.8)}
+.hm-st.n{right:20px;transform:rotate(14deg);background:rgba(20,20,20,.78);opacity:min(1, max(0, var(--sx, 0) * -1) * 1.8)}
+.hm-pick .sw-fx .sw-e{display:none}
+/* підказка для новачка: картка сама гойдається вправо-вліво (двічі), доки людина вперше не потягне */
+.hm-pick:not(.known) .hm-hero-card:not(.drag):not(.out-l):not(.out-r){animation:hm-hint 3.6s cubic-bezier(.45,0,.25,1) .9s 2}
+.hm-pick:not(.known) .hm-hero-card:not(.drag) .hm-st.y{animation:hm-sy 3.6s ease-in-out .9s 2}
+.hm-pick:not(.known) .hm-hero-card:not(.drag) .hm-st.n{animation:hm-sn 3.6s ease-in-out .9s 2}
+@keyframes hm-hint{0%,8%{transform:none}22%,32%{transform:translateX(56px) rotate(6deg)}46%,52%{transform:none}66%,76%{transform:translateX(-56px) rotate(-6deg)}90%,100%{transform:none}}
+@keyframes hm-sy{0%,10%{opacity:0}22%,32%{opacity:1}44%,100%{opacity:0}}
+@keyframes hm-sn{0%,54%{opacity:0}66%,76%{opacity:1}88%,100%{opacity:0}}
+@media (prefers-reduced-motion:reduce){.hm-pick .hm-hero-card,.hm-pick .hm-st{animation:none!important}}
+/* «‹ Не моє · ↺ · Смачно ›» — тихий рядок під карткою замість великих кнопок (дотик теж працює) */
+#hmBtns.sw-cap{margin:6px 0 0;display:flex;justify-content:space-between;align-items:center;gap:4px;pointer-events:auto;transform:none!important}
+#hmBtns .sw-seg{flex:0 0 auto;height:44px;min-height:44px;min-width:44px;padding:0 6px;background:none!important;box-shadow:none!important;
+  -webkit-backdrop-filter:none!important;backdrop-filter:none!important;color:var(--muted);font:500 15px/1 var(--body);transform:none!important;flex-direction:row;gap:4px}
+#hmBtns .sw-seg.l span::before{content:"‹";font-size:22px;line-height:0;margin-right:6px;position:relative;top:1px}
+#hmBtns .sw-seg.r span::after{content:"›";font-size:22px;line-height:0;margin-left:6px;position:relative;top:1px}
+#hmBtns .sw-seg.r{color:color-mix(in srgb, var(--deal) calc(var(--p) * 100%), var(--muted))}
+#hmBtns .sw-seg.l{color:color-mix(in srgb, var(--ink) calc(var(--p) * 100%), var(--muted))}
+#hmBtns .sw-seg.mid{color:var(--muted)}
+#hmBtns .sw-seg.mid:disabled{opacity:0;pointer-events:none}
+#hmBtns .sw-seg.mid .ico{width:20px;height:20px}
+.hm-pick:not(.known)~#hmBtns .sw-seg.r{animation:hm-hr 3.6s .9s 2}
+.hm-pick:not(.known)~#hmBtns .sw-seg.l{animation:hm-hl 3.6s .9s 2}
+@keyframes hm-hr{0%,10%,44%,100%{color:var(--muted)}22%,32%{color:var(--deal)}}
+@keyframes hm-hl{0%,54%,88%,100%{color:var(--muted)}66%,76%{color:var(--ink)}}
+.hm-other{margin-top:6px}
+
+/* ---- Рецепт: фото на всю ширину, тонка назва, «Продукти / Рецепт» ---- */
+.rc-seg{margin:18px 0 6px}
+.rc-pane[hidden]{display:none}
+.rc-pane .td-h{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.rc-pane:first-of-type .td-h,.rc-pane .td-h{margin:0}
+.td-cost{color:var(--ink)}
+.td-cost:has(s){color:var(--deal);font-weight:600}
+.td-cost s{color:var(--muted);font-weight:400}
+.td-home{color:var(--ok)}
+.td-home.soft{color:var(--muted)}
+.td-list{font-size:17px}
+.td-steps li{font-size:17px;line-height:1.5}
+
+/* ---- Кошик: підсумок карткою — сума велика, економія помаранчева ---- */
+.ct-sum{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--card);border-radius:var(--r-lg);padding:16px 18px;margin:6px 0 16px;box-shadow:0 0 0 .5px var(--line)}
+.ct-sl{display:flex;flex-direction:column;gap:4px}
+.ct-sl b{font:400 28px/1.1 var(--display);letter-spacing:-.01em;color:var(--ink)}
+.ct-sl span{font-size:15px;color:var(--muted)}
+.ct-sr{display:flex;flex-direction:column;align-items:flex-end;gap:2px;text-align:right}
+.ct-sr em{font:600 17px/1.2 var(--body);font-style:normal;color:var(--deal)}
+.ct-sr small{font-size:13px;color:var(--muted)}
+.ct-sr em[hidden]+small{display:none}
+.ct-sr .demo{font-size:13px;color:var(--muted)}
+.ct-c{background:var(--accent)}
+.ct-c::after{border-color:var(--accent-ink)}
+.ct-p.g{color:var(--deal)}
+.ct-r.off .ct-c{box-shadow:inset 0 0 0 1.5px var(--muted)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .ct-p.g{color:var(--deal)}:root:not([data-theme=light]) .ct-c{background:var(--accent)}}
+:root[data-theme=dark] .ct-c{background:var(--accent)}
+.ct-go .btn,.ct-go form .btn{box-shadow:0 12px 28px -14px rgba(0,0,0,.5)}
+/* інші колоди (страви, тиждень, анкета): кнопки на фото — нейтральні, «Смачно» біле з чорним текстом */
+.sw-cap{--ok:#1A1A1A}
+header.top nav.top{display:none}
+body:has(.ct) .masc{display:none}
+body:has(.rc-hero) .masc{width:44px;height:44px;border-radius:50%;background:var(--glass-strong);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);color:var(--ink)}
+body:has(.rc-hero) .masc svg{width:28px;height:26px}
+body:has(.rc-hero) .masc.full{color:var(--brand)}
+body:has(.hm-pick) footer{display:none}
+@media (max-height:620px){#hmOther{display:none}.hm-h{font-size:28px;margin:2px 0 10px}.hm-seg{margin-bottom:10px}.hm-pick .hm-hc-t{padding-top:10px}.hm-pick .hm-hc-t b{font-size:21px}}
+.hm-links{display:flex;justify-content:center;gap:8px;margin-top:4px}
+.hm-links .hm-other{margin:0;padding:0 12px;flex:0 1 auto}
+@media (max-height:620px){header.top{min-height:44px!important;padding:0!important}.wmark{padding:8px 0}.masc{width:44px;height:44px}.masc svg{width:34px;height:31px}}
+body:has(.vf) .wmark{display:none}
+body:has(.vf) header.top:not(:has(.hback)){min-height:0!important}
+body:has(.vf) header.top:not(:has(.hback)) .masc{position:absolute;right:0;top:4px;z-index:5}
+body:has(.vf) header.top{position:relative}

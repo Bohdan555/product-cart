@@ -42,8 +42,8 @@ def test_scan_save_and_menu_uses_home_food(tmp_path):
         m = c.get("/menu").text
         assert "✓ є вдома: стегно куряче, картопля" in m and 'data-home="' in c.get("/buy").text
         # страва, що доїдає стегна й картоплю, потрапила в меню (яка саме — залежить від тижня)
-        assert any(t in m for t in ("Курячі стегна з картоплею", "Курячий суп з локшиною", "Курка, запечена з овочами",
-                                    "Курячий суп з овочами й рисом"))
+        from productcart import menu as _menu
+        assert any(r.title in m for r in _menu.RECIPES if "chicken_thigh" in r.ingredients)
         page = c.get("/fridge").text
         assert 'data-key="potato"' in page and 'data-other="Кетчуп"' in page and "bogus" not in page
 

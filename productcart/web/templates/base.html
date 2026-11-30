@@ -3,8 +3,8 @@
 <title>{% block title %}Кошик з акцій{% endblock %}</title>
 <link rel="stylesheet" href="/static/style.css?v={{ css_v }}">
 <link rel="manifest" href="/manifest.webmanifest?v={{ icon_v }}">
-<meta name="theme-color" content="#f6f3ee" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0e0e0f" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#F4F2EE" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121212" media="(prefers-color-scheme: dark)">
 <link rel="icon" type="image/svg+xml" href="/static/icons/icon.svg?v={{ icon_v }}">
 <link rel="icon" type="image/png" sizes="32x32" href="/static/icons/favicon-32.png?v={{ icon_v }}">
 <link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png?v={{ icon_v }}">
@@ -65,7 +65,7 @@ window.swipe = function (root, o) {
   function lean(c, k) { if (c) c.style.setProperty('--sx', k); var b = btns(); if (b) b.style.setProperty('--sx', k); }
   // кнопки лежать на фото — під час тягання їдуть разом із карткою (обертаємо навколо центру картки)
   function carry(c, tf) {
-    var b = btns(); if (!b) return;
+    var b = btns(); if (!b || o.still) return;            // o.still — кнопки-рядок під карткою не їдуть за нею
     if (!tf) { b.style.transform = ''; b.style.transformOrigin = ''; b.style.transition = ''; return; }
     if (!b.style.transformOrigin) {
       var cr = c.getBoundingClientRect(), br = b.getBoundingClientRect();
@@ -299,7 +299,17 @@ document.addEventListener('turbo:before-prefetch', function (e) {
 </head><body class="tabbed{% if user %} authed{% endif %}"><div class="wrap{% block wrapcls %}{% endblock %}">
 <header class="top">
   {% block hback %}{% if back_url %}<a class="td-back hback" href="{{ back_url }}" aria-label="Назад">←</a>{% endif %}{% endblock %}
-  <a class="logo" href="/"><img src="/static/icons/icon.svg?v={{ icon_v }}" width="30" height="30" alt=""><span class="logo-t">Кошик з акцій</span></a>{% block htail %}{% endblock %}
+  <a class="logo" href="/"><img src="/static/icons/icon.svg?v={{ icon_v }}" width="30" height="30" alt=""><span class="logo-t">Кошик з акцій</span></a>
+  <a class="wmark" href="/" aria-label="Кошик з акцій — головна">КОШИК</a>{% block htail %}{% endblock %}
+  {# персонаж-кошик: порожній — сірий і сумний, є продукти — помаранчевий і веселий (setCartCount перемикає .full) #}
+  <a class="masc{% if cart_n %} full{% endif %}" href="/buy" aria-label="Кошик{% if cart_n %}: {{ cart_n }}{% endif %}">
+    <svg viewBox="0 0 48 44" aria-hidden="true"><path class="m-h" d="M14 15c0-6 4.5-10 10-10s10 4 10 10" fill="none" stroke-width="2.4" stroke-linecap="round"/>
+      <path class="m-b" d="M5 15h38l-4 22a4 4 0 0 1-4 3H13a4 4 0 0 1-4-3z" stroke-width="2.4" stroke-linejoin="round"/>
+      <circle class="m-e" cx="18" cy="24" r="2"/><circle class="m-e" cx="30" cy="24" r="2"/>
+      <path class="m-sad" d="M18 33c3-3 9-3 12 0" fill="none" stroke-width="2.2" stroke-linecap="round"/>
+      <path class="m-joy" d="M17 30c3 4.5 11 4.5 14 0z" stroke-linejoin="round"/></svg>
+    <b class="cartN" {% if not cart_n %}hidden{% endif %}>{{ (cart_n if cart_n < 100 else '99+') if cart_n else '' }}</b>
+  </a>
   {% if user %}
   <nav class="top">
     <a class="tabbed" href="/">Готуємо</a>
@@ -327,6 +337,7 @@ document.addEventListener('turbo:before-prefetch', function (e) {
 </nav></div><script>
 window.setCartCount = function (n) {   // цифра на значку кошика (шапка й нижня панель)
   document.querySelectorAll('.cartN').forEach(function (b) { b.textContent = n > 99 ? '99+' : n; b.hidden = !n; });
+  document.querySelectorAll('.masc').forEach(function (m) { m.classList.toggle('full', !!n); });
 };
 // Значок «Кошика» = скільки продуктів зі списку тижня ще купуємо (галочки); рахує сторінка кошика й тижня
 try { var ln = localStorage.getItem('list-n'); if (ln !== null) window.setCartCount(+ln); } catch (e) {}

@@ -149,8 +149,8 @@
 <section id="list" class="mlist ct">
   {% set nbuy = m.promo_lines|length + m.other_lines|length + m.extras|length %}
   <div class="ct-top"><h1 class="ct-h">Кошик</h1><button type="button" class="ct-clear" id="ctClear">Очистити</button></div>
-  <p class="ct-sum"><span id="ctN" data-all="{{ nbuy }}">{{ nbuy }} {{ plural(nbuy, 'продукт', 'продукти', 'продуктів') }}</span>
-    <span><b id="ctTot" data-v="{{ m.total|round(2) }}">≈ {{ uah(m.total|round) }}</b>{% if m.saving >= 1 %} · <em id="ctSave" data-v="{{ m.saving|round(2) }}">−{{ uah(m.saving|round) }}</em>{% endif %}{% if is_demo %} · <a class="demo" href="{{ '/register' if guest else '/silpo' }}">демо</a>{% endif %}</span></p>
+  <div class="ct-sum"><span class="ct-sl"><b id="ctTot" data-v="{{ m.total|round(2) }}">≈ {{ uah(m.total|round) }}</b><span id="ctN" data-all="{{ nbuy }}">{{ nbuy }} {{ plural(nbuy, 'продукт', 'продукти', 'продуктів') }}</span></span>
+    <span class="ct-sr">{% if m.saving >= 1 %}<em id="ctSave" data-v="{{ m.saving|round(2) }}">−{{ uah(m.saving|round) }}</em><small>економія на акціях</small>{% endif %}{% if is_demo %}<a class="demo" href="{{ '/register' if guest else '/silpo' }}">демо-ціни</a>{% endif %}</span></div>
   <p class="ct-hint">Зніміть галочку з того, що вже є вдома</p>
   <div class="ct-list" data-key="skip:{{ m.ids|join(',') }}:{{ m.people }}">
   {% for cat, rows in aisles %}{% for l, promo in rows %}{% set disc = promo and l.regular > l.cost %}

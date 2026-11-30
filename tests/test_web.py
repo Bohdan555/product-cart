@@ -855,7 +855,7 @@ def test_near_stores_gps_and_ip(client):
     assert far["stores"] == []
     assert client.get("/near", params={"lat": 999, "lon": 0}).status_code == 400
     home = client.get("/", headers=ip).text
-    assert 'id="hmLoc"' not in home and "Підібрати страву" in home     # головна — одна дія; магазин обирають у меню
+    assert 'id="hmLoc"' not in home and 'id="hmPick"' in home     # головна — одна колода страв; магазин обирають у меню
 
 
 
@@ -1194,11 +1194,11 @@ def test_menu_swap_back_restores_previous(client):
 def test_home_recommends_dish_once_tastes_known(client):
     token = register(client)
     home = client.get("/").text
-    assert "Сьогодні радимо" not in home and "Підібрати страву" in home       # смаків ще не знаємо — щоденне фото
+    assert "Сьогодні радимо" not in home and 'id="hmPick"' in home       # смаків ще не знаємо — щоденна страва, без «радимо»
     client.post("/tastes", data={"csrf": token, "like": ["chicken", "potato"], "no": ["fish"]})
     home = client.get("/").text
     rid = re.search(r'href="/today/dish/([\w-]+)\?meal=', home)
-    assert "Сьогодні радимо" in home and rid and 'href="/today">' in home
+    assert "Сьогодні радимо" in home and rid and 'href="/today">' in home and "Що готуємо?" in home
     assert client.get("/").text == home or rid.group(1) in client.get("/").text        # протягом дня — та сама страва
 
 
