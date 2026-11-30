@@ -152,7 +152,8 @@ class Database:
 
     def executescript(self, script: str) -> None:
         if not self.is_pg:
-            self._conn.executescript(script)
+            with _SQLITE_LOCK:
+                self._conn.executescript(script)
             return
         body = "\n".join(line for line in script.splitlines() if not line.strip().startswith("--"))
         for stmt in body.split(";"):
@@ -172,7 +173,11 @@ class Database:
 
     def _execute(self, sql: str, params: tuple | list = ()):
         if not self.is_pg:
-            return self._conn.execute(sql, params)
+            # одне з'єднання SQLite на всі потоки: запит і читання рядків — разом під замком,
+            # інакше одночасні запити (сторінка + фонова перевірка) зрідка плутають рядки
+            with _SQLITE_LOCK:
+                cur = self._conn.execute(sql, params)
+                return _Rows(cur.fetchall() if cur.description else [])
         import psycopg
 
         q = sql.replace("?", "%s")
@@ -182,6 +187,28 @@ class Database:
             # serverless: з'єднання могло закритися між викликами — відкриваємо знову один раз
             self._open()
             return self._conn.execute(q, params)
+
+
+_SQLITE_LOCK = __import__("threading").RLock()
+
+
+class _Rows:
+    """Готові рядки SQLite (прочитані одразу під замком) з тим самим інтерфейсом, що й курсор."""
+    def __init__(self, rows):
+        self._rows, self._i = rows, 0
+
+    def fetchone(self):
+        if self._i >= len(self._rows):
+            return None
+        self._i += 1
+        return self._rows[self._i - 1]
+
+    def fetchall(self):
+        out, self._i = self._rows[self._i:], len(self._rows)
+        return out
+
+    def __iter__(self):
+        return iter(self.fetchall())
 
 
 def connect(target: str | Path | None = None) -> Database:

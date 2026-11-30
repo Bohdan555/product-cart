@@ -104,7 +104,14 @@ def ph_size(url: str, w: int, h: int) -> str:
     """Фото Unsplash потрібного розміру й форми (висока картка — вертикальне фото, щоб не розтягувалось і не мило)."""
     if not url or "images.unsplash.com" not in url:
         return url
-    return re.sub(r"([?&])w=\d+&h=\d+", rf"\g<1>w={w}&h={h}", url).replace("&q=70", "&q=78")
+    return re.sub(r"([?&])w=\d+&h=\d+", rf"\g<1>w={w}&h={h}", url).replace("&q=70", "&q=72")
+
+
+def ph_set(url: str, sizes: list) -> str:
+    """srcset для Unsplash: телефон сам бере потрібний розмір (на 2× екрані — менший файл)."""
+    if not url or "images.unsplash.com" not in url:
+        return ""
+    return ", ".join(f"{ph_size(url, w, h)} {w}w" for w, h in sizes)
 
 
 def create_app(db_path: str | None = None, app_secret: str | None = None, base_url: str | None = None, push_sender=None,
@@ -241,6 +248,7 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
     tpl.env.globals.update(watch_word=watch_word, ic=icons.ic)
     tpl.env.globals.update(kcal=menu.kcal_per_portion)
     tpl.env.filters["ph"] = ph_size
+    tpl.env.filters["phset"] = ph_set
     tpl.env.globals.update(click_url=lambda o: analytics.click_url(app_secret, o), visual=offer_visual, plural=plural,
                            name_visual=name_visual)
 

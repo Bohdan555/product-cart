@@ -30,6 +30,10 @@ self.addEventListener('activate', function (e) {
   }).then(function () { return self.clients.claim(); }));
 });
 
+var IMG = 'img-v1', MAX_IMG = 250;
+function trimImg(cache) {
+  cache.keys().then(function (keys) { if (keys.length > MAX_IMG) cache.delete(keys[0]).then(function () { trimImg(cache); }); });
+}
 function trim(cache) {
   cache.keys().then(function (keys) { if (keys.length > MAX_PAGES) cache.delete(keys[0]).then(function () { trim(cache); }); });
 }
@@ -38,6 +42,18 @@ self.addEventListener('fetch', function (e) {
   var req = e.request;
   if (req.method !== 'GET') return;
   var url = new URL(req.url);
+  if (url.hostname === 'images.unsplash.com') {          // фото страв: з кешу телефона, з мережі — лише перший раз
+    e.respondWith(caches.open(IMG).then(function (c) {
+      return c.match(req.url).then(function (hit) {
+        // запитуємо з CORS (Unsplash дозволяє): тоді відповідь не «непрозора» й займає в кеші свій реальний розмір
+        return hit || fetch(req.url, { mode: 'cors', credentials: 'omit' }).then(function (res) {
+          if (res.ok) { c.put(req.url, res.clone()).then(function () { trimImg(c); }); }
+          return res;
+        }).catch(function () { return fetch(req); });
+      });
+    }));
+    return;
+  }
   if (url.origin !== location.origin) return;
   if (url.pathname.indexOf('/static/') === 0) {
     e.respondWith(caches.match(req).then(function (hit) {

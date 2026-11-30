@@ -3,6 +3,7 @@
 <title>{% block title %}Кошик з акцій{% endblock %}</title>
 <link rel="stylesheet" href="/static/style.css?v={{ css_v }}">
 <link rel="manifest" href="/manifest.webmanifest?v={{ icon_v }}">
+<link rel="preconnect" href="https://images.unsplash.com" crossorigin><link rel="dns-prefetch" href="https://images.unsplash.com">
 <meta name="theme-color" content="#F4F2EE" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#121212" media="(prefers-color-scheme: dark)">
 <link rel="icon" type="image/svg+xml" href="/static/icons/icon.svg?v={{ icon_v }}">
@@ -112,6 +113,14 @@ document.addEventListener('click', function (e) {
 (function () {
   var K = 'morph', reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
   function clear(root) { (root || document).querySelectorAll('[style*="view-transition-name"]').forEach(function (e) { if (e.style.viewTransitionName === 'dish') e.style.viewTransitionName = ''; }); }
+  // фото рецепта починаємо вантажити ще на дотику до страви (поки відкривається сторінка, воно вже є)
+  function warm(img) {
+    if (!img) return; var u = img.currentSrc || img.src; if (!/images\.unsplash\.com/.test(u) || img._warm) return; img._warm = 1;
+    [[360, 480], [540, 720]].forEach(function (wh) { var i = new Image(); i.decoding = 'async'; i.src = u.replace(/([?&])w=\d+&h=\d+/, '$1w=' + wh[0] + '&h=' + wh[1]).replace('&q=78', '&q=72'); });
+  }
+  document.addEventListener('pointerdown', function (e) {
+    var c = e.target.closest && e.target.closest('.sw-card, .rx-c'); if (c) warm(c.querySelector('img'));
+  }, { passive: true, capture: true });
   window.morphFrom = function (el, id) {
     if (reduce || !el || !document.startViewTransition) return;
     clear(); el.style.viewTransitionName = 'dish';

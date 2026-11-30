@@ -1313,5 +1313,8 @@ def test_photo_size_filter_makes_tall_unsplash_photo():
     """Висока картка колоди — вертикальне фото потрібного розміру (не розтягнуте горизонтальне)."""
     from productcart.web.app import ph_size
     u = "https://images.unsplash.com/photo-1?ixid=x&w=720&h=540&fit=crop&crop=entropy&auto=format&q=70"
-    assert "w=900&h=1200" in ph_size(u, 900, 1200) and "q=78" in ph_size(u, 900, 1200)
+    assert "w=900&h=1200" in ph_size(u, 900, 1200) and "q=72" in ph_size(u, 900, 1200)
+    from productcart.web.app import ph_set
+    assert ph_set(u, [(360, 480), (540, 720)]).count("w=") == 2 and " 540w" in ph_set(u, [(360, 480), (540, 720)])
+    assert ph_set("/static/x.png", [(360, 480)]) == ""
     assert ph_size("/static/x.png", 900, 1200) == "/static/x.png"
