@@ -114,7 +114,7 @@ window.swipe = function (root, o) {
   }
   function paint() {
     s.raf = 0; var c = s.c, d = s.dx, up = 0;
-    if (s.axis === 'x' && d > 0 && o.back && !o.back(c)) d *= .25;
+    if (s.axis === 'x' && d > 0 && o.back && !o.back(c)) { var W = c.offsetWidth || 320; d = d * W * .55 / (W + .55 * d); }   // гумове опирання: що далі, то туже
     if (s.axis === 'y') { up = Math.min(0, s.dy); d = 0; }
     else up = s.dy * .3;                                    // картка трохи йде й за пальцем угору-вниз — як справжня
     c.style.transform = 'translate(' + d + 'px,' + up + 'px) rotate(' + (d / 18 * s.k) + 'deg)';   // взяли за низ — нахил у інший бік
@@ -123,9 +123,11 @@ window.swipe = function (root, o) {
     lean(c, Math.max(-1, Math.min(1, d / 110)).toFixed(3));
     if (o.move) o.move(c, d, up);
   }
-  function reset(c) {
+  function reset(c, s0) {
     root.classList.remove('sw-dragging'); root.style.setProperty('--swp', 0);
-    c.style.transition = 'transform .5s cubic-bezier(.34,1.4,.64,1),opacity .22s ease';   // повертається пружно
+    var flick = s0 && Math.abs(s0.vx) > .3;
+    c.style.transition = flick ? 'transform .5s cubic-bezier(.34,1.35,.64,1),opacity .22s ease'      // кинули назад — легкий відскок
+                               : 'transform .38s cubic-bezier(.2,.9,.25,1),opacity .22s ease';     // відпустили — плавно, без відскоку
     setTimeout(function () { if (!c.classList.contains('drag')) c.style.transition = ''; }, 520);
     c.classList.remove('drag'); c.style.transform = ''; lean(c, 0); if (o.move) o.move(c, 0, 0);
     var b = btns(); if (b) { b.style.transition = 'transform .25s cubic-bezier(.2,.8,.2,1)'; b.style.transform = ''; setTimeout(function () { carry(c, ''); }, 260); }
@@ -152,8 +154,12 @@ window.swipe = function (root, o) {
     if (!e.isPrimary || e.button > 0) return;
     var c = o.card(e.target); if (!c) { s = null; return; }
     fx(c);
-    var cr = c.getBoundingClientRect();
-    s = { c: c, k: e.clientY - cr.top > cr.height * .6 ? -1 : 1, id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0, axis: null, vx: 0, vy: 0, lx: e.clientX, ly: e.clientY, lt: e.timeStamp, t0: e.timeStamp, raf: 0 };
+    var cr = c.getBoundingClientRect(), mx = 0, my = 0;
+    try { var m = new DOMMatrixReadOnly(getComputedStyle(c).transform); mx = m.m41; my = m.m42; } catch (err) {}
+    if (Math.abs(mx) > 2) {            // картка ще повертається на місце — «ловимо» її там, де вона зараз на екрані, без стрибка
+      c.style.transition = 'none'; c.style.transform = 'translate(' + mx + 'px,' + my + 'px)';
+    } else { mx = 0; my = 0; }
+    s = { c: c, caught: Math.abs(mx) > 2, k: e.clientY - cr.top > cr.height * .6 ? -1 : 1, id: e.pointerId, x: e.clientX - mx, y: e.clientY - my / .3, dx: 0, dy: 0, axis: null, vx: 0, vy: 0, lx: e.clientX, ly: e.clientY, lt: e.timeStamp, t0: e.timeStamp, raf: 0, x0: e.clientX, y0: e.clientY };
   });
   root.addEventListener('pointermove', function (e) {
     if (!s || e.pointerId !== s.id) return;
@@ -162,8 +168,8 @@ window.swipe = function (root, o) {
     s.vx = .6 * (e.clientX - s.lx) / dt + .4 * s.vx; s.vy = .6 * (e.clientY - s.ly) / dt + .4 * s.vy;
     s.lx = e.clientX; s.ly = e.clientY; s.lt = e.timeStamp;
     if (!s.axis) {
-      var ax = Math.abs(s.dx), ay = Math.abs(s.dy); if (ax < 10 && ay < 10) return;
-      s.axis = ax >= ay ? 'x' : (o.up && s.dy < 0 ? 'y' : 'no');
+      var ax = Math.abs(e.clientX - s.x0), ay = Math.abs(e.clientY - s.y0), th = s.caught ? 2 : 10; if (ax < th && ay < th) return;
+      s.axis = s.caught || ax >= ay ? 'x' : (o.up && e.clientY < s.y0 ? 'y' : 'no');      // підхоплену на льоту — далі тягнемо вбік
       if (s.axis === 'no') { s = null; return; }          // вертикальний рух — це прокрутка сторінки
       s.c.classList.add('drag'); s.c.style.transition = ''; root.classList.add('sw-dragging'); try { s.c.setPointerCapture(e.pointerId); } catch (err) {}
       if (o.start) o.start(s.c);
@@ -174,18 +180,20 @@ window.swipe = function (root, o) {
   root.addEventListener('pointerup', function (e) {
     if (!s || e.pointerId !== s.id) return; var t = s; s = null;
     if (t.raf) cancelAnimationFrame(t.raf);
-    if (!t.axis) { if (o.tap) o.tap(t.c, e); return; }
+    if (!t.axis) { if (t.caught) { reset(t.c); return; } if (o.tap) o.tap(t.c, e); return; }   // зупинили картку на льоту — не відкриваємо, а повертаємо
     lastDrag = Date.now();
-    var w = t.c.offsetWidth || 320, far = Math.min(110, w * .28), dir = null, quick = e.timeStamp - t.t0 < 260;   // короткий змах рахуємо й за часом
+    if (e.timeStamp - t.lt > 90) { t.vx = 0; t.vy = 0; }     // палець зупинився перед відпусканням — кидка немає
+    // куди картка «долетіла б» за інерцією (формула Apple: v·d/(1−d), d = 0.998) — і рішення за цією точкою
+    var w = t.c.offsetWidth || 320, far = Math.min(110, w * .28), dir = null, P = .998 / (1 - .998);
+    var px = t.dx + t.vx * P, py = t.dy + t.vy * P;
     if (t.axis === 'x') {
-      var fl = Math.abs(t.dx) > 30 && (Math.abs(t.vx) > .4 || quick);
-      if (t.dx < 0 && (t.dx < -far || fl && t.vx < 0)) dir = 'l';
-      else if (t.dx > 0 && (t.dx > far || fl && t.vx > 0) && (!o.back || o.back(t.c))) dir = 'r';
-    } else if (t.dy < -far || t.dy < -30 && (t.vy < -.4 || quick)) dir = 'u';
-    if (dir) { t.c.classList.remove('drag'); go(t.c, dir, t); } else reset(t.c);
+      if (t.dx < -20 && (t.dx < -far || px < -w * .6)) dir = 'l';
+      else if (t.dx > 20 && (t.dx > far || px > w * .6) && (!o.back || o.back(t.c))) dir = 'r';
+    } else if (t.dy < -20 && (t.dy < -far || py < -w * .6)) dir = 'u';
+    if (dir) { t.c.classList.remove('drag'); go(t.c, dir, t); } else reset(t.c, t);
   });
   root.addEventListener('pointercancel', function (e) {
-    if (!s || e.pointerId !== s.id) return; var t = s; s = null; if (t.raf) cancelAnimationFrame(t.raf); if (t.axis) reset(t.c);
+    if (!s || e.pointerId !== s.id) return; var t = s; s = null; if (t.raf) cancelAnimationFrame(t.raf); if (t.axis || t.caught) reset(t.c);
   });
   root.addEventListener('click', function (e) {          // після свайпу «клік» не відкриває рецепт
     if (Date.now() - lastDrag < 400) { e.preventDefault(); e.stopImmediatePropagation(); }

@@ -2838,3 +2838,17 @@ body:has(.pf) footer{display:none}
 .ts-top{gap:10px;align-items:center}
 .ts-top .sw-h1{white-space:nowrap;font-size:clamp(24px,7.6vw,34px);min-width:0}
 .ts-skip.on{padding:0 14px;min-height:36px;flex:none}
+/* ---------- За навиком Apple Design ---------- */
+/* Відгук на дотик — одразу, на натисканні (а не після відпускання); без затримки подвійного дотику */
+a,button,label,summary,[role=button],input[type=checkbox],input[type=radio]{touch-action:manipulation}
+:where(.btn,.hx-go,.cm-open,.rx-bm,.rp-plus,.rp-bm,.ts-skip,.pf-step button,.pf-fill,.sw-cap button,.rv-b,.td-cart,.hback,.td-back):active{transform:scale(.96);transition:transform .1s ease-out}
+:where(.rx-ph,.rx-c>a,.hx-seg button,.pf-seg span):active{transform:scale(.98);transition:transform .1s ease-out}
+@media (prefers-reduced-motion:reduce){:where(.btn,.hx-go,.cm-open,.rx-bm,.rp-plus,.rp-bm,.ts-skip,.pf-step button,.pf-fill,.sw-cap button,.rv-b,.td-cart,.hback,.td-back,.rx-ph,.rx-c>a,.hx-seg button,.pf-seg span):active{transform:none;opacity:.7}}
+/* «Підвищити контраст» (iPhone → Доступність): суцільні поверхні з чіткою межею замість скла й напівтонів */
+@media (prefers-contrast:more){
+  :root{--muted:#4A4844;--line:rgba(0,0,0,.35)}
+  .dock nav,.sw-cap,.sw-cap .sw-seg,.td-back,.hback,.consent-bar,.ui-toast{background:var(--card)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;border:1.5px solid var(--ink)}
+  .pf-grp,.rx-c,.rp-ings li,.sw-card,.hx-seg,.pf-seg{outline:1.5px solid var(--line)}
+  .pf-sw{outline:1.5px solid var(--ink)}
+}
+@media (prefers-contrast:more) and (prefers-color-scheme:dark){:root:not([data-theme=light]){--muted:#C9C6BF;--line:rgba(255,255,255,.4)}}

@@ -48,5 +48,21 @@ const OUT = process.argv[3] || require('os').tmpdir();
   qa.check('колода: відпустив біля місця — картка пружно повернулась', (await p.$eval(top, e => e.style.transform)) === '');
   await qa.swipe(p, top, -170); await p.waitForTimeout(700);
   qa.check('колода: після відльоту наступна картка — звичайного розміру', (await p.$eval(top, e => e.getBoundingClientRect().width)) >= bb.width - 2);
+  // за навиком Apple: «підхопити» картку, поки вона повертається, — без стрибка; рішення за інерцією кидка
+  const T = (type, x, y) => p.cdp.send('Input.dispatchTouchEvent', {type, touchPoints: type === 'touchEnd' ? [] : [{x, y}]});
+  const tx = () => p.$eval(top, e => new DOMMatrixReadOnly(getComputedStyle(e).transform).m41);
+  const b2 = await (await p.$(top)).boundingBox(), X = b2.x + b2.width / 2, Y = b2.y + b2.height * .4;
+  const id0 = await p.$eval(top, e => e.dataset.dish);
+  await T('touchStart', X, Y); for (let i = 1; i <= 8; i++) { await T('touchMove', X + 10 * i, Y); await p.waitForTimeout(40); }
+  await p.waitForTimeout(150); await T('touchEnd'); await p.waitForTimeout(60);
+  const mid = await tx(); await T('touchStart', X + 40, Y); await p.waitForTimeout(30); const caught = await tx();
+  qa.check('колода: картку можна підхопити на льоту — без стрибка', mid > 5 && Math.abs(caught - mid) < 25, mid.toFixed(0) + ' → ' + caught.toFixed(0));
+  await T('touchEnd'); await p.waitForTimeout(700);
+  qa.check('колода: підхоплену й відпущену — повертається, а не відкривається', (await p.$eval(top, e => e.dataset.dish)) === id0 && /\/today\/dishes/.test(p.url()));
+  await T('touchStart', X, Y); for (let i = 1; i <= 4; i++) { await T('touchMove', X - 14 * i, Y); await p.waitForTimeout(16); } await T('touchEnd'); await p.waitForTimeout(700);
+  qa.check('колода: короткий швидкий змах (56 px) — відкидає за інерцією', (await p.$eval(top, e => e.dataset.dish)) !== id0);
+  const id1 = await p.$eval(top, e => e.dataset.dish);
+  await T('touchStart', X, Y); for (let i = 1; i <= 8; i++) { await T('touchMove', X - 10 * i, Y); await p.waitForTimeout(40); } await p.waitForTimeout(250); await T('touchEnd'); await p.waitForTimeout(700);
+  qa.check('колода: повільно потягнув на 80 px і зупинився — картка повертається', (await p.$eval(top, e => e.dataset.dish)) === id1);
   await qa.done();
 })();
