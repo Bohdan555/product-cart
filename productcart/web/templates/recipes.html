@@ -44,7 +44,7 @@
     </section>
     {% if queue %}
     <section class="rx-sec">
-      <div class="rx-sh"><h2>На черзі</h2><a href="/menu">Тиждень ›</a></div>
+      <div class="rx-sh"><h2>На черзі</h2>{% if queue|length > 2 %}<a href="/cook">Усі ›</a>{% endif %}</div>
       <div class="rx-row">{% for day, r in queue %}{{ card(r, day) }}{% endfor %}</div>
     </section>
     {% endif %}

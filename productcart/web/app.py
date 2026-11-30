@@ -2120,8 +2120,9 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
                 pool = [r for r in pool if ql in r.title.lower()
                         or any(ql in menu.INGREDIENTS[k][0].lower() for k in r.ingredients if k in menu.INGREDIENTS)]
             results = top(pool, 200) if f not in ("fav", "mine") else pool
-        days = list(p.menu_days or range(len(p.menu)))
-        queue = [(DAY_FULL.get(menu.DAYS[d], "") if d < 7 else "", by[i]) for d, i in zip(days, p.menu) if i in by]
+        # «На черзі» — лише те, що людина сама обрала («Готую» в колоді чи замовлення тижня), ще не приготоване.
+        # Меню тижня, яке сайт склав сам, сюди не потрапляє.
+        queue = [("Сьогодні" if x["c"].get("src") == "today" else "На тиждень", x["recipe"]) for x in cooking_items(p)]
         rows = [("Швидко — до 20 хв", "fast", top([r for r in ok if r.minutes <= 20])),
                 ("Сніданки", "breakfast", top([r for r in ok if "breakfast" in r.meals])),
                 ("Обід і вечеря", "dinner", top([r for r in ok if "dinner" in r.meals])),

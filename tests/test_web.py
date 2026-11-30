@@ -1302,8 +1302,11 @@ def test_recipes_page_rows_search_and_bookmark(client):
     assert 'class="rx-grid"' in found and found.count('class="rx-c"') >= 3
     assert 'class="rx-grid"' in client.get("/recipes", params={"f": "fast"}).text
     assert "Нічого не знайшли" in client.get("/recipes", params={"q": "zzzzz"}).text
-    client.get("/menu")                                                     # меню тижня → «На черзі» по днях
-    assert "На черзі" in client.get("/recipes").text and "Понеділок" in client.get("/recipes").text
+    client.get("/menu")                                                     # сайт сам склав меню тижня — це ще не вибір людини
+    assert "На черзі" not in client.get("/recipes").text
+    client.post("/today/cooked", data={"csrf": token, "id": "borscht", "n": "2"})   # «Готую» — тепер на черзі
+    page = client.get("/recipes").text
+    assert "На черзі" in page and "Сьогодні" in page and 'data-id="borscht"' in page
 
 
 def test_photo_size_filter_makes_tall_unsplash_photo():
