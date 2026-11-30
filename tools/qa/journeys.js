@@ -11,6 +11,7 @@ const qa = require('./lib').make('journeys');
   for (const [h, t, m] of [[8, 'Що на сніданок?', 'breakfast'], [13, 'Що на обід?', 'dinner'], [19, 'Що на вечерю?', 'dinner'], [2, 'Чим перекусити?', 'dinner']]) {
     await p.goto(qa.U + '/?h=' + h); await p.waitForTimeout(300);
     qa.check('головна о ' + h + ':00: «' + t + '»', (await p.$eval('#hxH', e => e.textContent)) === t, await p.$eval('#hxH', e => e.textContent));
+    qa.check('головна о ' + h + ':00: видно одну заставку', (await p.$$eval('.hx-line', l => l.filter(e => getComputedStyle(e).display !== 'none').length)) === 1);
     await p.click('[data-k=what] [data-v=new]'); await p.waitForTimeout(100);
     qa.check('головна о ' + h + ':00: «Щось новеньке» → ' + m, (await p.$eval('#hxGo', e => e.getAttribute('href'))).includes('meal=' + m));
     await p.click('[data-k=what] [data-v=home]');

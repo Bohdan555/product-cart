@@ -1,0 +1,24 @@
+{# Заставки головної за часом доби (тонкі лінійні малюнки, обрав власник): ранок · обід · вечір · ніч.
+   Показується та, що збігається з .hx[data-t]; помаранчеве — сонце/місяць, сіре — пара. #}
+<div class="hx-scene" aria-hidden="true">
+  <svg class="hx-line" data-s="morning" viewBox="0 0 200 140">
+    <path class="ac" d="M130 54a26 26 0 0 0-52 0"/><path d="M30 54h140"/>
+    <path d="M70 78h60v20a20 20 0 0 1-20 20H90a20 20 0 0 1-20-20z"/><path d="M130 84h6a9 9 0 0 1 0 18h-8"/><path d="M58 124h84"/>
+    <path class="st" d="M88 70c-4-5 4-8 0-13M100 70c-4-5 4-8 0-13M112 70c-4-5 4-8 0-13"/>
+  </svg>
+  <svg class="hx-line" data-s="day" viewBox="0 0 200 140">
+    <circle class="ac" cx="100" cy="30" r="13"/><path class="ac" d="M100 8v-4M100 56v-4M78 30h-4M126 30h-4M85 15l-3-3M118 48l-3-3M115 15l3-3M82 48l3-3"/>
+    <path d="M48 84h104a52 34 0 0 1-104 0z"/><path d="M80 118h40"/>
+    <path class="st" d="M86 76c-4-5 4-8 0-13M100 76c-4-5 4-8 0-13M114 76c-4-5 4-8 0-13"/>
+  </svg>
+  <svg class="hx-line" data-s="evening" viewBox="0 0 200 140">
+    <path class="ac" d="M126 44a26 26 0 0 0-52 0"/><path d="M24 44h152"/>
+    <ellipse cx="100" cy="96" rx="44" ry="16"/><ellipse cx="100" cy="94" rx="28" ry="9"/>
+    <path d="M40 78v36M34 78v10a6 6 0 0 0 12 0V78"/><path d="M160 78c-6 8-6 22 0 28v8"/>
+  </svg>
+  <svg class="hx-line" data-s="night" viewBox="0 0 200 140">
+    <path class="ac" d="M116 22a24 24 0 1 0 22 32a19 19 0 1 1-22-32z"/>
+    <path class="sr" d="M56 30v8M52 34h8M160 76v6M157 79h6M44 70v5M41.5 72.5h5"/>
+    <path d="M78 92h44v14a14 14 0 0 1-14 14H92a14 14 0 0 1-14-14z"/><path d="M122 97h4a7 7 0 0 1 0 14h-5"/>
+  </svg>
+</div>
