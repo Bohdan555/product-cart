@@ -9,7 +9,7 @@
 | Рецепти | `/recipes` | `recipes.html` | `recipes_page()`: добірки рядками, пошук і фільтри сіткою, «капсульні» фото, закладка → `/menu/like` |
 | «Що є вдома» (голос) | `/today` | `today.html`, `_say.html` | розпізнавання мови, звук → продукти |
 | Колода страв | `/today/dishes` | `today_dishes.html` | свайп ← не моє (`/dish/snooze`) / → готую |
-| Рецепт | `/today/dish/{id}` | `today_dish.html`, `_cookmode.html`, `_vote.html` | перемикач «Продукти / Рецепт» (`.rc-seg`), нижня панель `.rc-act`, покроковий режим, `/today/cart` → «Сільпо» |
+| Рецепт | `/today/dish/{id}`, `/cook/{id}` | `today_dish.html`, `cook_recipe.html`, макроси `_rp.html`, `_cookmode.html` | дизайн «КОШИК»: шапка `rp.head` (закладка, «+ порція» → `n+1`), `rp.tabs` «Продукти / Рецепт», `rp.steps` 01…, липка `.rp-act` «Готувати», `rp.rate` оцінка кошиками; `/today/cart` → «Сільпо» (`.rp-cart`) |
 | Тиждень | `/menu` (`/week` → сюди) | `menu.html` (view=week) | дні, свайп по страві → `/menu/swap` |
 | Кошик (наш список) | `/buy` | `menu.html` (view=buy) | галочки, «Очистити» (`skip:` у localStorage), «Замовити» → `/menu/silpo-cart` |
 | Кошик «Сільпо» | `/silpo/cart` | `silpo_cart.html`, `cart.html` | перегляд/зміна/очищення; `cart.html` — підтвердження й результат замовлення |
