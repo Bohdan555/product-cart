@@ -60,6 +60,13 @@ const qa = require('./lib').make('journeys');
   await qa.visit(p, '/menu');
   await ok('тиждень: картка дня', '.eat-row:not([hidden]) .wk-card');
   qa.check('тиждень: капсулу не перекриває «Що купити»', !(await qa.covered(p, '#wkBtns .sw-seg.r')), await qa.covered(p, '#wkBtns .sw-seg.r'));
+  for (let d = 0; d < 7; d++) {          // страва без фото: емодзі не налазить на назву й ціну
+    if (!(await p.$(`#wkDays [data-day="${d}"]`))) break;
+    await p.click(`#wkDays [data-day="${d}"]`); await p.waitForTimeout(150);
+    const r = await p.evaluate(() => { const c = document.querySelector('.eat-row:not([hidden]) .wk-card'), e = c && c.querySelector('.eat-em'); if (!e) return null;
+      const rg = document.createRange(); rg.selectNodeContents(e); return {em: Math.round(rg.getBoundingClientRect().bottom), t: Math.round(c.querySelector('.eat-t').getBoundingClientRect().top)}; });
+    if (r) qa.check(`тиждень, день ${d}: емодзі страви без фото не налазить на текст`, r.em <= r.t + 2, JSON.stringify(r));
+  }
   await p.click('#wkDays [data-day="2"]'); await p.waitForTimeout(300);
   qa.check('тиждень: день перемикається', await p.$eval('#d2', e => !e.hidden));
   await p.click('.wk-gear'); await p.waitForTimeout(300);
