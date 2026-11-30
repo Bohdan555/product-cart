@@ -759,7 +759,7 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
         nxt = request.query_params.get("next") or "/profile"
         if not nxt.startswith("/") or nxt.startswith("//"):
             nxt = "/profile"
-        return render(request, "tastes.html", u, cards=cards, next_url=nxt, back_url=nxt,
+        return render(request, "tastes.html", u, cards=cards, next_url=nxt, back_url=nxt, taste_n=taste_counts(p),
                       consent=load_profile(u["id"])[1] if u else False)
 
     def taste_words() -> dict:
@@ -887,7 +887,8 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
         if u:
             analytics.track(conn, u["id"], "tastes_saved", like=len(like), no=len(no), skip=len(skip))
             taste_log(u["id"], "card_like", like, "cards"); taste_log(u["id"], "card_no", no, "cards"); taste_log(u["id"], "card_skip", skip, "cards")
-        resp = JSONResponse({"ok": True, "likes": len(p.food_likes), "no": len(p.food_dislikes)})
+        tl, tn = taste_counts(p)                      # у картках, як у профілі (не в продуктах)
+        resp = JSONResponse({"ok": True, "likes": tl, "no": tn})
         if u:
             save_profile(u["id"], p, health)
             return resp

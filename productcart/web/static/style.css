@@ -2833,3 +2833,8 @@ body:has(.pf) footer{display:none}
 .pf-ri .ico,.pf-av .ico,.pf-fill .ico{--ic:transparent}
 .pf .pf-consent,.pf .pf-consent:has(input:checked){background:var(--card)!important;color:var(--ink)}
 .pf label.pf-row,.pf label.pf-row:has(input:checked){background:none}
+/* Анкета смаків: після першої відповіді «Пізніше» → капсула «Завершити» (зберегли все, що відповіли) */
+.ts-skip.on{background:var(--ink);color:var(--bg);border-radius:999px;padding:0 18px;min-height:40px;font-weight:600;font-size:15px}
+.ts-top{gap:10px;align-items:center}
+.ts-top .sw-h1{white-space:nowrap;font-size:clamp(24px,7.6vw,34px);min-width:0}
+.ts-skip.on{padding:0 14px;min-height:36px;flex:none}
