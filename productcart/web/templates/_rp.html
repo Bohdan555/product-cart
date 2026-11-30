@@ -7,7 +7,7 @@
   aria-label="{{ 'Прибрати з улюблених' if r.id in likes else 'Зберегти в улюблені' }}">{{ ic("bookmark") }}</button>
 <h1 class="rp-h">{{ r.title }}</h1>
 <p class="rp-meta"><span>{{ r.minutes }} хв</span>{% if kc %}<i aria-hidden="true">·</i><span>{{ kc }} ккал</span>{% endif %}<i aria-hidden="true">·</i><span>{{ people }} {{ plural(people, 'порція', 'порції', 'порцій') }}</span>{% if plus_href %}<a class="rp-plus" href="{{ plus_href }}" data-turbo-action="replace" aria-label="Більше порцій">{{ ic("plus") }}</a>{% endif %}</p>
-<div class="rp-ph"{% if r.id in photos %} data-tint=".rp"{% endif %}>{% if r.id in photos %}<img src="{{ photos[r.id]|ph(600, 800) }}" crossorigin="anonymous" alt="">{% else %}<span class="e" aria-hidden="true">{{ r.emoji }}</span>{% endif %}</div>
+<div class="rp-ph">{% if r.id in photos %}<img src="{{ photos[r.id]|ph(600, 800) }}" alt="">{% else %}<span class="e" aria-hidden="true">{{ r.emoji }}</span>{% endif %}</div>
 {% endmacro %}
 
 {% macro tabs() %}

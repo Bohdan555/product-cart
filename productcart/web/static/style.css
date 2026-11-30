@@ -2763,7 +2763,8 @@ body:has(.rp .rp-act) .dock{display:none}
 .sw-dragging .sw-card.next{transition:none}
 @media (prefers-reduced-motion:reduce){.sw-card.next{transform:translateY(12px) scale(.95)!important}}
 /* Фото страв — природні кольори (без «перефарбування» в помаранчевий), затемнення лише внизу під текстом */
-.td-ph img,.hm-hero-card img,.td-hero img,.eat-open img,.tile img,#menuroot .day .tile img,.phrow img,.rx-ph img,.rp-ph img{filter:saturate(1.05) contrast(1.02)!important}
+.td-ph img,.hm-hero-card img,.td-hero img,.eat-open img,.tile img,#menuroot .day .tile img,.phrow img{filter:saturate(1.05) contrast(1.02)!important}
+.rx-ph img,.rp-ph img{filter:none!important}
 .sw-card:not(.nophoto) .t,.sw-card:not(.nophoto) .td-need{text-shadow:0 1px 14px rgba(0,0,0,.5)}
 .sw-card .td-ph::after{background:linear-gradient(180deg,rgba(0,0,0,0) 48%,rgba(0,0,0,.18) 62%,rgba(0,0,0,.62) 82%,rgba(0,0,0,.78))}
 /* Колір страви (обрав власник, А+Б): низ картки перетікає в колір їжі (--dc), під карткою — сяйво цього кольору (--dg).
@@ -2771,12 +2772,7 @@ body:has(.rp .rp-act) .dock{display:none}
 .sw-deck .sw-card:not(.nophoto){background:rgb(var(--dc,34 34 34))}
 .sw-deck .sw-card .td-ph::after{background:linear-gradient(in oklab 180deg,rgb(var(--dc,0 0 0)/0) 44%,rgb(var(--dc,0 0 0)/.35) 58%,rgb(var(--dc,0 0 0)/.85) 76%,rgb(var(--dc,0 0 0)/.97))}
 .sw-deck .sw-card[style*=--dg]:not(.next){box-shadow:0 34px 70px -22px rgb(var(--dg,0 0 0)/.95),0 12px 36px -14px rgb(var(--dg,0 0 0)/.7)}
-/* Колір страви на рецептах: сяйво під фото-«пігулкою» й легкий кольоровий фон за фото рецепта (--dg ставить dishTint) */
-.rp-ph[style*="--dg"]{box-shadow:0 30px 60px -18px rgb(var(--dg)/.85),0 10px 26px -14px rgb(var(--dg)/.6);overflow:hidden}
-.rp{position:relative;isolation:isolate}
-.rp::before{content:"";position:absolute;left:50%;top:20px;width:150vw;height:460px;transform:translateX(-50%);z-index:-1;pointer-events:none;opacity:0;transition:opacity .6s ease;
-  background:radial-gradient(in oklab 50% 50% at 50% 50%,rgb(var(--dg,0 0 0)/.34),rgb(var(--dg,0 0 0)/.12) 42%,rgb(var(--dg,0 0 0)/0) 70%)}
-.rp[style*="--dg"]::before{opacity:1}
-:root[data-theme=dark] .rp::before{filter:brightness(.8)}
-@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .rp::before{filter:brightness(.8)}}
-.rx-ph[style*="--dg"]{box-shadow:0 16px 28px -14px rgb(var(--dg)/.85)}
+/* Фото-«пігулки» (рецепт, «Рецепти»): на iPhone Safari не обрізає фото з фільтром по заокругленню — маска й заокруглення на самому фото */
+.rx-ph,.rp-ph{-webkit-mask-image:-webkit-radial-gradient(#fff,#000);mask-image:radial-gradient(#fff,#000);transform:translateZ(0)}
+.rx-ph img,.rp-ph img{border-radius:inherit!important}
+.rp-ph::after{border-radius:inherit}
