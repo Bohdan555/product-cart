@@ -17,7 +17,7 @@ fs.mkdirSync(OUT, { recursive: true });
 const GUEST = ['/', '/today', '/today/dishes?have=eggs,cheese,pepper,onion&t=30&n=2&meal=dinner',
   '/today/dish/omelette?have=eggs,cheese,pepper,onion&t=30&n=2', '/menu/setup?step=3', '/menu', '/menu?view=buy',
   '/list', '/me', '/register', '/privacy', '/photos', '/offline'];
-const USER = ['/start', '/fridge', '/me', '/profile', '/dishes', '/notify', '/silpo', '/cook'];
+const USER = ['/start', '/fridge', '/me', '/profile', '/profile/diets', '/dishes', '/notify', '/silpo', '/cook'];
 const IGNORE_URL = /google-analytics|doubleclick|favicon\.ico$/;
 
 async function audit(page) {

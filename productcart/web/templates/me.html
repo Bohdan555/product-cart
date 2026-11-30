@@ -1,51 +1,46 @@
 {% extends "base.html" %}
 {% block title %}Профіль — Кошик з акцій{% endblock %}
 {% block body %}
-{% macro row(href, icon, title, sub, tail="") %}
-<a class="prow" href="{{ href }}"><span class="pico">{{ ic(icon) }}</span>
-  <span class="pt"><b>{{ title }}</b>{% if sub %}<small>{{ sub }}</small>{% endif %}</span>{{ tail or '<i class="chev" aria-hidden="true">›</i>'|safe }}</a>
-{% endmacro %}
-<div class="me-lite">
-<h1 class="xh">Профіль</h1>
+{% import "_pf.html" as pf with context %}
+{% set DIET_SHORT = {"no_gluten": "Без глютену", "no_lactose": "Без лактози", "vegetarian": "Вегетаріанське", "vegan": "Веганське",
+                      "no_pork": "Без свинини", "no_alcohol": "Без алкоголю", "no_sugar": "Без солодкого"} %}
+{% set ns = namespace(d=[], k=[]) %}{% for d in p.diets %}{% set ns.d = ns.d + [DIET_SHORT.get(d, d)] %}{% endfor %}
+{% for k in p.kitchen %}{% if k in kitchen %}{% set ns.k = ns.k + [kitchen[k]] %}{% endif %}{% endfor %}
+{% set kit_txt = (ns.k[0] ~ (", " ~ ns.k[1:]|join(", ")|lower if ns.k|length > 1 else "")) if ns.k else "Усе, що є" %}
+<div class="pf">
+<h1 class="pf-h">Профіль</h1>
 
 {% if user %}
-<p class="me-sub">{{ user.email }}</p>
+<div class="pf-id"><span class="pf-av" aria-hidden="true">{{ user.email[:1]|upper }}</span><span><b>{{ user.email.split('@')[0] }}</b><small>{{ user.email }}</small></span></div>
 {% else %}
-<section class="me-guest">
-  <p>Увійдіть — і ціни будуть з вашого «Сільпо»</p>
+<div class="pf-id"><span class="pf-av" aria-hidden="true">{{ ic("user") }}</span><span><b>Гість</b><small>Увійдіть — і ціни будуть з вашого «Сільпо»</small></span></div>
+<div class="pf-in">
   {% if google_on %}<a class="btn" href="/auth/google" data-turbo="false">Увійти через Google</a>{% endif %}
   <a class="btn{% if google_on %} alt{% endif %}" href="/register">{{ 'Увійти з email' if google_on else 'Увійти' }}</a>
-</section>
+</div>
 {% endif %}
 
-{% if request.query_params.get("saved") %}<div class="ok" style="margin-bottom:12px">Збережено ✓</div>{% endif %}
+{{ pf.gh("Харчування") }}
+<div class="pf-grp">
+  {{ pf.row("/tastes?next=/me", "taste", "Смаки", ("Смакує " ~ taste_n[0] ~ " · Не їм " ~ taste_n[1]) if (p.tastes_seen or p.food_likes or p.food_dislikes) else "Свайпнути продукти") }}
+  {{ pf.row("/profile" if user else "/register", "family", "Нас", p.household ~ " " ~ plural(p.household, 'людина', 'людини', 'людей')) }}
+  {{ pf.row("/profile" if user else "/register", "clock", "Час на страву", "до " ~ p.max_minutes ~ " хв") }}
+  {{ pf.row("/profile/diets" if user else "/register", "block", "Обмеження", ns.d|join(", ") if user and p.diets else "Немає") }}
+  {{ pf.row("/profile#kitchen" if user else "/register", "stove", "Кухня", kit_txt) }}
+</div>
 
-{% set DIET_SHORT = {"no_gluten": "без глютену", "no_lactose": "без лактози", "vegetarian": "вегетаріанське", "vegan": "веганське",
-                      "no_pork": "без свинини", "no_alcohol": "без алкоголю", "no_sugar": "без солодкого"} %}
-{% macro tile(href, icon, title, sub, cls="") %}<a class="me-tile{{ ' ' ~ cls if cls }}" href="{{ href }}"><i aria-hidden="true">{{ ic(icon) }}</i><b>{{ title }}</b><small>{{ sub }}</small></a>{% endmacro %}
-{% set nl = p.food_likes|length %}
-{% set ns = namespace(d=[], k=[]) %}{% for d in p.diets %}{% set ns.d = ns.d + [DIET_SHORT.get(d, d)] %}{% endfor %}
-{% for k in p.kitchen %}{% if k in kitchen %}{% set ns.k = ns.k + [kitchen[k]|lower] %}{% endif %}{% endfor %}
-{% set diets_txt = ns.d|join(', ') %}{% set kit_txt = ns.k|join(', ') or "усе, що є" %}
-<nav class="me-tiles" aria-label="Налаштування">
-  {{ tile("/tastes?next=/me", "taste", "Смаки", ("смакує " ~ taste_n[0] ~ " · не їм " ~ taste_n[1]) if (p.tastes_seen or p.food_likes or p.food_dislikes) else "свайпнути продукти") }}
-  {{ tile("/profile#family" if user else "/register", "family", p.household ~ " " ~ plural(p.household, 'людина', 'людини', 'людей'), "до " ~ p.max_minutes ~ " хв") }}
-  {{ tile("/profile#dietsH" if user else "/register", "block", "Обмеження", diets_txt if user and p.diets else "немає") }}
-  {{ tile("/profile#kitchenH" if user else "/register", "stove", "Кухня", kit_txt if p.kitchen else "усе, що є") }}
-  {{ tile("/dishes" if user else "/register", "book", "Мої страви", (mine|length ~ " " ~ plural(mine|length, 'рецепт', 'рецепти', 'рецептів')) if mine else "запишіть свої") }}
-  {% if user and link %}{{ tile("/silpo", "store", "«Сільпо»", link.store_title or "підключено") }}
-  {% else %}{{ tile("/silpo" if user else "/register", "store", "«Сільпо»", "підключити ціни", "dk" if user else "") }}{% endif %}
-</nav>
-<div class="pgroup">
-  {% if user %}{% set ok %}<span class="pok">{{ ic("check", "sm") }}</span>{% endset %}
-  {{ row("/notify", "bell", "Сповіщення", ((["на телефон"] if push_n else []) + (["Telegram"] if chat else []))|join(" і ") or "вимкнено", ok if (push_n or chat) else "") }}
-  {% else %}{{ row("/register", "bell", "Сповіщення", "після входу") }}{% endif %}
+{{ pf.gh("Рецепти й покупки") }}
+<div class="pf-grp">
+  {{ pf.row("/dishes" if user else "/register", "book", "Мої рецепти", mine|length if mine else "") }}
+  {% if user and link %}{{ pf.row("/silpo", "store", "«Сільпо»", link.store_title or "Підключено") }}
+  {% else %}{{ pf.row("/silpo" if user else "/register", "store", "«Сільпо»", "Підключити", "deal") }}{% endif %}
+  {{ pf.row("/notify" if user else "/register", "bell", "Сповіщення", ((["На телефон"] if push_n else []) + (["Telegram"] if chat else []))|join(" і ") or ("Вимкнено" if user else "")) }}
 </div>
 
 {% include "_install.html" %}
 {% if user %}
-<form method="post" action="/logout" class="plogout"><input type="hidden" name="csrf" value="{{ user.csrf }}">
-  <button type="submit">{{ ic("out", "sm") }} Вийти</button></form>
+<form method="post" action="/logout" class="pf-grp pf-out"><input type="hidden" name="csrf" value="{{ user.csrf }}">
+  <button type="submit" class="pf-row">Вийти</button></form>
 {% endif %}
 </div>
 {% endblock %}

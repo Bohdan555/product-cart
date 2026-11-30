@@ -2776,3 +2776,60 @@ body:has(.rp .rp-act) .dock{display:none}
 .rx-ph,.rp-ph{-webkit-mask-image:-webkit-radial-gradient(#fff,#000);mask-image:radial-gradient(#fff,#000);transform:translateZ(0)}
 .rx-ph img,.rp-ph img{border-radius:inherit!important}
 .rp-ph::after{border-radius:inherit}
+/* ---------- Профіль «Кошик 2026» (варіант А): групи рядків як у налаштуваннях iPhone ---------- */
+.pf{padding-bottom:24px}
+.pf-h{font:300 34px/1.1 var(--display,var(--body));letter-spacing:-.02em;margin:10px 0 18px}
+.pf-id{display:flex;align-items:center;gap:14px;margin:0 0 6px}
+.pf-av{width:56px;height:56px;border-radius:50%;background:var(--ink);color:var(--bg);display:grid;place-items:center;font:300 26px/1 var(--body);flex:none}
+.pf-av .ico{width:26px;height:26px;stroke:var(--bg)}
+.pf-id b{display:block;font:500 17px/1.25 var(--body);overflow-wrap:anywhere}.pf-id small{display:block;color:var(--muted);font:400 15px/1.3 var(--body);overflow-wrap:anywhere}
+.pf-in{display:flex;flex-direction:column;gap:10px;margin:14px 0 0}
+.pf-gh{font:400 13px/1.2 var(--body);color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin:24px 4px 8px;min-height:1px}
+.pf-grp{background:var(--card);border-radius:20px;overflow:hidden;margin:0}
+.pf-row{display:flex;align-items:center;gap:14px;min-height:56px;padding:8px 16px;position:relative;color:var(--ink);text-decoration:none;font:400 17px/1.25 var(--body);
+  width:100%;background:none;border:0;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.pf-row+.pf-row::before{content:"";position:absolute;left:60px;right:0;top:0;height:1px;background:var(--line)}
+.pf-grp>.pf-row:not(:has(.pf-ri))+.pf-row::before,.pf-grp>.pf-row:not(:has(.pf-ri))::before{left:16px}
+a.pf-row:active,label.pf-row:active,button.pf-row:active{background:var(--soft)}
+.pf-ri{width:30px;height:30px;border-radius:9px;background:var(--seg);display:grid;place-items:center;flex:none}
+.pf-ri .ico{width:18px;height:18px;stroke:var(--ink)}
+.pf-rt{flex:1;min-width:0}
+.pf-rv{color:var(--muted);font-size:15px;max-width:52%;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pf-rv.deal{color:var(--deal,var(--brand))}
+.pf-chev{font-style:normal;color:var(--muted);opacity:.55;font-size:22px;line-height:1;margin-left:-4px}
+.pf-row-top{min-height:48px;padding-bottom:0}
+.pf-row-top+.pf-seg{margin-top:4px}
+/* перемикач як в iPhone */
+.pf-sw{appearance:none;-webkit-appearance:none;width:51px;height:31px;border-radius:999px;background:var(--seg);position:relative;flex:none;margin:0;cursor:pointer;transition:background-color .2s}
+.pf-sw::after{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.22);transition:transform .2s cubic-bezier(.3,.7,.3,1)}
+.pf-sw:checked{background:var(--ink)}.pf-sw:checked::after{transform:translateX(20px);background:var(--bg)}
+.pf-sw:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+/* лічильник «− 2 +» */
+.pf-step{display:flex;align-items:center;background:var(--seg);border-radius:999px;height:36px}
+.pf-step button{width:44px;height:44px;margin:-4px 0;border:0;background:none;color:var(--ink);font:400 22px/1 var(--body);cursor:pointer}
+.pf-step output{min-width:22px;text-align:center;font:500 17px/1 var(--body)}
+/* сегменти часу */
+.pf-seg{display:flex;background:var(--seg);border-radius:999px;padding:3px;margin:0 16px 14px}
+.pf-seg label{flex:1;position:relative}
+.pf-seg input{position:absolute;opacity:0;pointer-events:none}
+.pf-seg span{display:block;text-align:center;padding:10px 0;border-radius:999px;font:400 15px/1.2 var(--body);color:var(--muted);cursor:pointer;transition:background-color .2s,color .2s}
+.pf-seg input:checked+span{background:var(--card);color:var(--ink);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.1)}
+.pf-seg input:focus-visible+span{outline:2px solid var(--brand)}
+.pf-cap{font:400 13px/1.45 var(--body);color:var(--muted);margin:8px 16px 0}
+.pf-saved{font:400 13px/1 var(--body);color:var(--muted);text-align:center;min-height:13px;margin:16px 0 0}
+.pf-consent{display:flex;gap:12px;align-items:flex-start;background:var(--card);border-radius:20px;padding:14px 16px;margin:12px 0 0;font:400 15px/1.4 var(--body)}
+.pf-consent input{width:22px;height:22px;flex:none;accent-color:var(--ink);margin:0}
+.pf-consent.shake{animation:shake .5s}
+.pf-fill{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:48px;margin:20px 0 0;border:1px solid var(--line);border-radius:999px;background:none;color:var(--ink);font:500 15px/1 var(--body);cursor:pointer}
+.pf-out{margin-top:24px}.pf-out .pf-row{justify-content:center;color:var(--muted)}
+.pf .pwa-card{margin-top:24px}
+body:has(.pf) footer{display:none}
+@media (prefers-reduced-motion:reduce){.pf-sw,.pf-sw::after,.pf-seg span{transition:none}}
+.pf{--pf-chip:#EFEDE8}
+:root[data-theme=dark] .pf{--pf-chip:#2E2E2E}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .pf{--pf-chip:#2E2E2E}}
+.pf-ri,.pf-sw,.pf-step,.pf-seg{background:var(--pf-chip)}
+.pf-sw:checked{background:var(--ink)}
+.pf-ri .ico,.pf-av .ico,.pf-fill .ico{--ic:transparent}
+.pf .pf-consent,.pf .pf-consent:has(input:checked){background:var(--card)!important;color:var(--ink)}
+.pf label.pf-row,.pf label.pf-row:has(input:checked){background:none}

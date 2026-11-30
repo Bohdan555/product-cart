@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}Обмеження — Кошик з акцій{% endblock %}
+{% block hback %}<a class="td-back hback" href="/me" aria-label="Назад">←</a>{% endblock %}
+{% block body %}
+{# «Обмеження» (варіант А): перемикачі. Це дані про здоров'я — зберігаємо лише зі згодою; вимкнули все — видаляємо. #}
+{% import "_pf.html" as pf with context %}
+<div class="pf">
+<h1 class="pf-h">Обмеження</h1>
+{% if error %}<div class="err">{{ error }}</div>{% endif %}
+<form id="anketa" method="post" action="/profile" novalidate>
+  <input type="hidden" name="csrf" value="{{ user.csrf }}">
+  <input type="hidden" name="_f" value="diets">
+  <div class="pf-grp" id="diets">
+    {% for d in diets %}{{ pf.sw("diets", d, DIET_LABELS[d][:1]|upper ~ DIET_LABELS[d][1:], d in (picked_diets or p.diets)) }}{% endfor %}
+  </div>
+  <label class="pf-consent" id="consentBox"><input type="checkbox" name="health_consent" value="1" {% if consent %}checked{% endif %}>
+    <span>Дозволяю враховувати ці обмеження для підбору страв і акцій</span></label>
+  <p class="pf-cap">Це дані про здоров'я. Використовуємо їх лише для підбору страв і акцій і нікому не передаємо. Вимкніть усе — і ми їх видалимо.</p>
+  {% if silpo %}<button type="button" class="pf-fill" id="fillBtn">{{ ic("store", "sm") }} Заповнити з покупок у «Сільпо»</button><p class="pf-cap" id="fillTxt" aria-live="polite"></p>{% endif %}
+  <p class="pf-saved" id="prSaved" aria-live="polite"></p>
+</form>
+</div>
+<script>
+(function () {
+  var form = document.getElementById('anketa'); if (!form || form._bound) return; form._bound = true;
+  var box = document.getElementById('consentBox'), saved = document.getElementById('prSaved'), timer = null;
+  function any() { return !!form.querySelector('#diets input:checked'); }
+  function paint() { box.hidden = !any(); }
+  function save() {
+    clearTimeout(timer);
+    timer = setTimeout(function () {
+      if (any() && !box.querySelector('input').checked) {      // без згоди не зберігаємо — просимо позначити
+        box.classList.add('shake'); setTimeout(function () { box.classList.remove('shake'); }, 600);
+        saved.textContent = 'Позначте згоду — і ми збережемо'; return;
+      }
+      saved.textContent = 'Зберігаємо…';
+      fetch('/profile', { method: 'POST', body: new FormData(form), credentials: 'same-origin' })
+        .then(function (r) { saved.textContent = r.ok ? 'Збережено' : 'Не вдалося зберегти'; })
+        .catch(function () { saved.textContent = 'Немає інтернету — не збережено'; });
+    }, 400);
+  }
+  form.addEventListener('change', function () { paint(); if (window.haptic) haptic(8); save(); });
+  paint();
+  var fill = document.getElementById('fillBtn');
+  if (fill) fill.onclick = function () {
+    var txt = document.getElementById('fillTxt'); fill.disabled = true;
+    fetch('/profile/silpo-hints', { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (d) {
+      fill.disabled = false;
+      if (d.error) { txt.textContent = d.error; return; }
+      (d.diets || []).forEach(function (k) { var i = form.querySelector('#diets input[value="' + k + '"]'); if (i) i.checked = true; });
+      paint();
+      txt.textContent = (d.diets || []).length ? 'Позначили з ваших покупок — перевірте й дайте згоду.' : 'За покупками обмежень не видно.';
+      if ((d.diets || []).length) save();
+    }).catch(function () { fill.disabled = false; document.getElementById('fillTxt').textContent = 'Не вдалося зв\'язатися з «Сільпо».'; });
+  };
+})();
+</script>
+{% endblock %}

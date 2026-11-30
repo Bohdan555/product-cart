@@ -14,7 +14,7 @@
 | Кошик (наш список) | `/buy` | `menu.html` (view=buy) | галочки, «Очистити» (`skip:` у localStorage), «Замовити» → `/menu/silpo-cart` |
 | Кошик «Сільпо» | `/silpo/cart` | `silpo_cart.html`, `cart.html` | перегляд/зміна/очищення; `cart.html` — підтвердження й результат замовлення |
 | Акції | `/list` | `list.html` | «+» у кошик «Сільпо» → `/silpo/cart/add` |
-| Профіль | `/me` → `/profile`, `/notify`, `/dishes` | `me.html`, `profile.html`, `notify.html`, `dishes.html` | плитки; харчування, кухня, сповіщення, свої рецепти |
+| Профіль | `/me`, `/profile` (харчування: сім'я, час, смаки, кухня), `/profile/diets` (обмеження), `/notify`, `/dishes` | `me.html`, `profile.html`, `diets.html`, макроси `_pf.html` (`row`, `sw`, `gh`) | варіант А «Кошик 2026»: групи рядків як в iPhone; автозбереження POST `/profile` з `_f` (лише свої поля); `taste_counts()` — смаки картками анкети |
 | Смаки | `/tastes`, `/tastes/voice` | `tastes.html`, `tastes_voice.html` | анкета свайпом; «своїми словами» голосом |
 | Холодильник/запаси | `/fridge`, `/pantry` | `fridge.html`, `pantry.html` | фото холодильника → продукти (`web/fridge.py`) |
 | Підключення «Сільпо» | `/silpo`, `/auth/silpo/callback` | `silpo.html` | OAuth (`web/silpo_oauth.py`), вибір магазину |

@@ -31,6 +31,7 @@ if [ -z "$URL" ]; then
   run cart       node tools/qa/cart_clear.js "$URL"
   run cookmode   node tools/qa/cookmode.js "$URL"
   run voice      node tools/qa/voice_cmds.js "$URL"
+  run profile    node tools/qa/profile.js "$URL"
   run layout     node tools/qa/layout.js "$URL" "$OUT/layout"
   grep -E '"lvl": "(ERROR|CRITICAL)"|Traceback' "$OUT/server.log" | head -5 > "$OUT/server-errors.log"
   if [ -s "$OUT/server-errors.log" ]; then RES+=("✗ помилки сервера — $OUT/server-errors.log"); FAIL=1; fi

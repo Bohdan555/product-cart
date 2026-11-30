@@ -1,149 +1,65 @@
 {% extends "base.html" %}
 {% block title %}Харчування — Кошик з акцій{% endblock %}
+{% block hback %}<a class="td-back hback" href="/me" aria-label="Назад">←</a>{% endblock %}
 {% block body %}
-{% set DIET_EMO = {"no_gluten": "🌾", "no_lactose": "🥛", "vegetarian": "🥕", "vegan": "🌱", "no_pork": "🐖",
-                   "no_alcohol": "🍷", "no_sugar": "🍬"} %}
-{% set chosen_diets = picked_diets or p.diets %}
-<div class="me-lite">
-<h1 class="xh">{% if welcome %}Про <span class="hl">вас</span>{% else %}Харчування{% endif %}</h1>
-<p class="pr-saved" id="prSaved" aria-live="polite"></p>
+{# «Харчування» (варіант А): сім'я й час, смаки, кухня. Зберігається саме після кожної зміни. Обмеження — окремо (/profile/diets). #}
+{% import "_pf.html" as pf with context %}
+<div class="pf">
+<h1 class="pf-h">Харчування</h1>
 {% if error %}<div class="err">{{ error }}</div>{% endif %}
-
-{% if not welcome %}<a class="tv-entry" href="/tastes/voice?next=/profile"><span class="tv-entry-o">{{ ic("mic") }}</span><span><b>Розкажіть, що смакує</b><small>Голосом або словами — ми розкладемо на продукти</small></span><em aria-hidden="true">›</em></a>{% endif %}
-<form class="anketa" id="anketa" method="post" action="/profile" novalidate>
+<form id="anketa" method="post" action="/profile" novalidate>
   <input type="hidden" name="csrf" value="{{ user.csrf }}">
-  {% if welcome %}<input type="hidden" name="welcome" value="1">{% endif %}
-  <input type="hidden" name="_f" value="diets">
-  <input type="hidden" name="_f" value="kitchen"><input type="hidden" name="_f" value="likes"><input type="hidden" name="_f" value="dislikes">
+  <input type="hidden" name="_f" value="kitchen">
 
-  {% if silpo %}
-  <div class="autofill" id="autofill">
-    <button type="button" class="btn alt small" id="fillBtn">Заповнити з «Сільпо»</button>
-    <small class="hint" id="fillTxt"></small>
-  </div>
-  {% endif %}
-
-  {% for t in p.likes %}<input type="hidden" name="likes" value="{{ t }}">{% endfor %}
-  {% for t in p.dislikes %}<input type="hidden" name="dislikes" value="{{ t }}">{% endfor %}
-
-  <h2 class="ph" id="kitchenH">Що є на кухні</h2>
-  <div class="an-chips" id="kitchen">
-    {% for k, label in kitchen.items() %}
-    <label class="an-chip"><input type="checkbox" name="kitchen" value="{{ k }}" {% if k in p.kitchen %}checked{% endif %}>
-      <span>{{ ic(k, "sm") }}{{ label }}</span></label>
-    {% endfor %}
+  {{ pf.gh("Сім'я й час") }}
+  <div class="pf-grp">
+    <div class="pf-row"><span class="pf-ri">{{ ic("family") }}</span><span class="pf-rt">Нас</span>
+      <span class="pf-step" id="prPeople"><button type="button" data-pm="-1" aria-label="Менше">−</button><output aria-live="polite">{{ p.household or 2 }}</output><button type="button" data-pm="1" aria-label="Більше">+</button>
+        <input type="hidden" name="household" value="{{ p.household or 2 }}"></span></div>
+    <div class="pf-row pf-row-top"><span class="pf-ri">{{ ic("clock") }}</span><span class="pf-rt">Час на страву</span></div>
+    {% set mins = 30 if p.max_minutes <= 30 else (45 if p.max_minutes <= 45 else (60 if p.max_minutes <= 60 else 90)) %}
+    <div class="pf-seg" role="radiogroup" aria-label="Час на страву">{% for v, t in [(30, '30 хв'), (45, '45 хв'), (60, '60 хв'), (90, 'Більше')] %}<label><input type="radio" name="max_minutes" value="{{ v }}" {% if v == mins %}checked{% endif %}><span>{{ t }}</span></label>{% endfor %}</div>
   </div>
 
-  <h2 class="ph" id="dietsH">Обмеження в харчуванні</h2>
-  <div class="an-chips" id="diets">
-    {% for d in diets %}
-    <label class="an-chip"><input type="checkbox" name="diets" value="{{ d }}" {% if d in chosen_diets %}checked{% endif %}>
-      <span><i aria-hidden="true">{{ DIET_EMO.get(d, '•') }}</i>{{ DIET_LABELS[d] }}</span></label>
-    {% endfor %}
+  {{ pf.gh("Смаки") }}
+  <div class="pf-grp">
+    {{ pf.row("/tastes?next=/profile", "taste", "Свайпнути продукти", ("Смакує " ~ taste_n[0] ~ " · Не їм " ~ taste_n[1]) if (p.tastes_seen or p.food_likes or p.food_dislikes) else "") }}
+    {{ pf.row("/tastes/voice?next=/profile", "mic", "Розповісти голосом") }}
   </div>
-  <label class="consent" id="consentBox"><input type="checkbox" name="health_consent" value="1" {% if consent %}checked{% endif %}>
-    <span>Дозволяю враховувати ці обмеження (дані про здоров'я) лише для підбору акцій і меню.</span></label>
 
-  <h2 class="ph" id="family">Сім'я й час</h2>
-  <p class="pr-lbl">Нас</p>
-  <div class="ms-pm pr-pm" id="prPeople"><button type="button" data-pm="-1" aria-label="Менше">−</button><output>{{ p.household or 2 }}</output><button type="button" data-pm="1" aria-label="Більше">+</button><input type="hidden" name="household" value="{{ p.household or 2 }}"></div>
-  <p class="pr-lbl">Час на страву</p>
-  {% set mins = 30 if p.max_minutes <= 30 else (45 if p.max_minutes <= 45 else (60 if p.max_minutes <= 60 else 90)) %}
-  <div class="ms-seg pr-seg">{% for v, t in [(30, '30 хв'), (45, '45 хв'), (60, '60 хв'), (90, '60+')] %}<label><input type="radio" name="max_minutes" value="{{ v }}" {% if v == mins %}checked{% endif %}><span>{{ t }}</span></label>{% endfor %}</div>
+  {{ pf.gh("Кухня") }}
+  <div class="pf-grp" id="kitchen">
+    {% for k, label in kitchen.items() %}{{ pf.sw("kitchen", k, label, k in p.kitchen, k) }}{% endfor %}
+  </div>
+  <p class="pf-cap">Пропонуємо лише страви, які можна приготувати тим, що у вас є. Нічого не вибрано — підійде будь-яка.</p>
 
-  {% if welcome %}<div class="an-save"><button type="submit" class="btn">Готово</button></div>{% endif %}
+  {{ pf.gh("") }}
+  <div class="pf-grp">{{ pf.row("/profile/diets", "block", "Обмеження в харчуванні", diets_txt or "Немає") }}</div>
+  <p class="pf-saved" id="prSaved" aria-live="polite"></p>
+  {% if welcome %}<input type="hidden" name="welcome" value="1"><div class="an-save"><button type="submit" class="btn">Готово</button></div>{% endif %}
 </form>
 </div>
-
 <script>
 (function () {
-  var form = document.getElementById('anketa'); if (!form) return;
-  // згода потрібна, лише коли вибрано обмеження
-  var consentBox = document.getElementById('consentBox');
-  function diets() { consentBox.hidden = !form.querySelector('#diets input:checked'); }
-  form.querySelectorAll('#diets input').forEach(function (i) { i.addEventListener('change', diets); });
-  function consentOk() {
-    if (form.querySelector('#diets input:checked') && !consentBox.querySelector('input').checked) {
-      consentBox.classList.add('shake'); setTimeout(function () { consentBox.classList.remove('shake'); }, 600); return false;
-    }
-    return true;
-  }
-  form.addEventListener('submit', function (e) { if (!consentOk()) e.preventDefault(); });
-  // зберігаємо одразу після кожної зміни (без кнопки «Зберегти»)
-  var timer = null, ready = false, saved = document.getElementById('prSaved');
-  window.prSave = function () {
-    if (!ready || {{ 'true' if welcome else 'false' }}) return;
+  var form = document.getElementById('anketa'); if (!form || form._bound) return; form._bound = true;
+  var timer = null, saved = document.getElementById('prSaved');
+  function save() {      // зберігаємо одразу після кожної зміни — без кнопки «Зберегти»
+    if ({{ 'true' if welcome else 'false' }}) return;
     clearTimeout(timer);
     timer = setTimeout(function () {
-      if (!consentOk()) return;
       saved.textContent = 'Зберігаємо…';
       fetch('/profile', { method: 'POST', body: new FormData(form), credentials: 'same-origin' })
-        .then(function (r) { saved.textContent = r.ok ? 'Збережено ✓' : 'Не вдалося зберегти'; })
+        .then(function (r) { saved.textContent = r.ok ? 'Збережено' : 'Не вдалося зберегти'; })
         .catch(function () { saved.textContent = 'Немає інтернету — не збережено'; });
-    }, 500);
-  };
-  form.addEventListener('change', function (e) { if (e.target.id !== 'min_discount' || e.type === 'change') prSave(); });
-
-  // «що купуєте щотижня» — теги
-  form.querySelectorAll('.taginput').forEach(function (w) {
-    var hidden = w.querySelector('input[type=hidden]'), typed = w.querySelector('.tagtyped'), box = w.querySelector('.tags-in');
-    var items = hidden.value.split(',').map(function (x) { return x.trim(); }).filter(Boolean);
-    function sync() {
-      hidden.value = items.join(', ');
-      box.innerHTML = '';
-      items.forEach(function (it, k) {
-        var b = document.createElement('button'); b.type = 'button'; b.className = 'chipx'; b.setAttribute('aria-label', 'Прибрати: ' + it);
-        b.textContent = it; var x = document.createElement('span'); x.textContent = '✕'; x.setAttribute('aria-hidden', 'true'); b.appendChild(x);
-        b.onclick = function () { items.splice(k, 1); sync(); };
-        box.appendChild(b);
-      });
-      w.querySelectorAll('[data-add]').forEach(function (s) { s.hidden = items.indexOf(s.dataset.add) >= 0; });
-      if (window.prSave) prSave();
-    }
-    function add(v) { v = (v || '').trim().toLowerCase(); if (v && items.indexOf(v) < 0 && items.length < 30) items.push(v); sync(); }
-    w._add = add;
-    typed.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); add(typed.value); typed.value = ''; } else if (e.key === 'Backspace' && !typed.value && items.length) { items.pop(); sync(); } });
-    typed.addEventListener('blur', function () { if (typed.value.trim()) { add(typed.value); typed.value = ''; } });
-    w.querySelectorAll('[data-add]').forEach(function (s) { s.onclick = function () { add(s.dataset.add); }; });
-    w.querySelector('.tagbox').onclick = function (e) { if (e.target === this) typed.focus(); };
-    sync();
-  });
-
-  // знижки
-  var disc = document.getElementById('min_discount');
-  if (disc) (function () {
-  function money() {
-    document.getElementById('discOut').textContent = +disc.value ? 'від ' + disc.value + '%' : 'будь-які';
-    disc.style.setProperty('--p', ((disc.value - disc.min) / (disc.max - disc.min) * 100) + '%');
+    }, 400);
   }
-  disc.addEventListener('input', money); money();
-  })();
-
-  // «Заповнити з «Сільпо»»: обмеження й регулярні покупки з історії
-  var fillBtn = document.getElementById('fillBtn');
-  if (fillBtn) fillBtn.onclick = function () {
-    var txt = document.getElementById('fillTxt');
-    fillBtn.disabled = true; fillBtn.textContent = 'Читаємо «Сільпо»…';
-    fetch('/profile/silpo-hints', { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (d) {
-      fillBtn.disabled = false; fillBtn.textContent = 'Заповнити ще раз';
-      if (d.error) { txt.textContent = d.error; return; }
-      var got = [];
-      (d.diets || []).forEach(function (k) { var i = form.querySelector('#diets input[value="' + k + '"]'); if (i) i.checked = true; });
-      if ((d.diets || []).length) { diets(); got.push('обмеження: ' + d.diets.length); }
-      var reg = form.querySelector('.taginput[data-for="regulars"]');
-      if ((d.regulars || []).length && reg && reg._add) { d.regulars.forEach(reg._add); got.push('щотижня: ' + d.regulars.slice(0, 4).join(', ') + (d.regulars.length > 4 ? '…' : '')); }
-      txt.textContent = got.length ? 'Заповнили: ' + got.join(' · ') + '. Перевірте й збережіть.' : '«Сільпо» поки не дало історії покупок — заповніть самі.';
-    }).catch(function () { fillBtn.disabled = false; fillBtn.textContent = 'Заповнити з «Сільпо»'; txt.textContent = 'Не вдалося зв\'язатися з «Сільпо».'; });
-  };
-
-  diets();
+  form.addEventListener('change', function () { if (window.haptic) haptic(8); save(); });
   var pm = document.getElementById('prPeople');
-  if (pm) pm.addEventListener('click', function (e) {
+  pm.addEventListener('click', function (e) {
     var b = e.target.closest('[data-pm]'); if (!b) return;
     var i = pm.querySelector('input'), v = Math.max(1, Math.min(12, +i.value + +b.dataset.pm));
-    if (v === +i.value) return; i.value = v; pm.querySelector('output').textContent = v; if (window.haptic) haptic(8); prSave();
+    if (v === +i.value) return; i.value = v; pm.querySelector('output').textContent = v; if (window.haptic) haptic(8); save();
   });
-  ready = true;
 })();
 </script>
 {% endblock %}

@@ -1,0 +1,9 @@
+{# Профіль у стилі «Кошик 2026» (варіант А, обрав власник): групи рядків як у налаштуваннях iPhone.
+   row — рядок-посилання (іконка, назва, значення, ›); sw — рядок з перемикачем (checkbox); gh — підпис групи. #}
+{% macro row(href, icon, title, value="", cls="") %}
+<a class="pf-row" href="{{ href }}">{% if icon %}<span class="pf-ri">{{ ic(icon) }}</span>{% endif %}<span class="pf-rt">{{ title }}</span>{% if value %}<span class="pf-rv{{ ' ' ~ cls if cls }}">{{ value }}</span>{% endif %}<i class="pf-chev" aria-hidden="true">›</i></a>
+{% endmacro %}
+{% macro sw(name, value, title, on, icon="") %}
+<label class="pf-row">{% if icon %}<span class="pf-ri">{{ ic(icon) }}</span>{% endif %}<span class="pf-rt">{{ title }}</span><input class="pf-sw" type="checkbox" role="switch" name="{{ name }}" value="{{ value }}" {% if on %}checked{% endif %}></label>
+{% endmacro %}
+{% macro gh(text) %}<h2 class="pf-gh">{{ text }}</h2>{% endmacro %}

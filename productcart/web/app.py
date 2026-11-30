@@ -901,10 +901,20 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
         p, consent = load_profile(u["id"])
         return profile_page(request, u, p, consent, welcome=welcome)
 
-    def profile_page(request: Request, u, p: Profile, consent: bool, status: int = 200, **extra):
+    @app.get("/profile/diets", response_class=HTMLResponse)
+    def diets_form(request: Request):
+        u, bad = need_user(request)
+        if bad:
+            return bad
+        p, consent = load_profile(u["id"])
+        return profile_page(request, u, p, consent, tpl_name="diets.html")
+
+    def profile_page(request: Request, u, p: Profile, consent: bool, status: int = 200, tpl_name: str = "profile.html", **extra):
         photos = menu_photos()
         dishes = sorted(menu.RECIPES, key=lambda r: (r.id not in photos, r.minutes))   # спершу ті, що з фото
-        return render(request, "profile.html", u, p=p, consent=consent, like_tags=LIKE_TAGS, hide_tags=HIDE_TAGS, taste_groups=TASTE_GROUPS,
+        diets_txt = ", ".join(DIET_LABELS.get(d, d) for d in p.diets)
+        diets_txt = diets_txt[:1].upper() + diets_txt[1:]
+        return render(request, tpl_name, u, p=p, consent=consent, taste_n=taste_counts(p), diets_txt=diets_txt, like_tags=LIKE_TAGS, hide_tags=HIDE_TAGS, taste_groups=TASTE_GROUPS,
                       diets=list(DIETS), silpo=silpo_link(u["id"]), status=status, photos=photos, kitchen=menu.KITCHEN,
                       tastes=SETUP_TASTES, hideable=SETUP_HIDE,
                       dishes=[{"id": r.id, "title": r.title, "emoji": r.emoji, "minutes": r.minutes} for r in dishes[:12]],
@@ -972,7 +982,7 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
         prev, _ = load_profile(u["id"])
         p, diets, consent = profile_from_form(form, prev)
         if diets and not consent:
-            return profile_page(request, u, p, False, status=400, picked_diets=diets,
+            return profile_page(request, u, p, False, status=400, picked_diets=diets, tpl_name="diets.html",
                                 error="Обмеження в харчуванні — це дані про здоров'я. Щоб ми їх врахували, позначте згоду.")
         conn.execute("""INSERT INTO profiles (user_id, data, health_consent, updated_at) VALUES (?, ?, ?, ?)
                         ON CONFLICT(user_id) DO UPDATE SET data=excluded.data, health_consent=excluded.health_consent,

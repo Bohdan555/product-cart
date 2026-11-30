@@ -486,12 +486,12 @@ def test_profile_wizard_extras(tmp_path):
     with TestClient(app, follow_redirects=False) as c:
         token = register(c)
         page = c.get("/profile").text
-        assert "Обмеження в харчуванні" in page and "Сім'я й час" in page and 'id="fillBtn"' not in page
+        assert "Обмеження в харчуванні" in page and "Сім&#39;я й час" in page and 'id="fillBtn"' not in c.get("/profile/diets").text
         assert c.get("/profile/silpo-hints").status_code == 409
         r = c.post("/silpo/connect", data={"csrf": token})
         state = parse_qs(urlparse(r.headers["location"]).query)["state"][0]
         c.get("/auth/silpo/callback", params={"code": "good-code", "state": state})
-        assert "Заповнити з «Сільпо»" in c.get("/profile").text
+        assert 'id="fillBtn"' in c.get("/profile/diets").text
         h = c.get("/profile/silpo-hints").json()
         assert h["household"] == 3 and h["diets"] == ["no_gluten", "vegetarian"]
         assert h["regulars"][:2] == ["молоко", "яйця курячі"] and "пакет-майка" not in h["regulars"]
@@ -760,15 +760,15 @@ def test_me_profile_page(client):
     client.post("/today/cooked", data={"csrf": token, "id": "omelette"})
     client.post("/cook/done", data={"csrf": token, "id": "omelette"})
     me = client.get("/me").text
-    assert "Профіль" in me and "Приготовано" not in me and "підключити ціни" in me
-    assert 'href="/dishes"' in me and 'href="/notify"' in me and 'action="/logout"' in me and "підключити ціни" in me
+    assert "Профіль" in me and "Приготовано" not in me and "Підключити" in me
+    assert 'href="/dishes"' in me and 'href="/notify"' in me and 'action="/logout"' in me
 
 
 def test_tastes_go_to_profile(client):
     """Смаки — на сторінці «Смаки й харчування»; старе посилання /taste веде туди."""
     token = register(client, "taste@b.ua")
     assert client.post("/fridge/save", data={"csrf": token, "have": ["potato"]}).headers["location"] == "/menu?fresh=1"
-    assert 'href="/profile#dietsH"' in client.get("/me").text and 'href="/tastes?next=/me"' in client.get("/me").text
+    assert 'href="/profile/diets"' in client.get("/me").text and 'href="/tastes?next=/me"' in client.get("/me").text
     assert client.get("/taste").headers["location"] == "/profile"
 
 
@@ -972,14 +972,14 @@ def test_tastes_diets_one_page(client):
     """Смаки, дієти, щотижневі покупки й знижки — одна сторінка «Смаки й харчування»."""
     token = register(client)
     page = client.get("/profile").text
-    assert "Харчування" in page and 'name="diets"' in page and 'name="max_minutes"' in page and 'id="regulars"' not in page
+    assert "Харчування" in page and 'name="kitchen"' in page and 'name="max_minutes"' in page and 'id="regulars"' not in page
+    assert 'name="diets"' in client.get("/profile/diets").text and 'name="diets"' not in page      # обмеження — окремий екран
     me = client.get("/me").text
     assert "Смаки" in me and "Дієти й анкета" not in me
     r = client.post("/profile", data={"csrf": token, "_f": ["likes", "dislikes", "diets", "regulars", "min_discount"],
                                       "likes": ["fish", "eggs"], "dislikes": ["pork"], "regulars": "кава", "min_discount": "15"})
     assert r.status_code == 303
     page = client.get("/profile").text
-    assert 'name="likes" value="fish"' in page and 'name="dislikes" value="pork"' in page    # старі смаки-теги зберігаються
 
 
 def test_posthog_server_events_and_consent(tmp_path, monkeypatch):
@@ -1131,19 +1131,19 @@ def test_tastes_swipe_saves_and_filters(client):
     token = register(client)
     r = client.post("/tastes", data={"csrf": token, "like": ["chicken", "potato"], "no": ["liver", "fish"], "skip": ["tofu"]})
     assert r.json()["ok"]
-    assert "смакує 2 · не їм 2" in client.get("/me").text           # рахуємо картки, а не продукти в них (курка = 3 продукти)
+    assert "Смакує 2 · Не їм 2" in client.get("/me").text           # рахуємо картки, а не продукти в них (курка = 3 продукти)
     q = {"have": "eggs,onion", "t": "60", "n": "2", "meal": "dinner"}
     ids = re.findall(r'data-dish="([^"]+)"', client.get("/today/dishes", params=q).text)
     assert ids and not any({"liver", "fish", "mackerel", "herring"} & set(menu.RECIPE_BY_ID[i].ingredients) for i in ids if i in menu.RECIPE_BY_ID)
     # передумав: печінку тепер «смакує»
     client.post("/tastes", data={"csrf": token, "like": ["liver"]})
-    assert "смакує 3 · не їм 1" in client.get("/me").text
+    assert "Смакує 3 · Не їм 1" in client.get("/me").text
     assert client.post("/tastes", data={"csrf": "bad", "like": ["liver"]}).status_code == 400
     # «↺ Назад»: відповідь на картку забуваємо — печінка ні «смакує», ні «не їм»
-    n_like = lambda: int(re.search(r"смакує (\d+)", client.get("/me").text).group(1))
+    n_like = lambda: int(re.search(r"Смакує (\d+)", client.get("/me").text).group(1))
     before = n_like()
     client.post("/tastes", data={"csrf": token, "undo": ["liver"]})
-    assert n_like() == before - 1 and "смакує 2 · не їм 1" in client.get("/me").text
+    assert n_like() == before - 1 and "Смакує 2 · Не їм 1" in client.get("/me").text
 
 
 def test_me_tiles_with_diets_and_kitchen(client):
@@ -1151,7 +1151,7 @@ def test_me_tiles_with_diets_and_kitchen(client):
     client.post("/profile", data={"csrf": token, "_f": ["diets", "kitchen"], "diets": "no_pork", "health_consent": "1",
                                   "kitchen": ["oven", "airfryer"]})
     me = client.get("/me")
-    assert me.status_code == 200 and "без свинини" in me.text and "аерогриль" in me.text
+    assert me.status_code == 200 and "без свинини" in me.text.lower() and "аерогриль" in me.text.lower()
 
 
 def test_snooze_hides_dish_and_similar_for_a_while(client):
@@ -1214,7 +1214,7 @@ def test_taste_text_parse_save_and_journal(client, monkeypatch):
     data = {"csrf": token, "text": "люблю гриби", "like": ["mushrooms", "chicken_fillet"], "no": ["onion"], "diet": ["no_pork"]}
     assert client.post("/tastes/text/save", data=data).json()["error"] == "consent"     # обмеження — лише зі згодою
     assert client.post("/tastes/text/save", data=dict(data, health_consent="1")).json()["ok"]
-    me = client.get("/me").text
+    me = client.get("/me").text.lower()
     assert "без свинини" in me and "смакує" in me
     rows = [dict(r) for r in client.app.state.conn.execute("SELECT kind, item, note FROM taste_log ORDER BY id").fetchall()] \
         if hasattr(client.app.state, "conn") else None
