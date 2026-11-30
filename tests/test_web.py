@@ -709,8 +709,8 @@ def test_today_flow_guest_and_user(client):
     bf = client.get("/today/dishes", params={"have": "eggs,milk", "t": "30", "n": "2", "meal": "breakfast"}).text
     assert re.search(r'aria-current="true">[^<]*<svg[^>]*>.*?</svg> Сніданок', bf) and bf.count('class="td-dish sw-card') > 3
     d = client.get("/today/dish/omelette", params={"have": "eggs,cheese,pepper,onion", "t": "15", "n": "2"}).text
-    assert "Омлет з перцем і сиром" in d and 'class="td-home">є вдома<' in d and "Готувати покроково" in d
-    assert 'id="cmOpen"' in d and 'id="cmData"' in d and "Готувати покроково" in d      # режим «Готую»
+    assert "Омлет з перцем і сиром" in d and 'class="rp-home">є вдома<' in d and 'class="rp-ings"' in d
+    assert 'id="cmOpen"' in d and 'id="cmData"' in d and ">Готувати<" in d      # режим «Готую»
     data = json.loads(d.split('id="cmData">')[1].split("</script>")[0])
     assert data["steps"] and any("Яйця" in x for x in data["ings"])
     d2 = client.get("/today/dish/flotski", params={"have": "", "t": "60", "n": "2"}).text
@@ -789,10 +789,10 @@ def test_client_log_accepts_mic_reports(client):
 def test_today_maybe_have_can_be_bought(client):
     q = {"have": "potato,onion,carrot,chicken_thigh", "t": "60", "n": "2"}
     page = client.get("/today/dish/thighs", params=q).text
-    assert "мабуть, є" in page and ">Немає</a>" in page
+    assert "мабуть, є" in page and ">немає</a>" in page
     url = re.search(r'href="(/today/dish/thighs\?[^"]*need=oil[^"]*)"', page).group(1).replace("&amp;", "&")
     page2 = client.get(url).text
-    assert "Олія соняшникова" in page2 and ">Є</a>" in page2 and "мабуть, є" not in page2   # тепер у «докупити» з ціною
+    assert "Олія соняшникова" in page2 and ">є вдома</a>" in page2 and "мабуть, є" not in page2   # тепер у «докупити» з ціною
     assert "Реальні ціни в «Сільпо»" in page2       # є що докупити — пропонуємо ціни й кошик
 
 
@@ -814,13 +814,13 @@ def test_cook_list_saves_recipes_for_guest_and_user(client):
     home = client.get("/").text
     assert "Омлет з перцем і сиром" in client.get("/cook").text                  # «Готую» — тепер у розділі «Рецепти» (історія)
     page = client.get("/cook/omelette").text
-    assert "3 порції" in page and "Як готувати" in page and "✓ Приготовано" in page
+    assert "3 порції" in page and 'class="rp-steps"' in page and "✓ Приготовано" in page
     assert client.post("/cook/done", data={"id": "omelette"}).headers["location"] == "/cook?done=1"
     assert "Тут будуть ваші рецепти" in client.get("/cook").text
     token = register(client)
     client.post("/today/cooked", data={"csrf": token, "id": "plov", "n": "2"})
     assert "Плов з куркою" in client.get("/cook").text
-    assert "Як готувати" in client.get("/cook/borscht").text      # не з мого списку — теж відкривається
+    assert 'class="rp-steps"' in client.get("/cook/borscht").text      # не з мого списку — теж відкривається
 
 
 def test_demo_deals_get_stock_photos(client):
@@ -862,7 +862,7 @@ def test_near_stores_gps_and_ip(client):
 def test_recipe_votes_and_admin(client):
     """👍/👎 рецепту: лайки видно, дизлайк лише змінює підбір; адмінка показує обидва."""
     page = client.get("/today/dish/omelette", params={"have": "eggs,cheese,pepper,onion", "t": "30", "n": "2"}).text
-    assert 'class="rvote"' in page and 'data-vote="omelette"' in page
+    assert 'rvote" data-vote' in page and 'data-vote="omelette"' in page
     d = client.post("/recipe/vote", data={"id": "omelette", "vote": "up"}).json()
     assert d == {"vote": "up", "likes": 1} and client.cookies.get("vid")
     assert '<b class="rv-n">1</b>' in client.get("/today/dish/omelette", params={"have": "eggs,cheese,pepper,onion", "t": "30", "n": "2"}).text

@@ -1,0 +1,52 @@
+{# Екран рецепта за дизайном «КОШИК» (Figma, варіант 3 — обрав власник): закладка вгорі праворуч, назва по центру,
+   рядок «30 хв · 560 ккал · 2 порції +», фото-«пігулка», перемикач «Продукти / Рецепт», список «назва — кількість»,
+   кроки з великими номерами 01…, велика кнопка «Готувати», «Оцінка» з кошиками-персонажами. #}
+
+{% macro head(r, people, plus_href, photos, likes) %}{% set kc = kcal(r) %}
+<button type="button" class="rx-bm rp-bm{% if r.id in likes %} on{% endif %}" data-id="{{ r.id }}" aria-pressed="{{ 'true' if r.id in likes else 'false' }}"
+  aria-label="{{ 'Прибрати з улюблених' if r.id in likes else 'Зберегти в улюблені' }}">{{ ic("bookmark") }}</button>
+<h1 class="rp-h">{{ r.title }}</h1>
+<p class="rp-meta"><span>{{ r.minutes }} хв</span>{% if kc %}<i aria-hidden="true">·</i><span>{{ kc }} ккал</span>{% endif %}<i aria-hidden="true">·</i><span>{{ people }} {{ plural(people, 'порція', 'порції', 'порцій') }}</span>{% if plus_href %}<a class="rp-plus" href="{{ plus_href }}" data-turbo-action="replace" aria-label="Більше порцій">{{ ic("plus") }}</a>{% endif %}</p>
+<div class="rp-ph">{% if r.id in photos %}<img src="{{ photos[r.id] }}" alt="">{% else %}<span class="e" aria-hidden="true">{{ r.emoji }}</span>{% endif %}</div>
+{% endmacro %}
+
+{% macro tabs() %}
+<div class="rp-seg rc-seg" role="tablist" aria-label="Розділи рецепта"><button type="button" role="tab" class="on" aria-selected="true" data-pane="rcP">Продукти</button><button type="button" role="tab" aria-selected="false" data-pane="rcS">Рецепт</button></div>
+{% endmacro %}
+
+{% macro steps(list) %}
+<ol class="rp-steps">{% for s in list %}<li><b>{{ '%02d'|format(loop.index) }}</b><span>{{ s }}</span></li>{% endfor %}</ol>
+{% endmacro %}
+
+{% macro mascot(kind) %}{# кошик-персонаж: веселий (up) або сумний (down) — як у шапці #}
+<svg class="rp-m {{ kind }}" viewBox="0 0 48 44" aria-hidden="true"><path d="M14 15c0-6 4.5-10 10-10s10 4 10 10" fill="none" stroke-width="2.6" stroke-linecap="round"/>
+  <path class="mb" d="M5 15h38l-4 22a4 4 0 0 1-4 3H13a4 4 0 0 1-4-3z" stroke-width="2.6" stroke-linejoin="round"/>
+  <circle class="me" cx="18" cy="24" r="2.2"/><circle class="me" cx="30" cy="24" r="2.2"/>
+  {% if kind == 'up' %}<path class="mm" d="M17 30c3 4.5 11 4.5 14 0z" stroke-linejoin="round"/>{% else %}<path class="mm" d="M18 33c3-3 9-3 12 0" fill="none" stroke-width="2.4" stroke-linecap="round"/>{% endif %}</svg>
+{% endmacro %}
+
+{% macro rate(rid, p, user=None) %}{% set my = 'up' if rid in p.dish_likes else ('down' if rid in p.dish_dislikes else '') %}{% set n = likes_of(rid) %}
+<div class="rp-rate rvote" data-vote="{{ rid }}" data-my="{{ my }}" data-csrf="{{ user.csrf if user else '' }}">
+  <span class="rv-q">Оцінка</span>
+  <span class="rp-rb">
+    <button type="button" class="rv-b rv-up" data-v="up" aria-pressed="{{ 'true' if my == 'up' else 'false' }}" aria-label="Смачно">{{ mascot('up') }}<b class="rv-n">{{ n if n else '' }}</b></button>
+    <button type="button" class="rv-b rv-down" data-v="down" aria-pressed="{{ 'true' if my == 'down' else 'false' }}" aria-label="Не моє — не пропонувати">{{ mascot('down') }}</button>
+  </span>
+</div>
+{% endmacro %}
+
+{% macro tabs_js() %}
+<script>
+(function () {   // «Продукти / Рецепт» — перемикач без перезавантаження
+  var seg = document.querySelector('.rc-seg'); if (!seg || seg._bound) return; seg._bound = true;
+  seg.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-pane]'); if (!b) return;
+    [].forEach.call(seg.querySelectorAll('[data-pane]'), function (x) {
+      var on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-selected', on);
+      document.getElementById(x.dataset.pane).hidden = !on;
+    });
+    if (window.haptic) haptic(8);
+  });
+})();
+</script>
+{% endmacro %}

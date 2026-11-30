@@ -2,7 +2,7 @@
    Виклик: {% from "_cookmode.html" import cookmode with context %}{{ cookmode(title, steps, ings) }}
    ings — список рядків «🥕 Морква — 150 г» (перший екран «Підготуйте»). #}
 {% macro cookmode(title, steps, ings, rid="") %}
-<button type="button" class="btn cm-open" id="cmOpen">{{ ic("chef", "mid") }} Готувати покроково</button>
+<button type="button" class="btn cm-open" id="cmOpen">Готувати</button>
 <dialog class="cm" id="cm" aria-label="Покроковий режим: {{ title }}">
   <div class="cm-top">
     <button type="button" class="cm-x" id="cmX" aria-label="Закрити">✕</button>

@@ -51,6 +51,19 @@ document.addEventListener('turbo:before-cache', function () {
   document.querySelectorAll('.hm-pick.out').forEach(function (x) { x.classList.remove('out'); });
   document.querySelectorAll('.sw-cap').forEach(function (x) { x.style.removeProperty('--sx'); });
 });
+// Закладка рецепта (дизайн «КОШИК»): одразу міняємо вигляд, зберігаємо без перезавантаження; = «смачно» (dish_likes)
+document.addEventListener('click', function (e) {
+  var b = e.target.closest('.rx-bm'); if (!b) return; e.preventDefault();
+  var id = b.dataset.id, on = !b.classList.contains('on'), m = document.querySelector('meta[name=csrf]');
+  var set = function (v) { document.querySelectorAll('.rx-bm[data-id="' + id + '"]').forEach(function (x) {
+    x.classList.toggle('on', v); x.setAttribute('aria-pressed', v ? 'true' : 'false');
+    x.setAttribute('aria-label', v ? 'Прибрати з улюблених' : 'Зберегти в улюблені'); }); };
+  set(on); if (window.haptic) haptic(10);
+  var fd = new FormData(); fd.append('csrf', m ? m.content : ''); fd.append('id', id);
+  fetch('/menu/like', { method: 'POST', body: fd, credentials: 'same-origin' }).then(function (r) { return r.json(); })
+    .then(function (d) { if (typeof d.liked === 'boolean') set(d.liked); if (window.toast) toast(d.liked ? 'Збережено в улюблені' : 'Прибрано з улюблених'); })
+    .catch(function () { set(!on); });
+});
 window.swipe = function (root, o) {
   o.api = { refresh: function () { refresh(); } };
   var s = null, lastDrag = 0, em = o.emoji || ['🥲', '😋'];

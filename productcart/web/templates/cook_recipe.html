@@ -1,32 +1,29 @@
 {% extends "base.html" %}
 {% block title %}{{ it.recipe.title }} — рецепт · Кошик з акцій{% endblock %}
-{% block hback %}<a class="td-back hback" href="/cook" aria-label="До списку «Готую»">←</a>{% endblock %}
+{% block hback %}<a class="td-back hback" href="/recipes" aria-label="Назад">←</a>{% endblock %}
 {% block body %}
 {% set r = it.recipe %}{% set d = it.dish %}
-<section class="td-hero">
-  {% if r.id in photos %}<img src="{{ photos[r.id] }}" alt="">{% else %}<span class="e" aria-hidden="true">{{ r.emoji }}</span>{% endif %}
-  <div><h1 class="xh">{{ r.title }}</h1>{% set kc = kcal(r) %}<span class="td-pill">{{ ic("clock", "sm") }} {{ r.minutes }} хв{% if kc %} · ≈ {{ kc }} ккал{% endif %} · {{ d.people }} {{ plural(d.people, 'порція', 'порції', 'порцій') }}</span></div>
+{% import "_rp.html" as rp with context %}
+<div class="rp">
+{{ rp.head(r, d.people, ('/cook/' ~ r.id ~ '?n=' ~ (d.people + 1)) if d.people < 12 else '', photos, likes) }}
+{% if r.steps %}{{ rp.tabs() }}{% endif %}
+<section class="rc-pane" id="rcP">
+  <ul class="rp-ings">
+    {% for k, q in d.ingredients.items() %}<li><span>{{ ingredients[k][0] }}</span><span>{{ fmt_qty(q, ingredients[k][1]) }}</span></li>{% endfor %}
+    {% for x in r.extras %}<li><span>{{ x }}</span><span>за смаком</span></li>{% endfor %}
+  </ul>
 </section>
-
-<h2 class="td-h">Продукти</h2>
-<div class="td-list">
-  {% for k, q in d.ingredients.items() %}
-  <div class="td-li"><span>{{ name_visual(ingredients[k][0]).emoji }} {{ ingredients[k][0] }}</span><span class="td-cost">{{ fmt_qty(q, ingredients[k][1]) }}</span></div>
-  {% endfor %}
-  {% for x in r.extras %}<div class="td-li"><span>{{ name_visual(x).emoji }} {{ x }}</span><span class="td-home soft">за смаком</span></div>{% endfor %}
-</div>
-
 {% if r.steps %}
-<h2 class="td-h">Як готувати</h2>
-<ol class="td-steps ck-steps">{% for s in r.steps %}<li>{{ s }}</li>{% endfor %}</ol>
+<section class="rc-pane" id="rcS" hidden>{{ rp.steps(r.steps) }}</section>
+{{ rp.tabs_js() }}
 {% set ns = namespace(ings=[]) %}{% for k, q in d.ingredients.items() %}{% set ns.ings = ns.ings + [name_visual(ingredients[k][0]).emoji ~ ' ' ~ ingredients[k][0] ~ ' — ' ~ fmt_qty(q, ingredients[k][1])] %}{% endfor %}{% for x in r.extras %}{% set ns.ings = ns.ings + [name_visual(x).emoji ~ ' ' ~ x] %}{% endfor %}
-{% from "_cookmode.html" import cookmode with context %}{{ cookmode(r.title, r.steps, ns.ings, r.id) }}
+{% from "_cookmode.html" import cookmode with context %}<div class="rp-act">{{ cookmode(r.title, r.steps, ns.ings, r.id) }}</div>
 {% endif %}
-
-{% from "_vote.html" import vote with context %}{% if r.id in recipe_ids %}{{ vote(r.id, p, user) }}{% endif %}
-{% if src %}<p class="hint">Рецепт з <a href="{{ src }}" target="_blank" rel="noopener">{{ src.split('/')[2] }}</a></p>{% endif %}
+{% if r.id in recipe_ids %}{{ rp.rate(r.id, p, user) }}{% endif %}
+{% if src %}<p class="hint rp-src">Рецепт з <a href="{{ src }}" target="_blank" rel="noopener">{{ src.split('/')[2] }}</a></p>{% endif %}
 {% if saved %}
 <form method="post" action="/cook/done" class="td-done-form"><input type="hidden" name="csrf" value="{{ user.csrf if user else '' }}"><input type="hidden" name="id" value="{{ r.id }}">
-  <button type="submit" class="btn">✓ Приготовано</button></form>
+  <button type="submit" class="rp-quiet">✓ Приготовано</button></form>
 {% endif %}
+</div>
 {% endblock %}

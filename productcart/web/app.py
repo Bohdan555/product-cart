@@ -2337,16 +2337,18 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
                       bought=bool(request.query_params.get("bought")))
 
     @app.get("/cook/{rid}", response_class=HTMLResponse)
-    def cook_recipe(request: Request, rid: str):
+    def cook_recipe(request: Request, rid: str, n: int = 0):
         u = user_of(request)
         p = load_profile(u["id"])[0] if u else guest_profile(request)
         it = next((x for x in cooking_items(p) if x["recipe"].id == rid), None)
-        if it is None:          # рецепт, якого немає у списку, теж показуємо — на 2 людей
+        if it is None:          # рецепт, якого немає у списку, теж показуємо — на скільки людей у профілі
             r = menu.RECIPE_BY_ID.get(rid) or {x.id: x for x in menu.user_recipes(p)}.get(rid)
             if not r:
                 return go("/cook")
             it = {"c": {"id": rid, "n": p.household or 2}, "recipe": r, "dish": menu.Dish(r, p.household or 2)}
-        return render(request, "cook_recipe.html", u, it=it, p=p, photos=menu_photos(), ingredients=menu.INGREDIENTS,
+        if 1 <= n <= 12:        # «2 порції +» — перерахувати кількості
+            it = {**it, "dish": menu.Dish(it["recipe"], n)}
+        return render(request, "cook_recipe.html", u, it=it, p=p, photos=menu_photos(), ingredients=menu.INGREDIENTS, likes=set(p.dish_likes),
                       fmt_qty=menu.fmt_qty, saved=any(c.get("id") == rid for c in p.cooking),
                       src=next((d.get("src") for d in p.my_dishes if d.get("id") == rid and d.get("src")), None))
 
@@ -2456,7 +2458,9 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
         # посилання «Немає» / «Є» для запасів, що «мабуть, є»: перемикаємо продукт у need
         toggle = {k: f"/today/dish/{rid}?" + today_qs(have, t, n, [x for x in need if x != k] if k in need else need + [k])
                   for k in opts[0].dish.recipe.ingredients if k in menu.ASSUMED}
-        return render(request, "today_dish.html", u, o=opts[0], p=p, qs=today_qs(have, t, n), is_demo=is_demo,
+        meal_q = request.query_params.get("meal") if request.query_params.get("meal") in MEALS else None
+        plus = (f"/today/dish/{rid}?" + today_qs(have, t, n + 1, need) + (f"&meal={meal_q}" if meal_q else "")) if n < 12 else ""
+        return render(request, "today_dish.html", u, o=opts[0], p=p, qs=today_qs(have, t, n), is_demo=is_demo, plus=plus, likes=set(p.dish_likes),
                       link=link, photos=menu_photos(), ingredients=menu.INGREDIENTS, fmt_qty=menu.fmt_qty,
                       t=t, n=n, have=have, need=need, toggle=toggle,
                       meal=request.query_params.get("meal") if request.query_params.get("meal") in MEALS else None)

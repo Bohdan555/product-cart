@@ -3,6 +3,7 @@
 {% block hback %}<a class="td-back hback" href="/today/dishes?{{ qs }}{% if meal %}&amp;meal={{ meal }}{% endif %}" aria-label="Назад">←</a>{% endblock %}
 {% block body %}
 {% set d = o.dish %}
+{% import "_rp.html" as rp with context %}
 {% set cartbtn %}{% if o.lines %}
   {% if user and link and not is_demo %}
   <form method="post" action="/today/cart" data-turbo="false">
@@ -15,62 +16,40 @@
   {% endif %}
 {% endif %}
 {% endset %}
-<section class="rc-hero{% if d.id not in photos %} nophoto{% endif %}">
-  {% if d.id in photos %}<img src="{{ photos[d.id] }}" alt="">{% else %}<span class="e" aria-hidden="true">{{ d.emoji }}</span>{% endif %}
-  <h1>{{ d.title }}</h1>
-</section>
-{% set kc = kcal(d.recipe) %}
-<div class="rc-meta"><span>{{ ic("clock", "sm") }} {{ d.minutes }} хв</span><span>{{ ic("family", "sm") }} {{ n }} {{ plural(n, 'порція', 'порції', 'порцій') }}</span>{% if kc %}<span>≈ {{ kc }} ккал</span>{% endif %}</div>
-
-{% if d.recipe.steps %}<div class="rc-seg" role="tablist" aria-label="Розділи рецепта"><button type="button" role="tab" class="on" aria-selected="true" data-pane="rcP">Продукти</button><button type="button" role="tab" aria-selected="false" data-pane="rcS">Рецепт</button></div>{% endif %}
+<div class="rp">
+{{ rp.head(d.recipe, n, plus, photos, likes) }}
+{% if d.recipe.steps %}{{ rp.tabs() }}{% endif %}
 <section class="rc-pane" id="rcP">
-<h2 class="td-h" id="prod">Продукти</h2>
-<div class="td-list">
+  <ul class="rp-ings" id="prod">
   {% for k, q in d.ingredients.items() %}{% set line = (o.lines|selectattr('key', 'equalto', k)|first) %}
-  <div class="td-li"><span>{{ name_visual(ingredients[k][0]).emoji }} {{ ingredients[k][0] }} <small>{{ fmt_qty(q, ingredients[k][1]) }}</small></span>
-    {% if line %}<span class="td-right"><span class="td-cost">{{ uah(line.cost) }}{% if line.regular > line.cost %}<s>{{ uah(line.regular) }}</s>{% endif %}</span>
-      {% if k in need %}<a class="td-toggle" href="{{ toggle[k] }}#prod" aria-label="{{ ingredients[k][0] }} насправді є вдома">Є</a>{% endif %}</span>
-    {% elif k in have %}<span class="td-home">є вдома</span>
-    {% else %}<span class="td-right"><span class="td-home soft">мабуть, є</span>{% if k in toggle %}<a class="td-toggle no" href="{{ toggle[k] }}#prod" aria-label="{{ ingredients[k][0] }}: немає, треба купити">Немає</a>{% endif %}</span>{% endif %}</div>
+    <li><span>{{ ingredients[k][0] }}
+      {% if line %}<small class="rp-buy">{{ uah(line.cost) }}{% if line.regular > line.cost %} <s>{{ uah(line.regular) }}</s>{% endif %}{% if k in need %} · <a class="td-toggle" href="{{ toggle[k] }}#prod" aria-label="{{ ingredients[k][0] }} насправді є вдома">є вдома</a>{% endif %}</small>
+      {% elif k in have %}<small class="rp-home">є вдома</small>
+      {% else %}<small>мабуть, є{% if k in toggle %} · <a class="td-toggle no" href="{{ toggle[k] }}#prod" aria-label="{{ ingredients[k][0] }}: немає, треба купити">немає</a>{% endif %}</small>{% endif %}</span>
+      <span>{{ fmt_qty(q, ingredients[k][1]) }}</span></li>
   {% endfor %}
-  {% for x in d.recipe.extras %}<div class="td-li"><span>{{ name_visual(x).emoji }} {{ x }}</span><span class="td-home soft">без ціни</span></div>{% endfor %}
-</div>
-
+  {% for x in d.recipe.extras %}<li><span>{{ x }}</span><span>за смаком</span></li>{% endfor %}
+  </ul>
 </section>
-{% if not d.recipe.steps %}{{ cartbtn }}{% endif %}
+{% if not d.recipe.steps %}<div class="rp-act">{{ cartbtn }}</div>{% endif %}
 
 {% if d.recipe.steps %}
-<section class="rc-pane" id="rcS" hidden>
-<h2 class="td-h">Як готувати</h2>
-<ol class="td-steps">{% for s in d.recipe.steps %}<li>{{ s }}</li>{% endfor %}</ol>
-</section>
-<script>
-(function () {   // «Продукти / Рецепт» — перемикач без перезавантаження
-  var seg = document.querySelector('.rc-seg'); if (!seg || seg._bound) return; seg._bound = true;
-  seg.addEventListener('click', function (e) {
-    var b = e.target.closest('[data-pane]'); if (!b) return;
-    [].forEach.call(seg.querySelectorAll('[data-pane]'), function (x) {
-      var on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-selected', on);
-      document.getElementById(x.dataset.pane).hidden = !on;
-    });
-    if (window.haptic) haptic(8);
-  });
-})();
-</script>
+<section class="rc-pane" id="rcS" hidden>{{ rp.steps(d.recipe.steps) }}</section>
+{{ rp.tabs_js() }}
 {% set ns = namespace(ings=[]) %}{% for k, q in d.ingredients.items() %}{% set ns.ings = ns.ings + [name_visual(ingredients[k][0]).emoji ~ ' ' ~ ingredients[k][0] ~ ' — ' ~ fmt_qty(q, ingredients[k][1])] %}{% endfor %}{% for x in d.recipe.extras %}{% set ns.ings = ns.ings + [name_visual(x).emoji ~ ' ' ~ x] %}{% endfor %}
-{% from "_cookmode.html" import cookmode with context %}<div class="rc-act">{{ cookmode(d.title, d.recipe.steps, ns.ings, d.id) }}{{ cartbtn }}</div>{# одна головна дія + тихе «в кошик» під нею — разом унизу #}
+{% from "_cookmode.html" import cookmode with context %}<div class="rp-act rc-act">{{ cookmode(d.title, d.recipe.steps, ns.ings, d.id) }}</div><div class="rp-cart">{{ cartbtn }}</div>
 {% endif %}
 
-<div class="rc-vote" id="cmVote"{% if d.recipe.steps %} hidden{% endif %}>{% from "_vote.html" import vote with context %}{{ vote(d.id, p, user) }}</div>
+<div class="rc-vote" id="cmVote">{{ rp.rate(d.id, p, user) }}</div>
 {% if not d.recipe.steps %}
 <form method="post" action="/today/cooked" class="td-done-form">
   {% if user %}<input type="hidden" name="csrf" value="{{ user.csrf }}">{% endif %}
   <input type="hidden" name="id" value="{{ d.id }}"><input type="hidden" name="n" value="{{ n }}">
-  <button type="submit" class="btn">Готую! 👩‍🍳</button>
+  <button type="submit" class="btn">Готую!</button>
 </form>
 {% else %}
 <script>
-(function () {   // «Готувати покроково» — і запам'ятати, що готуємо (як «Готую!»), без переходу зі сторінки
+(function () {   // «Готувати» — і запам'ятати, що готуємо, без переходу зі сторінки
   var b = document.getElementById('cmOpen'); if (!b || b._bound) return; b._bound = true;
   b.addEventListener('click', function () {
     if (b.dataset.sent) return; b.dataset.sent = '1';
@@ -80,4 +59,5 @@
 })();
 </script>
 {% endif %}
+</div>
 {% endblock %}

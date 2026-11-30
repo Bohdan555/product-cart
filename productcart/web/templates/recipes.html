@@ -68,18 +68,6 @@
   var box = document.getElementById('rx'); if (!box || box._bound) return; box._bound = true;
   var flt = document.getElementById('rxFlt'), chips = document.getElementById('rxChips');
   flt.addEventListener('click', function () { chips.hidden = !chips.hidden; flt.setAttribute('aria-expanded', chips.hidden ? 'false' : 'true'); });
-  // закладка = «смачно»: одразу міняємо вигляд, зберігаємо без перезавантаження (усі картки цієї страви на сторінці)
-  box.addEventListener('click', function (e) {
-    var b = e.target.closest('.rx-bm'); if (!b) return; e.preventDefault();
-    var id = b.dataset.id, on = !b.classList.contains('on');
-    var set = function (v) { box.querySelectorAll('.rx-bm[data-id="' + id + '"]').forEach(function (x) {
-      x.classList.toggle('on', v); x.setAttribute('aria-pressed', v ? 'true' : 'false'); }); };
-    set(on); if (window.haptic) haptic(10);
-    var fd = new FormData(); fd.append('csrf', box.dataset.csrf); fd.append('id', id);
-    fetch('/menu/like', { method: 'POST', body: fd, credentials: 'same-origin' }).then(function (r) { return r.json(); })
-      .then(function (d) { if (typeof d.liked === 'boolean') set(d.liked); if (window.toast) toast(d.liked ? 'Збережено в улюблені' : 'Прибрано з улюблених'); })
-      .catch(function () { set(!on); });
-  });
 })();
 </script>
 {% endblock %}
