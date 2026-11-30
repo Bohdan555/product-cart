@@ -2,7 +2,7 @@
 const qa = require('./lib.js').make('bigtext');
 const OUT = process.argv[3];
 const PAGES = [['/', '#hxGo'], ['/recipes', '.rx-search'], ['/today/dishes?t=60&n=2&meal=dinner', '#dkBtns [data-sw=r]'],
-  ['/cook/crepes-cottage', '#cmOpen'], ['/me', '.pf-row'], ['/tastes?next=/me', '#tsBtns [data-sw=r]']];
+  ['/cook/crepes-cottage', '#cmOpen'], ['/me', '.pf-h'], ['/tastes?next=/me', '#tsBtns [data-sw=r]']];
 (async () => {
   for (const ts of ['1.2', '1.4']) for (const dev of ['iPhone SE', 'iPhone 13']) {
     const p = await qa.phone(dev, 'light');
