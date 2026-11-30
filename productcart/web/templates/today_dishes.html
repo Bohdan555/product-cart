@@ -14,7 +14,7 @@
 {% macro card(o, i) %}{% set d = o.dish %}{% set got = o.have|length %}
   <article class="td-dish sw-card{% if d.id not in photos %} nophoto{% endif %}" data-dish="{{ d.id }}" data-sim="{{ sim.get(d.id, [])|join(',') }}" data-href="/today/dish/{{ d.id }}?{{ qs }}&amp;meal={{ meal }}" style="--c:var(--{{ PAL[i % 6] }})"{% if i > 1 %} hidden{% endif %}>
     <div class="td-ph">
-      {% if d.id in photos %}<img src="{{ photos[d.id] }}" alt="" {% if i > 1 %}loading="lazy"{% endif %} draggable="false">{% else %}<span class="e" aria-hidden="true">{{ d.emoji }}</span>{% endif %}
+      {% if d.id in photos %}<img src="{{ photos[d.id]|ph(900, 1200) }}" alt="" {% if i > 1 %}loading="lazy"{% endif %} draggable="false">{% else %}<span class="e" aria-hidden="true">{{ d.emoji }}</span>{% endif %}
     </div>
     <span class="sw-band" aria-hidden="true"></span>
     <b class="t">{{ d.title }}</b>

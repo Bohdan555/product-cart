@@ -1304,3 +1304,11 @@ def test_recipes_page_rows_search_and_bookmark(client):
     assert "Нічого не знайшли" in client.get("/recipes", params={"q": "zzzzz"}).text
     client.get("/menu")                                                     # меню тижня → «На черзі» по днях
     assert "На черзі" in client.get("/recipes").text and "Понеділок" in client.get("/recipes").text
+
+
+def test_photo_size_filter_makes_tall_unsplash_photo():
+    """Висока картка колоди — вертикальне фото потрібного розміру (не розтягнуте горизонтальне)."""
+    from productcart.web.app import ph_size
+    u = "https://images.unsplash.com/photo-1?ixid=x&w=720&h=540&fit=crop&crop=entropy&auto=format&q=70"
+    assert "w=900&h=1200" in ph_size(u, 900, 1200) and "q=78" in ph_size(u, 900, 1200)
+    assert ph_size("/static/x.png", 900, 1200) == "/static/x.png"

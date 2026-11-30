@@ -100,6 +100,13 @@ TASTE_GROUPS = [("Овочі й фрукти", ["vegetables", "fruits"]), ("Ка
 HIDE_TAGS = ["alcohol", "sweets", "household", "pork", "fish", "meat"]
 
 
+def ph_size(url: str, w: int, h: int) -> str:
+    """Фото Unsplash потрібного розміру й форми (висока картка — вертикальне фото, щоб не розтягувалось і не мило)."""
+    if not url or "images.unsplash.com" not in url:
+        return url
+    return re.sub(r"([?&])w=\d+&h=\d+", rf"\g<1>w={w}&h={h}", url).replace("&q=70", "&q=78")
+
+
 def create_app(db_path: str | None = None, app_secret: str | None = None, base_url: str | None = None, push_sender=None,
                gateway: SilpoGateway | None = None, secure_cookies: bool | None = None,
                google: GoogleAuth | None = None, telegram: Telegram | None = None, vision=None) -> FastAPI:
@@ -233,6 +240,7 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
     admin_emails = {e.strip().lower() for e in os.environ.get("ADMIN_EMAILS", "").split(",") if e.strip()}
     tpl.env.globals.update(watch_word=watch_word, ic=icons.ic)
     tpl.env.globals.update(kcal=menu.kcal_per_portion)
+    tpl.env.filters["ph"] = ph_size
     tpl.env.globals.update(click_url=lambda o: analytics.click_url(app_secret, o), visual=offer_visual, plural=plural,
                            name_visual=name_visual)
 
