@@ -90,12 +90,17 @@ window.swipe = function (root, o) {
     s.raf = 0; var c = s.c, d = s.dx, up = 0;
     if (s.axis === 'x' && d > 0 && o.back && !o.back(c)) d *= .25;
     if (s.axis === 'y') { up = Math.min(0, s.dy); d = 0; }
-    c.style.transform = 'translate(' + d + 'px,' + up + 'px) rotate(' + d / 20 + 'deg)';
+    else up = s.dy * .3;                                    // картка трохи йде й за пальцем угору-вниз — як справжня
+    c.style.transform = 'translate(' + d + 'px,' + up + 'px) rotate(' + (d / 18 * s.k) + 'deg)';   // взяли за низ — нахил у інший бік
+    var w = c.offsetWidth || 320; root.style.setProperty('--swp', Math.min(1, Math.abs(d || up) / (w * .45)).toFixed(3));   // наступна картка підростає
     carry(c, c.style.transform);
     lean(c, Math.max(-1, Math.min(1, d / 110)).toFixed(3));
     if (o.move) o.move(c, d, up);
   }
   function reset(c) {
+    root.classList.remove('sw-dragging'); root.style.setProperty('--swp', 0);
+    c.style.transition = 'transform .5s cubic-bezier(.34,1.4,.64,1),opacity .22s ease';   // повертається пружно
+    setTimeout(function () { if (!c.classList.contains('drag')) c.style.transition = ''; }, 520);
     c.classList.remove('drag'); c.style.transform = ''; lean(c, 0); if (o.move) o.move(c, 0, 0);
     var b = btns(); if (b) { b.style.transition = 'transform .25s cubic-bezier(.2,.8,.2,1)'; b.style.transform = ''; setTimeout(function () { carry(c, ''); }, 260); }
   }
@@ -106,14 +111,23 @@ window.swipe = function (root, o) {
     if (k) { var ok = !!(o.canUndo && o.canUndo()); k.disabled = !ok; }
     [].forEach.call(b.querySelectorAll('[data-sw=l],[data-sw=r]'), function (x) { x.disabled = !c; });
   }
-  function go(c, dir) { lastDrag = Date.now(); lean(c, dir === 'l' ? -1 : dir === 'r' ? 1 : 0); carry(c, '');   // картка відлітає, кнопки — на місці для наступної
+  function go(c, dir, t) {
+    if (t && dir !== 'u') {            // відлітає з того місця й тим темпом, як кинули пальцем
+      var w = c.offsetWidth || 320, v = Math.max(1.1, Math.abs(t.vx)), ms = Math.round(Math.max(170, Math.min(330, (w * 1.3 - Math.abs(t.dx)) / v)));
+      c.style.setProperty('--oy', Math.round(t.dy * .3 + t.vy * ms * .3) + 'px');
+      c.style.setProperty('--or', (dir === 'l' ? -1 : 1) * t.k * 16 + 'deg');
+      c.style.transition = 'transform ' + ms + 'ms cubic-bezier(.2,.55,.35,1),opacity ' + Math.round(ms * .7) + 'ms ease-in ' + Math.round(ms * .3) + 'ms';
+    } else { c.style.removeProperty('--oy'); c.style.removeProperty('--or'); }
+    root.classList.remove('sw-dragging'); root.style.setProperty('--swp', 0);
+    lastDrag = Date.now(); lean(c, dir === 'l' ? -1 : dir === 'r' ? 1 : 0); carry(c, '');   // картка відлітає, кнопки — на місці для наступної
     setTimeout(function () { var b = btns(); if (b) b.style.setProperty('--sx', 0); }, 260);
     o.done(c, dir); setTimeout(refresh, 450); setTimeout(refresh, 1500); }
   root.addEventListener('pointerdown', function (e) {
     if (!e.isPrimary || e.button > 0) return;
     var c = o.card(e.target); if (!c) { s = null; return; }
     fx(c);
-    s = { c: c, id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0, axis: null, vx: 0, vy: 0, lx: e.clientX, ly: e.clientY, lt: e.timeStamp, t0: e.timeStamp, raf: 0 };
+    var cr = c.getBoundingClientRect();
+    s = { c: c, k: e.clientY - cr.top > cr.height * .6 ? -1 : 1, id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0, axis: null, vx: 0, vy: 0, lx: e.clientX, ly: e.clientY, lt: e.timeStamp, t0: e.timeStamp, raf: 0 };
   });
   root.addEventListener('pointermove', function (e) {
     if (!s || e.pointerId !== s.id) return;
@@ -125,7 +139,7 @@ window.swipe = function (root, o) {
       var ax = Math.abs(s.dx), ay = Math.abs(s.dy); if (ax < 10 && ay < 10) return;
       s.axis = ax >= ay ? 'x' : (o.up && s.dy < 0 ? 'y' : 'no');
       if (s.axis === 'no') { s = null; return; }          // вертикальний рух — це прокрутка сторінки
-      s.c.classList.add('drag'); try { s.c.setPointerCapture(e.pointerId); } catch (err) {}
+      s.c.classList.add('drag'); s.c.style.transition = ''; root.classList.add('sw-dragging'); try { s.c.setPointerCapture(e.pointerId); } catch (err) {}
       if (o.start) o.start(s.c);
     }
     if (e.cancelable) e.preventDefault();
@@ -142,10 +156,10 @@ window.swipe = function (root, o) {
       if (t.dx < 0 && (t.dx < -far || fl && t.vx < 0)) dir = 'l';
       else if (t.dx > 0 && (t.dx > far || fl && t.vx > 0) && (!o.back || o.back(t.c))) dir = 'r';
     } else if (t.dy < -far || t.dy < -30 && (t.vy < -.4 || quick)) dir = 'u';
-    if (dir) { t.c.classList.remove('drag'); go(t.c, dir); } else reset(t.c);
+    if (dir) { t.c.classList.remove('drag'); go(t.c, dir, t); } else reset(t.c);
   });
   root.addEventListener('pointercancel', function (e) {
-    if (!s || e.pointerId !== s.id) return; var t = s; s = null; if (t.raf) cancelAnimationFrame(t.raf); reset(t.c);
+    if (!s || e.pointerId !== s.id) return; var t = s; s = null; if (t.raf) cancelAnimationFrame(t.raf); if (t.axis) reset(t.c);
   });
   root.addEventListener('click', function (e) {          // після свайпу «клік» не відкриває рецепт
     if (Date.now() - lastDrag < 400) { e.preventDefault(); e.stopImmediatePropagation(); }

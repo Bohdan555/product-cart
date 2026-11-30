@@ -36,5 +36,17 @@ const OUT = process.argv[3] || require('os').tmpdir();
   await qa.swipe(p, '.eat-row:not([hidden]) .wk-card', -150); await p.waitForTimeout(1600);
   const w1 = await w();
   qa.check('тиждень: свайп ← — інша страва', w1 !== w0, w0 + ' → ' + w1);
+  // колода страв: пружне повернення, наступна картка не «застрягає» збільшеною
+  await p.goto(qa.U + '/today/dishes?t=60&n=2&meal=dinner'); await p.waitForTimeout(900);
+  const top = '.sw-card:not([hidden]):not(.gone):not(.next)';
+  const bb = await (await p.$(top)).boundingBox(), sx0 = bb.x + bb.width / 2, sy0 = bb.y + bb.height * .4;
+  await p.cdp.send('Input.dispatchTouchEvent', {type: 'touchStart', touchPoints: [{x: sx0, y: sy0}]});
+  for (let i = 1; i <= 6; i++) { await p.cdp.send('Input.dispatchTouchEvent', {type: 'touchMove', touchPoints: [{x: sx0 + 10 * i, y: sy0 + 2 * i}]}); await p.waitForTimeout(30); }
+  const swp = await p.$eval('#swDeck', e => +getComputedStyle(e).getPropertyValue('--swp') || 0).catch(() => -1);
+  qa.check('колода: під час тягання наступна картка підростає', swp > 0, '--swp ' + swp);
+  await p.waitForTimeout(150); await p.cdp.send('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []}); await p.waitForTimeout(800);
+  qa.check('колода: відпустив біля місця — картка пружно повернулась', (await p.$eval(top, e => e.style.transform)) === '');
+  await qa.swipe(p, top, -170); await p.waitForTimeout(700);
+  qa.check('колода: після відльоту наступна картка — звичайного розміру', (await p.$eval(top, e => e.getBoundingClientRect().width)) >= bb.width - 2);
   await qa.done();
 })();
