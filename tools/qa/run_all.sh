@@ -32,6 +32,9 @@ if [ -z "$URL" ]; then
   run cookmode   node tools/qa/cookmode.js "$URL"
   run voice      node tools/qa/voice_cmds.js "$URL"
   run profile    node tools/qa/profile.js "$URL"
+  run morph      node tools/qa/morph.js "$URL"
+  run sheets     node tools/qa/sheets.js "$URL"
+  run bigtext    node tools/qa/bigtext.js "$URL"
   run layout     node tools/qa/layout.js "$URL" "$OUT/layout"
   grep -E '"lvl": "(ERROR|CRITICAL)"|Traceback' "$OUT/server.log" | head -5 > "$OUT/server-errors.log"
   if [ -s "$OUT/server-errors.log" ]; then RES+=("✗ помилки сервера — $OUT/server-errors.log"); FAIL=1; fi

@@ -600,10 +600,10 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
     def me_page(request: Request):
         """Профіль: статистика, кухня (сім'я, час, смаки, свої страви), підключення («Сільпо», Telegram)."""
         u = user_of(request)
-        p = load_profile(u["id"])[0] if u else guest_profile(request)
+        p, consent = load_profile(u["id"]) if u else (guest_profile(request), False)
         mine = menu.user_recipes(p)
         days = day_labels(p)[:p.dinners]
-        ctx = dict(p=p, mine=mine, days=days, taste_n=taste_counts(p),
+        ctx = dict(p=p, mine=mine, days=days, taste_n=taste_counts(p), consent=consent, diets=list(DIETS),
                    link=silpo_link(u["id"]) if u else None, chat=tg_chat(u["id"]) if u else None,
                    push_n=len(push_subs(u["id"])) if u else 0,
                    likes=[TAG_LABELS.get(t, t) for t in p.likes][:4], hides=[TAG_LABELS.get(t, t) for t in p.dislikes][:3],

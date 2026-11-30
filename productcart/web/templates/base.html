@@ -15,6 +15,22 @@
 {% if user %}<meta name="csrf" content="{{ user.csrf }}">{% endif %}
 <meta name="turbo-cache-control" content="no-preview">
 <meta name="view-transition" content="same-origin">
+<script>
+/* Розмір тексту з налаштувань iPhone (Дисплей → Розмір тексту / Доступність → Більший текст): Safari віддає його
+   через системний шрифт «-apple-system-body» (звичайний — 17 px). Інші браузери — без змін. Для перевірки: localStorage ts-test. */
+(function () {
+  var r = 1, t = null;
+  try { t = localStorage.getItem('ts-test'); } catch (e) {}
+  if (t) r = +t;
+  else if (window.CSS && CSS.supports && CSS.supports('font', '-apple-system-body')) {
+    var p = document.createElement('span'); p.style.cssText = 'font:-apple-system-body;position:absolute;visibility:hidden';
+    document.documentElement.appendChild(p); r = parseFloat(getComputedStyle(p).fontSize) / 17 || 1; p.remove();
+  }
+  r = Math.max(.88, Math.min(1.4, r));
+  document.documentElement.style.setProperty('--ts', r.toFixed(3));
+  if (r >= 1.17) document.documentElement.classList.add('ts-big');
+})();
+</script>
 <script src="/static/vendor/turbo-8.0.12.js" defer></script>
 <script src="/static/ui.js?v={{ js_v }}" defer></script>
 <script>
@@ -89,6 +105,100 @@ document.addEventListener('click', function (e) {
   };
   function all() { document.querySelectorAll('[data-tint]').forEach(window.dishTint); }
   document.addEventListener('turbo:load', all); if (document.readyState !== 'loading') all(); else document.addEventListener('DOMContentLoaded', all);
+})();
+/* Рецепт «виростає» з картки (навик Apple: просторова послідовність) — View Transitions: фото, на яке натиснули,
+   отримує ім'я «dish», а на сторінці рецепта так зветься фото-«пігулка» — браузер плавно перетворює одне в інше.
+   «Назад» — так само у зворотний бік: картку тієї ж страви знову називаємо «dish». */
+(function () {
+  var K = 'morph', reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function clear(root) { (root || document).querySelectorAll('[style*="view-transition-name"]').forEach(function (e) { if (e.style.viewTransitionName === 'dish') e.style.viewTransitionName = ''; }); }
+  window.morphFrom = function (el, id) {
+    if (reduce || !el || !document.startViewTransition) return;
+    clear(); el.style.viewTransitionName = 'dish';
+    try { sessionStorage.setItem(K, id); } catch (e) {}
+  };
+  document.addEventListener('click', function (e) {     // «Рецепти»: фото чи назва страви → рецепт
+    var a = e.target.closest && e.target.closest('.rx-c a[href^="/cook/"], a.rx-ph[href^="/cook/"]'); if (!a) return;
+    var c = a.closest('.rx-c'), ph = (c && c.querySelector('.rx-ph')) || a;
+    morphFrom(ph, a.getAttribute('href').split('/')[2].split('?')[0]);
+  }, true);
+  var leaving = false;
+  function mark() { leaving = !!document.querySelector('.rp-ph'); }   // зараз на сторінці рецепта? (при «назад» адреса вже інша — дивимось на вміст)
+  document.addEventListener('turbo:load', mark); mark();
+  document.addEventListener('turbo:before-render', function (e) {   // повертаємось «назад» — назвати картку цієї страви
+    var nb = e.detail.newBody; clear(nb);                            // старі імена зі збереженої копії сторінки — геть
+    if (reduce || !leaving) return;
+    var id; try { id = sessionStorage.getItem(K); } catch (err) {} if (!id) return;
+    var el = nb.querySelector('.sw-card[data-dish="' + id + '"]:not([hidden]) .td-ph') || nb.querySelector('a.rx-ph[href^="/cook/' + id + '"]');
+    if (el) el.style.viewTransitionName = 'dish';
+  });
+  document.addEventListener('turbo:load', function () { setTimeout(function () { if (!document.querySelector('.rp-ph')) clear(); }, 700); });
+})();
+/* Шторка знизу (навик Apple: аркуш). Рядок з data-pf-sheet="id" відкриває <div class="sh-wrap" id>. Шторка йде за пальцем,
+   відпущена — закривається чи повертається за інерцією кидка (проєкція v·d/(1−d)); фон відступає вглиб. Esc, ✕, тап по фону — закрити. */
+(function () {
+  var cur = null, from = null, reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var EASE = 'cubic-bezier(.32,.72,0,1)';      // крива аркушів iOS
+  function sh(w) { return w.querySelector('.sh'); }
+  function set(w, y, ms) {                       // y — зсув шторки вниз (px); фон і затемнення — пропорційно
+    var s = sh(w), h = s.offsetHeight || 1, k = Math.max(0, Math.min(1, 1 - y / h));
+    s.style.transition = w.querySelector('.sh-scrim').style.transition = ms ? 'transform ' + ms + 'ms ' + EASE + ',opacity ' + ms + 'ms ' + EASE : 'none';
+    s.style.transform = 'translateY(' + y + 'px)';
+    w.querySelector('.sh-scrim').style.opacity = k;
+    document.documentElement.style.setProperty('--shk', k.toFixed(3));
+    document.documentElement.classList.toggle('sh-anim', !!ms);
+  }
+  function open(id, src) {
+    var w = document.getElementById(id); if (!w) return false;
+    if (cur) close(true);
+    if (w.parentNode !== document.body) document.body.appendChild(w);   // поза сторінкою, що відступає вглиб
+    cur = w; from = src || document.activeElement; w.hidden = false;
+    document.documentElement.classList.add('sh-open');
+    if (reduce) { set(w, 0, 0); w.classList.add('sh-fade'); }
+    else { set(w, sh(w).offsetHeight, 0); requestAnimationFrame(function () { requestAnimationFrame(function () { set(w, 0, 480); }); }); }
+    var f = w.querySelector('input:not([type=hidden]),button:not(.sh-x)'); setTimeout(function () { if (f) f.focus({ preventScroll: true }); }, 60);
+    if (window.haptic) haptic(8);
+    return true;
+  }
+  function close(now) {
+    var w = cur; if (!w) return; cur = null;
+    var done = function () { w.hidden = true; w.classList.remove('sh-fade'); document.documentElement.classList.remove('sh-open', 'sh-anim'); document.documentElement.style.removeProperty('--shk'); if (from && from.focus) from.focus({ preventScroll: true }); };
+    if (now || reduce) { done(); return; }
+    set(w, sh(w).offsetHeight, 360); setTimeout(done, 360);
+  }
+  window.sheet = { open: open, close: close };
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('[data-pf-sheet]');
+    if (a && document.getElementById(a.dataset.pfSheet)) { e.preventDefault(); open(a.dataset.pfSheet, a); return; }
+    if (cur && e.target.closest('[data-sh-close]')) { e.preventDefault(); close(); }
+  });
+  document.addEventListener('keydown', function (e) { if (cur && e.key === 'Escape') close(); });
+  document.addEventListener('turbo:before-visit', function () { if (cur) close(true); });
+  // перетягування: за ручку/шапку — завжди; за вміст — коли він прокручений до верху і тягнуть униз
+  var d = null;
+  document.addEventListener('pointerdown', function (e) {
+    if (!cur || !e.isPrimary) return; var s = sh(cur); if (!s.contains(e.target)) return;
+    var head = e.target.closest('.sh-grab,.sh-h'), body = s.querySelector('.sh-body');
+    if (!head && (body.scrollTop > 0 || e.target.closest('input,button,label,a,output'))) return;
+    var y0 = 0; try { y0 = new DOMMatrixReadOnly(getComputedStyle(s).transform).m42; } catch (err) {}   // підхопили на льоту — з поточного місця
+    d = { id: e.pointerId, y: e.clientY - y0, last: e.clientY, t: e.timeStamp, v: 0, moved: false, head: !!head };
+  });
+  document.addEventListener('pointermove', function (e) {
+    if (!d || e.pointerId !== d.id || !cur) return;
+    var dy = e.clientY - d.y, dt = Math.max(1, e.timeStamp - d.t);
+    if (!d.moved) { if (Math.abs(e.clientY - d.last) < 4 && !d.head) return; d.moved = true; try { sh(cur).setPointerCapture(e.pointerId); } catch (err) {} }
+    d.v = .6 * (e.clientY - d.last) / dt + .4 * d.v; d.last = e.clientY; d.t = e.timeStamp;
+    if (dy < 0) { var H = sh(cur).offsetHeight; dy = -(-dy * H * .55) / (H + .55 * -dy); }   // угору — гумове опирання
+    set(cur, dy, 0); if (e.cancelable) e.preventDefault();
+  }, { passive: false });
+  function up(e) {
+    if (!d || e.pointerId !== d.id) return; var t = d; d = null; if (!cur || !t.moved) return;
+    if (e.timeStamp - t.t > 90) t.v = 0;                                   // палець зупинився — кидка немає
+    var y = new DOMMatrixReadOnly(getComputedStyle(sh(cur)).transform).m42, H = sh(cur).offsetHeight;
+    var proj = y + t.v * (.998 / (1 - .998));                              // куди «долетіла б» за інерцією
+    if (proj > H * .5) close(); else set(cur, 0, 420);
+  }
+  document.addEventListener('pointerup', up); document.addEventListener('pointercancel', up);
 })();
 window.swipe = function (root, o) {
   o.api = { refresh: function () { refresh(); } };

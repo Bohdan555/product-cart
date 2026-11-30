@@ -84,7 +84,7 @@
     start: function () { try { localStorage.setItem('sw-swiped', '1'); } catch (err) {} deck.classList.add('known'); document.body.classList.add('sw-known'); },
     move: function (c, dx) { c.style.setProperty('--no', Math.max(0, Math.min(1, -dx / 90))); c.style.setProperty('--yes', Math.max(0, Math.min(1, dx / 90))); },
     done: function (c, d) { out(d === 'r' ? 1 : -1); },
-    tap: open
+    tap: function (c) { if (window.morphFrom) morphFrom(c.querySelector('.td-ph'), c.dataset.dish); open(c); }   // фото картки «виростає» в рецепт
   });
   try { if (localStorage.getItem('sw-swiped')) { deck.classList.add('known'); document.body.classList.add('sw-known'); } } catch (e) {}
   deck.querySelectorAll('.sw-card').forEach(function (c) { if (window.dishTint) dishTint(c); });   // колір страви → низ картки й сяйво
