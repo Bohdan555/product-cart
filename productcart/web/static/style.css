@@ -2673,3 +2673,16 @@ html,body{overflow-x:clip}
 body:has(.hx) footer{display:none}
 @media (max-width:380px){.hx-seg button{font-size:14.5px;padding:0 4px;white-space:nowrap}}
 .rx-ph img{padding:0!important;background:none!important;border-radius:0!important;filter:saturate(1.18) contrast(1.06) brightness(1.03) sepia(.06)}
+/* Рецепти — картка точно за макетом Figma (Recipe, 102:1582): фото 180×240 «пігулкою» (радіус 999px, не овал),
+   поверх — сірий шар rgba(128,128,128,.3) у режимі «насиченість» (приглушені кольори), назва 16/24 у 2 рядки,
+   хвилини 14/20 сірим, закладка 24px, від фото до тексту — 10px, між назвою й хвилинами — 8px */
+.rx-ph{aspect-ratio:3/4;border-radius:999px;isolation:isolate}
+.rx-ph img{filter:none!important}
+.rx-ph::after{content:"";position:absolute;inset:0;background:rgba(128,128,128,.3);mix-blend-mode:saturation;pointer-events:none;border-radius:inherit}
+.rx-row .rx-c{flex:0 0 160px}
+.rx-grid{gap:24px 24px}
+.rx-t{margin-top:10px;gap:8px}
+.rx-t b{font:400 16px/24px var(--body);min-height:48px;color:var(--ink)}
+.rx-t small{font:400 14px/20px var(--body);margin-top:8px;color:var(--muted)}
+.rx-bm{width:44px;height:44px;margin:-10px -10px 0 -2px}
+.rx-bm .ico{width:24px;height:24px}
