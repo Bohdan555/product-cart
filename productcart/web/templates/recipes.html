@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block title %}Рецепти — Кошик з акцій{% endblock %}
+{% block body %}
+{# Рецепти за дизайном «КОШИК» (Figma): заголовок, пошук рискою, «Свій рецепт / З інтернету»,
+   добірки рядками (обрав власник: варіант B) з «капсульними» (овальними) фото й закладкою. #}
+{% macro card(r, over="") %}
+<div class="rx-c">
+  <a class="rx-ph" href="/cook/{{ r.id }}" aria-label="{{ r.title }}">{% if r.id in photos %}<img src="{{ photos[r.id] }}" alt="" loading="lazy">{% else %}<span class="e" aria-hidden="true">{{ r.emoji }}</span>{% endif %}</a>
+  <div class="rx-t">
+    <a href="/cook/{{ r.id }}">{% if over %}<em>{{ over }}</em>{% endif %}<b>{{ r.title }}</b><small>{{ r.minutes }} хв</small></a>
+    <button type="button" class="rx-bm{% if r.id in likes %} on{% endif %}" data-id="{{ r.id }}" aria-pressed="{{ 'true' if r.id in likes else 'false' }}"
+      aria-label="{{ 'Прибрати з улюблених' if r.id in likes else 'Зберегти в улюблені' }}: {{ r.title }}">{{ ic("bookmark") }}</button>
+  </div>
+</div>
+{% endmacro %}
+<div class="rx" id="rx" data-csrf="{{ user.csrf if user else '' }}">
+  <div class="rx-hd">
+    <h1 class="rx-h">{% if results is not none %}{{ ftitle }}{% else %}Рецепти{% endif %}</h1>
+    <a class="rx-hist" href="/cook" aria-label="Готую й готувала нещодавно">{{ ic("history") }}</a>
+  </div>
+  <form class="rx-search" method="get" action="/recipes" role="search">
+    {{ ic("search") }}<input type="search" name="q" value="{{ q }}" placeholder="Назва або інгредієнт…" aria-label="Пошук рецептів" autocomplete="off" enterkeyhint="search">
+    {% if f %}<input type="hidden" name="f" value="{{ f }}">{% endif %}
+    <button type="button" class="rx-flt{% if f %} on{% endif %}" id="rxFlt" aria-label="Фільтри" aria-expanded="{{ 'true' if f else 'false' }}">{{ ic("sliders") }}</button>
+  </form>
+  <nav class="rx-chips" id="rxChips"{% if not f %} hidden{% endif %} aria-label="Фільтри">
+    {% for k, label in [("fast", "До 20 хв"), ("breakfast", "Сніданки"), ("dinner", "Обід і вечеря"), ("salad", "Салати"), ("fav", "Улюблені"), ("mine", "Мої")] %}
+    <a href="/recipes?f={{ k }}{% if q %}&amp;q={{ q|urlencode }}{% endif %}"{% if f == k %} class="on" aria-current="true"{% endif %}>{{ label }}</a>{% endfor %}
+    {% if f or q %}<a href="/recipes" class="rx-x">Скинути</a>{% endif %}
+  </nav>
+  <div class="rx-add">
+    <a class="rx-pill" href="/dishes#dform">{{ ic("plus") }}Свій рецепт</a>
+    <a class="rx-pill" href="/dishes#imp">{{ ic("link") }}З інтернету</a>
+  </div>
+
+  {% if results is not none %}
+    {% if results %}<div class="rx-grid">{% for r in results %}{{ card(r) }}{% endfor %}</div>
+    {% else %}<p class="rx-empty">Нічого не знайшли. Спробуйте інше слово{% if f %} або <a href="/recipes?q={{ q|urlencode }}">шукати серед усіх</a>{% endif %}.</p>{% endif %}
+  {% else %}
+    <section class="rx-sec">
+      <div class="rx-sh"><h2>Улюблені</h2>{% if liked|length > 2 %}<a href="/recipes?f=fav">Усі ›</a>{% endif %}</div>
+      {% if liked %}<div class="rx-row">{% for r in liked %}{{ card(r) }}{% endfor %}</div>
+      {% else %}<p class="rx-empty"><b>Поки що порожньо</b>Зберігайте рецепти закладкою — вони будуть тут.</p>{% endif %}
+    </section>
+    {% if queue %}
+    <section class="rx-sec">
+      <div class="rx-sh"><h2>На черзі</h2><a href="/menu">Тиждень ›</a></div>
+      <div class="rx-row">{% for day, r in queue %}{{ card(r, day) }}{% endfor %}</div>
+    </section>
+    {% endif %}
+    {% if mine %}
+    <section class="rx-sec">
+      <div class="rx-sh"><h2>Мої рецепти</h2><a href="/dishes">Керувати ›</a></div>
+      <div class="rx-row">{% for r in mine %}{{ card(r) }}{% endfor %}</div>
+    </section>
+    {% endif %}
+    {% for title, key, items in rows %}{% if items %}
+    <section class="rx-sec">
+      <div class="rx-sh"><h2>{{ title }}</h2><a href="/recipes?f={{ key }}">Усі ›</a></div>
+      <div class="rx-row">{% for r in items %}{{ card(r) }}{% endfor %}</div>
+    </section>
+    {% endif %}{% endfor %}
+    <a class="rx-all" href="/recipes?f=all">Усі рецепти ›</a>
+  {% endif %}
+</div>
+<script>
+(function () {
+  var box = document.getElementById('rx'); if (!box || box._bound) return; box._bound = true;
+  var flt = document.getElementById('rxFlt'), chips = document.getElementById('rxChips');
+  flt.addEventListener('click', function () { chips.hidden = !chips.hidden; flt.setAttribute('aria-expanded', chips.hidden ? 'false' : 'true'); });
+  // закладка = «смачно»: одразу міняємо вигляд, зберігаємо без перезавантаження (усі картки цієї страви на сторінці)
+  box.addEventListener('click', function (e) {
+    var b = e.target.closest('.rx-bm'); if (!b) return; e.preventDefault();
+    var id = b.dataset.id, on = !b.classList.contains('on');
+    var set = function (v) { box.querySelectorAll('.rx-bm[data-id="' + id + '"]').forEach(function (x) {
+      x.classList.toggle('on', v); x.setAttribute('aria-pressed', v ? 'true' : 'false'); }); };
+    set(on); if (window.haptic) haptic(10);
+    var fd = new FormData(); fd.append('csrf', box.dataset.csrf); fd.append('id', id);
+    fetch('/menu/like', { method: 'POST', body: fd, credentials: 'same-origin' }).then(function (r) { return r.json(); })
+      .then(function (d) { if (typeof d.liked === 'boolean') set(d.liked); if (window.toast) toast(d.liked ? 'Збережено в улюблені' : 'Прибрано з улюблених'); })
+      .catch(function () { set(!on); });
+  });
+})();
+</script>
+{% endblock %}

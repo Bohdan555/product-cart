@@ -10,13 +10,16 @@ const vis=sel=>p.evaluate(sel=>{const e=document.querySelector(sel);if(!e)return
 const back=async()=>{await p.click('a.hback, a.td-back');await p.waitForTimeout(1200);};
 const go=async(u)=>{await p.evaluate(u=>Turbo.visit(u),u);await p.waitForTimeout(1200);};
 let bad=0;const check=async(name,sel)=>{const v=await vis(sel);console.log(name.padEnd(40),v);if(v!=='видно')bad++;};
-// головна: 😋 → рецепт → назад
-await go('/');await check('головна — на старті','.hm-pick .hm-hero-card');
-await p.click('#hmBtns [data-sw=r]');await p.waitForTimeout(1500);await back();await check('головна — 😋, рецепт, ←','.hm-pick .hm-hero-card');
-// головна: «Не хочу» → Тиждень → назад
-await p.click('#hmBtns [data-sw=l]');await p.waitForTimeout(1500);await go('/menu');await back();await check('головна — «Не хочу», тиждень, ←','.hm-pick .hm-hero-card');
-// головна: «Назад» у капсулі → рецепт (тап) → назад
-await p.click('#hmBtns [data-sw=back]');await p.waitForTimeout(1500);await p.click('.hm-pick .hm-hero-card');await p.waitForTimeout(1500);await back();await check('головна — ↺, тап, рецепт, ←','.hm-pick .hm-hero-card');
+// головна (дизайн «КОШИК»): вибір у перемикачах пам'ятається після «Готувати» → «←»
+await go('/');await check('головна — на старті','#hxGo');
+await p.click('.hx-seg [data-v=week]');await p.click('.hx-seg [data-v=new]');await p.waitForTimeout(200);
+await p.click('#hxGo');await p.waitForTimeout(1500);await back();await check('головна — тиждень+новеньке, меню, ←','#hxGo');
+{const w=await p.$eval('.hx-seg [data-v=week]',e=>e.getAttribute('aria-checked'));console.log('головна — вибір пам’ятається'.padEnd(40),w==='true'?'видно':'ЗАБУЛА');if(w!=='true')bad++;}
+// рецепти: закладка → рецепт → назад — закладка на місці
+await go('/recipes');await check('рецепти — на старті','.rx-row .rx-c');
+const rid=await p.$eval('.rx-row .rx-bm',e=>e.dataset.id);await p.click('.rx-row .rx-bm');await p.waitForTimeout(700);
+await p.click('.rx-row .rx-ph');await p.waitForTimeout(1500);await back();await check('рецепти — закладка, рецепт, ←','.rx-row .rx-c');
+{const on=await p.$eval('.rx-bm[data-id="'+rid+'"]',e=>e.classList.contains('on'));console.log('рецепти — закладка збереглась'.padEnd(40),on?'видно':'ЗНИКЛА');if(!on)bad++;}
 // колода: 😋 → рецепт → назад
 await go('/today/dishes?have=rice,eggs&t=60&n=2&meal=dinner');await check('колода — на старті','.sw-card:not([hidden]):not(.gone)');
 await p.click('#dkBtns [data-sw=r]');await p.waitForTimeout(1500);await back();await check('колода — 😋, рецепт, ←','.sw-card:not([hidden]):not(.gone)');

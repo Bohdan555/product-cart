@@ -1,86 +1,47 @@
 {% extends "base.html" %}
 {% block title %}Кошик з акцій — що приготувати з того, що є, і з акцій «Сільпо»{% endblock %}
 {% block body %}
-<h1 class="hm-h">Що готуємо?</h1>
-{% set brk = meal == "breakfast" %}
-{% if pick %}
-<nav class="hm-seg" aria-label="На коли"><a class="on" href="/" aria-current="page">Сьогодні</a><a href="/menu">Тиждень</a></nav>
-<div class="hm-pick" id="hmPick" data-fit="#hmInfo,#hmBtns,#hmOther" data-fit-max="460" data-id="{{ pick.id }}" data-csrf="{{ user.csrf if user else '' }}">
-<a class="hm-hero-card" href="/today/dish/{{ pick.id }}?meal={{ meal }}" aria-describedby="hmInfo">
-  <img src="{{ hero }}" alt="" fetchpriority="high">
-  <span class="hm-st y" aria-hidden="true">Смачно</span><span class="hm-st n" aria-hidden="true">Не моє</span>
-</a>
-<div class="hm-hc-t" id="hmInfo"><b>{{ pick.title }}</b><small>{{ "Сьогодні радимо · " if personal else "" }}{{ pick.minutes }} хв</small></div>
+{# Головна за дизайном «КОШИК» (Figma, Home1): «Що готуємо?», два перемикачі й одна кнопка «Готувати».
+   Куди веде «Готувати»:
+     на сьогодні + з того, що є вдома → /today (сказати чи написати продукти)
+     на сьогодні + щось новеньке     → колода страв без продуктів (з акцій і за смаками)
+     на тиждень  + з того, що є вдома → «Що є вдома» на тиждень (/pantry; гість — меню тижня)
+     на тиждень  + щось новеньке     → меню тижня (/menu) #}
+<div class="hx" id="hx">
+  <h1 class="hx-h">Що готуємо?</h1>
+  <div class="hx-seg" role="radiogroup" aria-label="На коли" data-k="when">
+    <button type="button" role="radio" data-v="today" aria-checked="true">На сьогодні</button>
+    <button type="button" role="radio" data-v="week" aria-checked="false">На тиждень</button>
+  </div>
+  <div class="hx-seg" role="radiogroup" aria-label="З чого" data-k="what">
+    <button type="button" role="radio" data-v="home" aria-checked="true">З того, що є вдома</button>
+    <button type="button" role="radio" data-v="new" aria-checked="false">Щось новеньке</button>
+  </div>
+  <a class="btn hx-go" id="hxGo" href="/today">Готувати</a>
 </div>
-{% from "_swcap.html" import swcap with context %}{{ swcap("hmBtns", "Не моє", "Смачно", "Не моє — показати іншу", "Смачно — відкрити рецепт") }}
 <script>
-(function () {   // «Інша»: цю й схожі страви поки не пропонуємо (як 🥲 на картці) і показуємо наступну — без перезавантаження
-  var box = document.getElementById('hmPick'); if (!box || box._bound) return; box._bound = true;
-  var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  var card = box.querySelector('.hm-hero-card'), img = card.querySelector('img'), t = box.querySelector('.hm-hc-t');
-  card.classList.remove('out-l', 'out-r', 'in-l', 'in-r', 'drag'); card.style.transform = ''; card.style.removeProperty('--sx'); box.classList.remove('out');
-  function snooze(id, undo) {
-    var fd = new FormData(); fd.append('csrf', box.dataset.csrf); fd.append('id', id); if (undo) fd.append('undo', '1');
-    return fetch('/dish/snooze', { method: 'POST', body: fd, credentials: 'same-origin' });
+(function () {
+  var box = document.getElementById('hx'); if (!box || box._bound) return; box._bound = true;
+  var GO = {
+    'today-home': '/today',
+    'today-new': '/today/dishes?t=60&n={{ people }}&meal={{ meal }}',
+    'week-home': '{{ "/pantry" if user else "/menu" }}',
+    'week-new': '/menu'
+  };
+  var st = { when: 'today', what: 'home' };
+  try { var s = JSON.parse(localStorage.getItem('hx') || '{}'); if (s.when) st.when = s.when; if (s.what) st.what = s.what; } catch (e) {}
+  function paint() {
+    box.querySelectorAll('.hx-seg').forEach(function (g) {
+      g.querySelectorAll('[data-v]').forEach(function (b) { b.setAttribute('aria-checked', b.dataset.v === st[g.dataset.k] ? 'true' : 'false'); });
+    });
+    document.getElementById('hxGo').href = GO[st.when + '-' + st.what];
   }
-  var busy = false, from = 'r';
-  function show(d) {               // підвантажуємо фото, тоді нова картка плавно «заїжджає» з протилежного боку
-    if (!d.id) { settle(); return; }
-    var pre = new Image();
-    pre.onload = pre.onerror = function () {
-      box.dataset.id = d.id; card.href = d.href; img.src = d.photo;
-      t.querySelector('small').textContent = t.querySelector('small').textContent.replace(/\d+ хв/, d.minutes + ' хв'); t.querySelector('b').textContent = d.title;
-      settle(true);
-    };
-    pre.src = d.photo;
-  }
-  function settle(fresh) {
-    card.classList.remove('out-l', 'out-r'); card.style.transform = ''; card.style.removeProperty('--sx'); box.classList.remove('out'); busy = false;
-    if (fresh && !reduce) { card.classList.add('in-' + from); void card.offsetWidth; card.classList.remove('in-' + from); }
-  }
-  function cur() { return { id: box.dataset.id, href: card.getAttribute('href'), photo: img.getAttribute('src'), title: t.querySelector('b').textContent,
-    minutes: (t.querySelector('small').textContent.match(/\d+/) || [''])[0] }; }
-  function next() { return fetch('/home/pick', { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(show); }
-  var HK = 'hm-hist', hist = [];  // що сховали (← / 🥲) — «↺ Назад» повертає; пам'ятаємо й після переходу на іншу сторінку
-  try { hist = JSON.parse(sessionStorage.getItem(HK) || '[]'); } catch (e) {}
-  function keep() { try { sessionStorage.setItem(HK, JSON.stringify(hist.slice(-20))); } catch (e) {} }
-  function skip(swiped) {
-    if (busy) return; busy = true; from = 'r';
-    var id = box.dataset.id, was = cur(); if (swiped) card.classList.add('out-l'); else box.classList.add('out');
-    if (window.haptic) haptic(12);
-    hist.push(was); keep();
-    snooze(id).then(next).catch(function () { hist.pop(); keep(); settle(); });
-  }
-  function back() {
-    if (busy || !hist.length) return false; busy = true; from = 'l';
-    var d = hist.pop(); keep(); card.classList.add('out-r'); if (window.haptic) haptic(12);
-    snooze(d.id, true).then(function () { show(d); }).catch(function () { hist.push(d); keep(); settle(); }); return true;
-  }
-  function like() {                // 😋 — смакує: запам'ятовуємо й відкриваємо рецепт
-    if (busy) return; busy = true; card.classList.add('out-r');
-    var fd = new FormData(); fd.append('csrf', box.dataset.csrf); fd.append('id', box.dataset.id); fd.append('vote', 'up'); fd.append('src', 'home');
-    var go = function () { if (window.Turbo) Turbo.visit(card.href); else location.href = card.href; };
-    fetch('/recipe/vote', { method: 'POST', body: fd, credentials: 'same-origin' }).then(go, go);
-  }
-  // свайп по картці: ← не хочу (інша страва), → смачно (рецепт); «↺ Назад» — попередня; дотик — відкрити рецепт
-  card.setAttribute('draggable', 'false'); img.setAttribute('draggable', 'false');
-  swipe(box, {
-    card: function (x) { return !busy && card.contains(x) ? card : null; },
-    top: function () { return card; }, emoji: ['Не моє', 'Смачно'], btns: '#hmBtns', still: true,
-    undo: back, canUndo: function () { return hist.length > 0 && !busy; },
-    start: function () { try { localStorage.setItem('hm-swiped', '1'); } catch (e) {} box.classList.add('known'); },
-    done: function (c, d) { if (d === 'l') skip(true); else like(); }
+  box.addEventListener('click', function (e) {
+    var b = e.target.closest('.hx-seg [data-v]'); if (!b) return;
+    st[b.closest('.hx-seg').dataset.k] = b.dataset.v; paint(); if (window.haptic) haptic(8);
+    try { localStorage.setItem('hx', JSON.stringify(st)); } catch (err) {}
   });
-  try { if (localStorage.getItem('hm-swiped')) box.classList.add('known'); } catch (e) {}
-  if (window.fitCards) fitCards();
+  paint();
 })();
 </script>
-<nav class="hm-links" id="hmOther" aria-label="Ще"><a class="hm-other" href="/today">{{ ic("mic", "sm") }} {{ "Що є вдома" if taste_ask else "Підібрати з того, що є вдома" }}</a>{% if taste_ask %}<a class="hm-other" href="/tastes?next=/">{{ ic("taste", "sm") }} Мої смаки</a>{% endif %}</nav>
-{% endif %}
-{% if cooking %}
-<a class="ck-card" href="/cook">
-  <span class="ck-thumbs" aria-hidden="true">{% for it in cooking %}<i>{{ it.recipe.emoji }}</i>{% endfor %}</span>
-  <span class="ck-t"><b>Готуєте: {{ cooking|map(attribute='recipe')|map(attribute='title')|join(', ')|truncate(48) }}</b><small>рецепти збережено →</small></span>
-</a>
-{% endif %}
 {% endblock %}

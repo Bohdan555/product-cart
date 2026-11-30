@@ -245,7 +245,7 @@ def test_menu_page_and_settings(client):
 
 def test_landing_and_guest_menu(client):
     r = client.get("/")
-    assert r.status_code == 200 and 'href="/today"' in r.text and 'href="/menu"' in r.text
+    assert r.status_code == 200 and 'href="/today"' in r.text and "'/menu'" in r.text and "Що готуємо?" in r.text   # головна за дизайном: перемикачі + «Готувати»
     assert "прототип" not in r.text and 'href="/me"' in r.text
     assert client.get("/week").headers["location"] == "/menu"
     assert client.get("/today").status_code == 200
@@ -812,7 +812,7 @@ def test_cook_list_saves_recipes_for_guest_and_user(client):
     r = client.post("/today/cooked", data={"id": "omelette", "n": "3"})
     assert 'href="/cook/omelette"' in r.text
     home = client.get("/").text
-    assert "Готуєте: Омлет з перцем і сиром" in home
+    assert "Омлет з перцем і сиром" in client.get("/cook").text                  # «Готую» — тепер у розділі «Рецепти» (історія)
     page = client.get("/cook/omelette").text
     assert "3 порції" in page and "Як готувати" in page and "✓ Приготовано" in page
     assert client.post("/cook/done", data={"id": "omelette"}).headers["location"] == "/cook?done=1"
@@ -855,7 +855,7 @@ def test_near_stores_gps_and_ip(client):
     assert far["stores"] == []
     assert client.get("/near", params={"lat": 999, "lon": 0}).status_code == 400
     home = client.get("/", headers=ip).text
-    assert 'id="hmLoc"' not in home and 'id="hmPick"' in home     # головна — одна колода страв; магазин обирають у меню
+    assert 'id="hmLoc"' not in home and 'id="hxGo"' in home       # головна — «Що готуємо?» з однією кнопкою; магазин обирають у меню
 
 
 
@@ -1129,10 +1129,9 @@ def test_tastes_swipe_saves_and_filters(client):
     page = client.get("/tastes").text
     assert page.count('class="td-dish sw-card ts-card') == len(tastes.CARDS) and 'data-sw="back"' in page
     token = register(client)
-    assert "/tastes?next=/" in client.get("/").text                     # на головній — запрошення, поки не свайпав
     r = client.post("/tastes", data={"csrf": token, "like": ["chicken", "potato"], "no": ["liver", "fish"], "skip": ["tofu"]})
     assert r.json()["ok"]
-    assert "/tastes?next=/" not in client.get("/").text and "смакує" in client.get("/me").text
+    assert "смакує" in client.get("/me").text
     q = {"have": "eggs,onion", "t": "60", "n": "2", "meal": "dinner"}
     ids = re.findall(r'data-dish="([^"]+)"', client.get("/today/dishes", params=q).text)
     assert ids and not any({"liver", "fish", "mackerel", "herring"} & set(menu.RECIPE_BY_ID[i].ingredients) for i in ids if i in menu.RECIPE_BY_ID)
@@ -1192,14 +1191,14 @@ def test_menu_swap_back_restores_previous(client):
 
 
 def test_home_recommends_dish_once_tastes_known(client):
+    from productcart import menu
     token = register(client)
-    home = client.get("/").text
-    assert "Сьогодні радимо" not in home and 'id="hmPick"' in home       # смаків ще не знаємо — щоденна страва, без «радимо»
+    first = client.get("/home/pick").json()["id"]                       # рекомендація (тепер — для колоди «Щось новеньке»)
+    assert first
     client.post("/tastes", data={"csrf": token, "like": ["chicken", "potato"], "no": ["fish"]})
-    home = client.get("/").text
-    rid = re.search(r'href="/today/dish/([\w-]+)\?meal=', home)
-    assert "Сьогодні радимо" in home and rid and 'href="/today">' in home and "Що готуємо?" in home
-    assert client.get("/").text == home or rid.group(1) in client.get("/").text        # протягом дня — та сама страва
+    rid = client.get("/home/pick").json()["id"]
+    assert rid and client.get("/home/pick").json()["id"] == rid                       # протягом дня — та сама страва
+    assert "fish" not in menu.RECIPE_BY_ID[rid].ingredients
 
 
 def test_taste_text_parse_save_and_journal(client, monkeypatch):
@@ -1243,12 +1242,12 @@ def test_taste_voice_page_and_order_free_speech(client):
 def test_home_skip_shows_another_recommendation(client):
     token = register(client)
     client.post("/tastes", data={"csrf": token, "like": ["chicken", "potato"]})
-    first = re.search(r'id="hmPick"[^>]*data-id="([\w-]+)"', client.get("/").text).group(1)
+    first = client.get("/home/pick").json()["id"]
     client.post("/dish/snooze", data={"csrf": token, "id": first})
-    second = re.search(r'id="hmPick"[^>]*data-id="([\w-]+)"', client.get("/").text).group(1)
+    second = client.get("/home/pick").json()["id"]
     assert second != first
     client.post("/dish/snooze", data={"csrf": token, "id": first, "undo": "1"})
-    assert re.search(r'id="hmPick"[^>]*data-id="([\w-]+)"', client.get("/").text).group(1) == first
+    assert client.get("/home/pick").json()["id"] == first
 
 
 def test_home_pick_json(client):
@@ -1287,3 +1286,21 @@ def test_tts_recipe_voice_cached_and_only_recipe_text(client, monkeypatch):
     assert tts.spoken("запікайте 35 хв при 200 °C") == "запікайте тридцять п'ять хвилин при температурі двісті градусів"
     assert tts.spoken("Додайте 1 ложку, варіть 4–5 хв") == "Додайте одну ложку, варіть чотири-п'ять хвилин"
     assert tts.words(1250) == "тисяча двісті п'ятдесят" and tts.words(2, fem=True) == "дві"
+
+
+def test_recipes_page_rows_search_and_bookmark(client):
+    """Рецепти (дизайн «КОШИК», варіант B): добірки рядками, пошук сіткою, закладка = «смачно», «на черзі» з меню тижня."""
+    token = register(client)
+    page = client.get("/recipes").text
+    assert "Рецепти" in page and "Поки що порожньо" in page and 'class="rx-row"' in page and 'href="/recipes"' in page
+    ids = re.findall(r'data-id="([\w-]+)"', page)
+    assert ids
+    assert client.post("/menu/like", data={"csrf": token, "id": ids[0]}).json()["liked"]
+    page = client.get("/recipes").text
+    assert "Поки що порожньо" not in page and f'class="rx-bm on" data-id="{ids[0]}"' in page          # з'явилось в «Улюблених»
+    found = client.get("/recipes", params={"q": "суп"}).text
+    assert 'class="rx-grid"' in found and found.count('class="rx-c"') >= 3
+    assert 'class="rx-grid"' in client.get("/recipes", params={"f": "fast"}).text
+    assert "Нічого не знайшли" in client.get("/recipes", params={"q": "zzzzz"}).text
+    client.get("/menu")                                                     # меню тижня → «На черзі» по днях
+    assert "На черзі" in client.get("/recipes").text and "Понеділок" in client.get("/recipes").text

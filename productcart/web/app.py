@@ -2084,6 +2084,45 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
         resp.background = later
         return resp
 
+    @app.get("/recipes", response_class=HTMLResponse)
+    def recipes_page(request: Request, q: str = "", f: str = ""):
+        """Рецепти (дизайн «КОШИК»): улюблені, «на черзі» (меню тижня по днях) і добірки рядками з «капсульними» фото;
+        пошук і фільтри — сітка. Закладка = «смачно» (dish_likes, /menu/like)."""
+        u = user_of(request)
+        p = load_profile(u["id"])[0] if u else guest_profile(request)
+        photos = menu_photos()
+        mine = menu.user_recipes(p)
+        by = {r.id: r for r in list(menu.RECIPES) + mine}
+        ok = [r for r in menu.RECIPES if menu.allowed(r, p, 999)]
+        liked = [by[i] for i in p.dish_likes if i in by]
+        likes_k = set(p.food_likes or ())
+
+        def top(pool, n=12):           # спершу з апетитним фото й зі смаками людини; стабільно в межах дня
+            seed = date.today().toordinal()
+            return sorted(pool, key=lambda r: (r.id not in photos, -len(set(r.ingredients) & likes_k),
+                                               hashlib.md5(f"{r.id}:{seed}".encode()).hexdigest()))[:n]
+        q = (q or "").strip()[:60]
+        results = None
+        if q or f:
+            pool = {"fast": [r for r in ok if r.minutes <= 20], "breakfast": [r for r in ok if "breakfast" in r.meals],
+                    "dinner": [r for r in ok if "dinner" in r.meals], "salad": [r for r in ok if "salad" in r.meals],
+                    "fav": liked, "mine": mine}.get(f, ok + [r for r in mine if r not in ok])
+            if q:
+                ql = q.lower()
+                pool = [r for r in pool if ql in r.title.lower()
+                        or any(ql in menu.INGREDIENTS[k][0].lower() for k in r.ingredients if k in menu.INGREDIENTS)]
+            results = top(pool, 200) if f not in ("fav", "mine") else pool
+        days = list(p.menu_days or range(len(p.menu)))
+        queue = [(DAY_FULL.get(menu.DAYS[d], "") if d < 7 else "", by[i]) for d, i in zip(days, p.menu) if i in by]
+        rows = [("Швидко — до 20 хв", "fast", top([r for r in ok if r.minutes <= 20])),
+                ("Сніданки", "breakfast", top([r for r in ok if "breakfast" in r.meals])),
+                ("Обід і вечеря", "dinner", top([r for r in ok if "dinner" in r.meals])),
+                ("Салати", "salad", top([r for r in ok if "salad" in r.meals]))]
+        return render(request, "recipes.html", u, p=p, photos=photos, liked=liked, queue=queue, rows=rows, mine=mine,
+                      results=results, q=q, f=f, likes=set(p.dish_likes),
+                      ftitle={"fast": "Швидко — до 20 хв", "breakfast": "Сніданки", "dinner": "Обід і вечеря", "salad": "Салати",
+                              "fav": "Улюблені", "mine": "Мої рецепти"}.get(f, "Усі рецепти"))
+
     @app.get("/tts")
     def tts_audio(rid: str = "", t: str = "", v: str = "", m: str = "", a: str = ""):
         """Озвучка кроку рецепта «живим» голосом (ElevenLabs, кеш). 404 — озвучки немає, сторінка читає голосом пристрою."""

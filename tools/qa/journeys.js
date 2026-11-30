@@ -7,7 +7,7 @@ const qa = require('./lib').make('journeys');
 
   // ---- 1. Гість: головна → «що є вдома» → страви → рецепт → покроковий режим → назад ----
   await p.goto(qa.U + '/'); await p.waitForTimeout(800);
-  await ok('головна: велика картка видно', '.hm-hero-card');
+  await ok('головна: «Що готуємо?» з кнопкою «Готувати»', '#hxGo');
   qa.check('головна: без горизонтального скролу', await qa.noHScroll(p));
   await p.goto(qa.U + '/today'); await p.waitForTimeout(600);
   await ok('«Що є вдома»: мікрофон', '#vfMic');
@@ -51,12 +51,22 @@ const qa = require('./lib').make('journeys');
   await p.click('#tsBtns [data-sw=back]'); await p.waitForTimeout(350);
   qa.check('анкета: «Назад» повертає картку', (await p.$$eval('.ts-card:not(.gone)', e => e.length)) === n0 - 2);
   await p.goto(qa.U + '/'); await p.waitForTimeout(800);
-  await ok('головна: рекомендація з капсулою', '#hmBtns');
-  qa.check('головна: капсулу нічого не перекриває', !(await qa.covered(p, '#hmBtns .sw-seg.r')), await qa.covered(p, '#hmBtns .sw-seg.r'));
-  const h0 = await p.$eval('.hm-hc-t b', e => e.textContent);
-  await p.click('#hmBtns [data-sw=l]'); await p.waitForTimeout(1800);
-  const h1 = await p.$eval('.hm-hc-t b', e => e.textContent);
-  qa.check('головна: «Не хочу» — інша страва без перезавантаження', h1 !== h0, h0 + ' → ' + h1);
+  await ok('головна: «Готувати»', '#hxGo');
+  await p.click('.hx-seg [data-v=week]'); await p.click('.hx-seg [data-v=new]');
+  qa.check('головна: тиждень + щось новеньке → меню тижня', (await p.$eval('#hxGo', e => e.getAttribute('href'))) === '/menu');
+  await p.click('.hx-seg [data-v=today]'); await p.click('.hx-seg [data-v=home]');
+  qa.check('головна: сьогодні + з того, що є вдома → «Що є вдома»', (await p.$eval('#hxGo', e => e.getAttribute('href'))) === '/today');
+  // рецепти: добірки, закладка, пошук
+  await qa.visit(p, '/recipes');
+  await ok('рецепти: рядок страв з «капсульними» фото', '.rx-row .rx-c');
+  const bid = await p.$eval('.rx-row .rx-bm', e => e.dataset.id);
+  await p.click('.rx-row .rx-bm'); await p.waitForTimeout(700);
+  await p.reload(); await p.waitForTimeout(800);
+  qa.check('рецепти: закладка збереглась', await p.$eval('.rx-bm[data-id="' + bid + '"]', e => e.classList.contains('on')));
+  await p.fill('.rx-search input[name=q]', 'суп'); await p.press('.rx-search input[name=q]', 'Enter'); await p.waitForTimeout(1200);
+  qa.check('рецепти: пошук «суп» — сітка результатів', (await p.$$('.rx-grid .rx-c')).length >= 3, (await p.$$('.rx-grid .rx-c')).length);
+  await p.click('#rxFlt'); await p.waitForTimeout(200);
+  qa.check('рецепти: фільтри відкриваються', await p.$eval('#rxChips', e => !e.hidden));
   await qa.visit(p, '/menu');
   await ok('тиждень: картка дня', '.eat-row:not([hidden]) .wk-card');
   qa.check('тиждень: капсулу не перекриває «Що купити»', !(await qa.covered(p, '#wkBtns .sw-seg.r')), await qa.covered(p, '#wkBtns .sw-seg.r'));
