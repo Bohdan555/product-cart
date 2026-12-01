@@ -74,7 +74,7 @@ document.addEventListener('turbo:before-cache', function () {
 // Закладка рецепта (дизайн «КОШИК»): одразу міняємо вигляд, зберігаємо без перезавантаження; = «смачно» (dish_likes)
 /* «Поділитися» рецептом: системне меню телефона (Telegram, Viber, Повідомлення…); де його немає — копіюємо посилання */
 document.addEventListener('click', function (e) {
-  var b = e.target.closest('.rp-share'); if (!b) return; e.preventDefault();
+  var b = e.target.closest('.rp-share, .share-btn'); if (!b) return; e.preventDefault(); e.stopPropagation();
   var url = b.dataset.url, data = { title: b.dataset.title, text: b.dataset.text, url: url };
   if (window.haptic) haptic(8);
   var ping = function (how) { var fd = new FormData(); fd.append('id', b.dataset.id); fd.append('how', how); navigator.sendBeacon ? navigator.sendBeacon('/recipe/shared', fd) : fetch('/recipe/shared', { method: 'POST', body: fd }); };

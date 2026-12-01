@@ -71,3 +71,7 @@
 <meta property="og:url" content="{{ base_url }}/cook/{{ r.id }}">
 {% if ph %}<meta property="og:image" content="{{ ph|ph(1200, 630) if ph.startswith('http') else base_url ~ ph }}"><meta property="og:image:alt" content="{{ r.title }}">{% else %}<meta property="og:image" content="{{ base_url }}/static/icons/icon-512.png">{% endif %}
 {% endmacro %}
+
+{# Скляна кнопка «Поділитися» на картці страви (колода, «Рецепти») — ділимось, не відкриваючи рецепт #}
+{% macro share_btn(r, cls="") %}{% if r.id in recipe_ids %}<button type="button" class="share-btn {{ cls }}" data-id="{{ r.id }}" data-title="{{ r.title }}"
+  data-text="{{ r.title }} — {{ r.minutes }} хв. Рецепт з «Кошика»" data-url="{{ base_url }}/cook/{{ r.id }}?s=share" aria-label="Поділитися: {{ r.title }}">{{ ic("share") }}</button>{% endif %}{% endmacro %}

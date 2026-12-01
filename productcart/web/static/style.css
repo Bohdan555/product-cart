@@ -2937,3 +2937,19 @@ html.ts-big .hx-line{width:150px;height:105px}
 /* «Поділитися» рецептом — поруч із закладкою, вгорі праворуч */
 .rp-share{position:absolute;top:-58px;right:38px;width:48px;height:48px;margin:0;z-index:5;border:0;background:none;display:grid;place-items:center;color:var(--ink);cursor:pointer;-webkit-tap-highlight-color:transparent}
 .rp-share .ico{width:26px;height:26px;stroke-width:1.5;--ic:transparent;stroke:var(--ink)}
+/* «Поділитися» на картці страви: скляна кругла кнопка поверх фото (скло — лише для керування над змістом) */
+.share-btn{position:absolute;z-index:6;width:44px;height:44px;border:0;padding:0;border-radius:50%;display:grid;place-items:center;cursor:pointer;
+  background:rgba(255,255,255,.72);-webkit-backdrop-filter:blur(14px) saturate(160%);backdrop-filter:blur(14px) saturate(160%);
+  box-shadow:0 4px 14px -6px rgba(0,0,0,.35);color:#1A1A1A;-webkit-tap-highlight-color:transparent}
+.share-btn .ico{width:20px;height:20px;stroke:#1A1A1A;stroke-width:1.7;--ic:transparent;margin-top:-2px}
+.share-btn.on-card{top:14px;right:14px}
+.rx-c{position:relative}
+.share-btn.on-pill{top:4px;right:4px;width:38px;height:38px}
+.share-btn.on-pill::after{content:"";position:absolute;inset:-3px}          /* зона дотику 44 px */
+.share-btn.on-pill .ico{width:18px;height:18px}
+.sw-card.next .share-btn{visibility:hidden}
+:root[data-theme=dark] .share-btn{background:rgba(40,40,40,.62);color:#F2F0EC}
+:root[data-theme=dark] .share-btn .ico{stroke:#F2F0EC}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .share-btn{background:rgba(40,40,40,.62)}:root:not([data-theme=light]) .share-btn .ico{stroke:#F2F0EC}}
+@media (prefers-reduced-transparency:reduce){.share-btn{background:var(--card);-webkit-backdrop-filter:none;backdrop-filter:none}}
+.sw-card>.share-btn.on-card{position:absolute;margin:0;top:14px;right:14px;left:auto}

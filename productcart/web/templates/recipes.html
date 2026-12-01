@@ -4,8 +4,9 @@
 {% block body %}
 {# Рецепти за дизайном «КОШИК» (Figma): заголовок, пошук рискою, «Свій рецепт / З інтернету»,
    добірки рядками (обрав власник: варіант B) з «капсульними» (овальними) фото й закладкою. #}
+{% import "_rp.html" as rp with context %}
 {% macro card(r, over="") %}
-<div class="rx-c">
+<div class="rx-c">{{ rp.share_btn(r, "on-pill") }}
   <a class="rx-ph" href="/cook/{{ r.id }}" aria-label="{{ r.title }}">{% if r.id in photos %}<img src="{{ photos[r.id]|ph(456, 608) }}" srcset="{{ photos[r.id]|phset([(304, 405), (456, 608)]) }}" sizes="152px" alt="" loading="lazy" decoding="async">{% else %}<span class="e" aria-hidden="true">{{ r.emoji }}</span>{% endif %}</a>
   <div class="rx-t">
     <a href="/cook/{{ r.id }}">{% if over %}<em>{{ over }}</em>{% endif %}<b>{{ r.title }}</b><small>{{ r.minutes }} хв</small></a>
