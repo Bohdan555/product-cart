@@ -117,7 +117,7 @@ def validate(raw: dict, taken: set[str]) -> tuple[dict | None, str]:
     rid = f"{PREFIX}{slug}-{int(time.time()) % 100000}"
     rec = {"id": rid, "title": title, "meal": meal, "minutes": minutes,
            "emoji": raw.get("emoji") if raw.get("emoji") in EMOJI else ("🥗" if meal == "salad" else "🍳" if meal == "breakfast" else "🍲"),
-           "likes": [x for x in raw.get("likes") or [] if x in LIKES], "ing": ings, "extras": extras, "steps": steps,
+           "likes": [x for x in raw.get("likes") or [] if x in LIKES and not (x == "швидко" and minutes > 30)], "ing": ings, "extras": extras, "steps": steps,
            "photo_query": re.sub(r"[^a-zA-Z ]+", " ", str(raw.get("photo_query") or "")).strip()[:60]}
     r = to_recipe(rec)
     kc = menu.kcal_per_portion(r)

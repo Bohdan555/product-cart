@@ -260,3 +260,15 @@ def test_ready_meals_with_ingredient_in_composition_dont_match():
 def test_canned_salmon_is_not_fresh_salmon():
     assert not menu.matches_ingredient("Лосось Riga Extra атлантич в олії з лимоном 120г", "salmon")
     assert not menu.matches_ingredient("Лосось Riga Extra атлантич в олії з лимоном 120г", "lemon")
+
+
+def test_all_recipes_pass_audit():
+    """Кожен рецепт каталогу валідний (tools/recipe_audit.py): продукти з довідника, розумні кількості, час і калорії,
+    кроки є, без дублів назв, позначки правдиві, продукти зі списку згадано в кроках і навпаки."""
+    import sys
+    sys.path.insert(0, "tools")
+    import recipe_audit
+    errors, warns = recipe_audit.audit(menu.RECIPES)
+    assert not errors, errors[:10]
+    assert not warns, warns[:10]
+    assert all("швидко" not in r.likes or r.minutes <= 30 for r in menu.RECIPES)

@@ -203,7 +203,8 @@ RECIPES: list[Recipe] = [
        "Розімніть сир виделкою з яйцями й дрібкою солі.",
        "Додайте борошно, щоб маса не липла до рук.",
        "Сформуйте сирники й обваляйте в борошні.",
-       "Смажте на середньому вогні по 3–4 хвилини з кожного боку."),
+       "Смажте на середньому вогні по 3–4 хвилини з кожного боку.",
+       "Подавайте зі сметаною."),
     _r("omelette", "Омлет з перцем і сиром", 15, {"вегетаріанське", "швидко", "дітям"}, "яйця", "🍳",
        {"eggs": 8, "pepper": 250, "cheese": 100, "oil": 20},
        "Наріжте перець смужками й обсмажте 3 хвилини.",
@@ -357,6 +358,7 @@ from . import recipes_ua as _ua  # noqa: E402 — четверта порція:
 RECIPES += _ua.dinners(_r)
 RECIPES += [replace(r, meals=frozenset({"breakfast"})) for r in _ua.breakfasts(_r)]
 RECIPES += [replace(r, meals=frozenset({"salad"})) for r in _ua.salads(_r)]
+RECIPES = [replace(r, likes=r.likes - {"швидко"}) if "швидко" in r.likes and r.minutes > 30 else r for r in RECIPES]
 RECIPE_BY_ID = {r.id: r for r in RECIPES}
 
 # ---------- власні страви користувача ----------
