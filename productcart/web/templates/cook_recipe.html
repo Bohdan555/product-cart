@@ -19,7 +19,7 @@
 {% set ns = namespace(ings=[]) %}{% for k, q in d.ingredients.items() %}{% set ns.ings = ns.ings + [name_visual(ingredients[k][0]).emoji ~ ' ' ~ ingredients[k][0] ~ ' — ' ~ fmt_qty(q, ingredients[k][1])] %}{% endfor %}{% for x in r.extras %}{% set ns.ings = ns.ings + [name_visual(x).emoji ~ ' ' ~ x] %}{% endfor %}
 {% from "_cookmode.html" import cookmode with context %}<div class="rp-act">{{ cookmode(r.title, r.steps, ns.ings, r.id) }}</div>
 {% endif %}
-{% if r.id in recipe_ids %}{{ rp.rate(r.id, p, user) }}{% endif %}
+{% if r.id in recipe_ids %}{{ rp.rate_sheet(r) }}{% endif %}
 {% if src %}<p class="hint rp-src">Рецепт з <a href="{{ src }}" target="_blank" rel="noopener">{{ src.split('/')[2] }}</a></p>{% endif %}
 {% if saved %}
 <form method="post" action="/cook/done" class="td-done-form"><input type="hidden" name="csrf" value="{{ user.csrf if user else '' }}"><input type="hidden" name="id" value="{{ r.id }}">

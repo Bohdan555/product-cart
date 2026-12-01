@@ -63,7 +63,7 @@
   function go(d) {
     if (i + d < 0) { close(); return; }
     if (i + d >= pages.length) { close(); if (window.celebrate) celebrate();
-      var v = document.getElementById('cmVote'); if (v) { v.hidden = false; v.scrollIntoView({ behavior: 'smooth', block: 'center' }); }   // наприкінці — «Як вам рецепт?»
+      if (window.sheet && document.getElementById('shRate')) setTimeout(function () { sheet.open('shRate'); }, 450);   // наприкінці — «Як вийшло?» (зірки)
       return; }
     i = Math.max(0, Math.min(pages.length - 1, i + d)); show(); if (window.haptic) haptic(10);
   }

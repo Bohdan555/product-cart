@@ -7,6 +7,12 @@
   aria-label="{{ 'Прибрати з улюблених' if r.id in likes else 'Зберегти в улюблені' }}">{{ ic("bookmark") }}</button>
 <h1 class="rp-h">{{ r.title }}</h1>
 <p class="rp-meta"><span>{{ r.minutes }} хв</span>{% if kc %}<i aria-hidden="true">·</i><span>{{ kc }} ккал</span>{% endif %}<i aria-hidden="true">·</i><span>{{ people }} {{ plural(people, 'порція', 'порції', 'порцій') }}</span>{% if plus_href %}<a class="rp-plus" href="{{ plus_href }}" data-turbo-action="replace" aria-label="Більше порцій">{{ ic("plus") }}</a>{% endif %}</p>
+{% if r.id in recipe_ids %}{% set sc = rating_of(r.id) %}{% set mine = my_rating(request, user, r.id) %}
+<button type="button" class="rp-score" data-pf-sheet="shRate" aria-haspopup="dialog" data-avg="{{ sc[0] }}" data-n="{{ sc[1] }}">
+  {%- if sc[1] %}<span class="rp-st" aria-hidden="true">★</span><b>{{ ('%.1f'|format(sc[0])).replace('.', ',') }}</b><span>· {{ sc[1] }} {{ plural(sc[1], 'оцінка', 'оцінки', 'оцінок') }}</span>
+  {%- else %}<span class="rp-st o" aria-hidden="true">☆</span><span>Ще без оцінок</span>{% endif %}
+  <em>{{ ('Ваша ' ~ mine ~ '★') if mine else 'Оцінити' }}</em></button>
+{% endif %}
 <div class="rp-ph">{% if r.id in photos %}<img src="{{ photos[r.id]|ph(540, 720) }}" srcset="{{ photos[r.id]|phset([(360, 480), (540, 720)]) }}" sizes="180px" alt="" fetchpriority="high" decoding="async">{% else %}<span class="e" aria-hidden="true">{{ r.emoji }}</span>{% endif %}</div>
 {% endmacro %}
 
@@ -25,14 +31,19 @@
   {% if kind == 'up' %}<path class="mm" d="M17 30c3 4.5 11 4.5 14 0z" stroke-linejoin="round"/>{% else %}<path class="mm" d="M18 33c3-3 9-3 12 0" fill="none" stroke-width="2.4" stroke-linecap="round"/>{% endif %}</svg>
 {% endmacro %}
 
-{% macro rate(rid, p, user=None) %}{% set my = 'up' if rid in p.dish_likes else ('down' if rid in p.dish_dislikes else '') %}{% set n = likes_of(rid) %}
-<div class="rp-rate rvote" data-vote="{{ rid }}" data-my="{{ my }}" data-csrf="{{ user.csrf if user else '' }}">
-  <span class="rv-q">Оцінка</span>
-  <span class="rp-rb">
-    <button type="button" class="rv-b rv-up" data-v="up" aria-pressed="{{ 'true' if my == 'up' else 'false' }}" aria-label="Смачно">{{ mascot('up') }}<b class="rv-n">{{ n if n else '' }}</b></button>
-    <button type="button" class="rv-b rv-down" data-v="down" aria-pressed="{{ 'true' if my == 'down' else 'false' }}" aria-label="Не моє — не пропонувати">{{ mascot('down') }}</button>
-  </span>
+{% macro rate_sheet(r) %}{% import "_pf.html" as pf with context %}{% set mine = my_rating(request, user, r.id) %}
+{# Оцінка 1–5 зірок (власник обрав: закладка окремо + зірки після готування). Відкривається в кінці покрокового режиму
+   або з рядка «★ 4,7 · 12 оцінок». Зірки можна провести пальцем — значення йде за ним. #}
+{% call pf.sheet("shRate", "Як вийшло?") %}
+<div class="rs" data-id="{{ r.id }}" data-mine="{{ mine }}" data-csrf="{{ user.csrf if user else '' }}" data-saved="{{ '1' if r.id in (p.dish_likes if p else []) else '' }}">
+  <p class="rs-sub">{{ r.title }}</p>
+  <div class="rs-stars" role="radiogroup" aria-label="Оцінка від 1 до 5">
+    {% for k in range(1, 6) %}<button type="button" role="radio" data-s="{{ k }}" aria-checked="{{ 'true' if k == mine else 'false' }}" aria-label="{{ k }} з 5"><svg viewBox="0 0 24 24"><path d="M12 2.8l2.7 5.6 6.1.8-4.5 4.3 1.1 6.1L12 16.7l-5.4 2.9 1.1-6.1L3.2 9.2l6.1-.8z"/></svg></button>{% endfor %}
+  </div>
+  <p class="rs-l" aria-live="polite">{{ ['Торкніться або проведіть по зірках', 'Не вдалося', 'Так собі', 'Нормально', 'Смачно', 'Неймовірно'][mine] }}</p>
+  <p class="pf-cap rs-cap">1–2 зірки — більше не пропонуватимемо цю страву. Зберегти рецепт на потім — закладка вгорі.</p>
 </div>
+{% endcall %}
 {% endmacro %}
 
 {% macro tabs_js() %}

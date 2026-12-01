@@ -133,6 +133,8 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
     vision = vision or fridge.recognize     # фото холодильника → продукти (у тестах — підробка)
     recipe_ai = recipe_ai or ai_recipes.generate   # нові рецепти від ШІ (у тестах — підробка)
     conn.execute(ai_recipes.TABLE)
+    conn.execute("""CREATE TABLE IF NOT EXISTS recipe_ratings (voter TEXT NOT NULL, recipe_id TEXT NOT NULL, stars INTEGER NOT NULL,
+                    at TEXT NOT NULL, PRIMARY KEY (voter, recipe_id))""")
     ai_recipes.load_approved(conn, 0)
 
     app = FastAPI(title="Кошик з акцій", docs_url=None, redoc_url=None)
@@ -1771,7 +1773,13 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
             x["score"] = x["up"] - x["down"]
         return sorted(out, key=lambda x: (-(x["up"] + x["down"]), -x["score"]))
 
-    tpl.env.globals.update(likes_of=likes_of, recipe_ids=set(menu.RECIPE_BY_ID))
+    def rating_of(rid: str) -> tuple[float, int]:
+        """(середня оцінка, скільки оцінок) — зірки 1–5 після готування."""
+        r = conn.execute("SELECT AVG(stars) AS a, COUNT(*) AS n FROM recipe_ratings WHERE recipe_id=?", (rid,)).fetchone()
+        n = int(r["n"] or 0)
+        return (round(float(r["a"]), 1) if n else 0.0), n
+
+    tpl.env.globals.update(likes_of=likes_of, rating_of=rating_of, recipe_ids=set(menu.RECIPE_BY_ID))
 
     @app.post("/dish/snooze")
     async def dish_snooze(request: Request):
@@ -1824,6 +1832,55 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
             save_profile(u["id"], p, health)
             return resp
         return keep_guest(resp, p)
+
+    @app.post("/recipe/rate")
+    async def recipe_rate(request: Request):
+        """Оцінка 1–5 зірок після готування (0 — прибрати). 1–2 — цю страву більше не пропонуємо; 3+ — знову можна.
+        Закладка («Улюблені») — окремо (/menu/like). JSON, без перезавантаження."""
+        form, u, p, health, bad = await menu_form(request)
+        if bad:
+            return JSONResponse({"error": "Оновіть сторінку"}, status_code=400)
+        rid = str(form.get("id", ""))
+        if rid not in menu.RECIPE_BY_ID:
+            return JSONResponse({"error": "Невідома страва"}, status_code=400)
+        try:
+            stars = max(0, min(5, int(form.get("stars") or 0)))
+        except ValueError:
+            return JSONResponse({"error": "Оцінка — від 1 до 5"}, status_code=400)
+        vid = request.cookies.get(VOTER_COOKIE) or ""
+        new_vid = None
+        if not u and not re.fullmatch(r"[A-Za-z0-9_-]{16,40}", vid):
+            vid = new_vid = secrets.token_urlsafe(16)
+        voter = f"u:{u['id']}" if u else f"g:{vid}"
+        conn.execute("DELETE FROM recipe_ratings WHERE voter=? AND recipe_id=?", (voter, rid))
+        if stars:
+            conn.execute("INSERT INTO recipe_ratings (voter, recipe_id, stars, at) VALUES (?, ?, ?, ?)",
+                         (voter, rid, stars, security.iso(security.now())))
+        p.dish_dislikes = [x for x in p.dish_dislikes if x != rid]
+        sn = dict(p.dish_snooze or {}); sn.pop(rid, None)
+        if 1 <= stars <= 2:                    # не вдалося / так собі — не пропонуємо (можна повернути)
+            if u:
+                p.dish_dislikes = ([rid] + p.dish_dislikes)[:400]
+            else:                              # гість: список «не моє» в cookie не тримаємо — ховаємо на час, як «Не моє» в колоді
+                sn[rid] = date.today().isoformat()
+        p.dish_snooze = sn
+        taste_log(u["id"] if u else None, "dish_rate", rid, str(stars))
+        analytics.track(conn, u["id"] if u else None, "dish_rate", dish=rid, stars=stars, guest=not u)
+        avg, n = rating_of(rid)
+        resp = JSONResponse({"stars": stars, "avg": avg, "n": n, "hidden": 1 <= stars <= 2, "saved": rid in p.dish_likes})
+        if new_vid:
+            resp.set_cookie(VOTER_COOKIE, new_vid, max_age=365 * 86400, httponly=True, samesite="lax", secure=secure)
+        if u:
+            save_profile(u["id"], p, health)
+            return resp
+        return keep_guest(resp, p)
+
+    def my_rating(request: Request, u, rid: str) -> int:
+        voter = f"u:{u['id']}" if u else ("g:" + (request.cookies.get(VOTER_COOKIE) or "-"))
+        r = conn.execute("SELECT stars FROM recipe_ratings WHERE voter=? AND recipe_id=?", (voter, rid)).fetchone()
+        return int(r["stars"]) if r else 0
+
+    tpl.env.globals.update(my_rating=my_rating)
 
     @app.post("/menu/like")
     async def menu_like(request: Request):

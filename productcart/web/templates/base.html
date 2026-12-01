@@ -256,6 +256,55 @@ function favSync(id, on, btn) {
     ms.forEach(function (m) { m.addedNodes.forEach(function (n) { if (n.nodeType === 1) { if (n.tagName === 'IMG') watch(n); else if (n.querySelectorAll) n.querySelectorAll('img').forEach(watch); } }); });
   }).observe(document.documentElement, { childList: true, subtree: true });
 })();
+/* Оцінка зірками (шторка «Як вийшло?»): торкнутися або провести пальцем по зірках — значення йде за пальцем,
+   на кожну зірку — легкий відгук; відпустили — зберігаємо, оновлюємо «★ 4,7 · 12 оцінок» і закриваємо шторку. */
+(function () {
+  var L = ['Торкніться або проведіть по зірках', 'Не вдалося', 'Так собі', 'Нормально', 'Смачно', 'Неймовірно'], drag = null;
+  function box(el) { return el && el.closest && el.closest('.rs'); }
+  function paint(rs, v) {
+    rs.querySelectorAll('[data-s]').forEach(function (b) { var k = +b.dataset.s; b.classList.toggle('on', k <= v); b.setAttribute('aria-checked', k === v ? 'true' : 'false'); });
+    rs.querySelector('.rs-l').textContent = L[v] || L[0];
+  }
+  function at(rs, x) {       // яка зірка під пальцем (ліворуч від першої — 1, праворуч від останньої — 5)
+    var bs = rs.querySelectorAll('[data-s]'), v = 1;
+    bs.forEach(function (b) { if (x >= b.getBoundingClientRect().left) v = +b.dataset.s; });
+    return v;
+  }
+  function save(rs, v) {
+    var prev = +rs.dataset.mine || 0; rs.dataset.mine = v;
+    var fd = new FormData(); fd.append('id', rs.dataset.id); fd.append('stars', v); if (rs.dataset.csrf) fd.append('csrf', rs.dataset.csrf);
+    fetch('/recipe/rate', { method: 'POST', body: fd, credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (d) {
+      if (d.error) throw new Error(d.error);
+      var sc = document.querySelector('.rp-score');
+      if (sc) sc.innerHTML = d.n ? '<span class="rp-st" aria-hidden="true">★</span><b>' + String(d.avg.toFixed(1)).replace('.', ',') + '</b><span>· ' + d.n + ' ' +
+        (d.n % 10 === 1 && d.n % 100 !== 11 ? 'оцінка' : d.n % 10 >= 2 && d.n % 10 <= 4 && (d.n % 100 < 12 || d.n % 100 > 14) ? 'оцінки' : 'оцінок') + '</span><em>' + (d.stars ? 'Ваша ' + d.stars + '★' : 'Оцінити') + '</em>'
+        : '<span class="rp-st o" aria-hidden="true">☆</span><span>Ще без оцінок</span><em>Оцінити</em>';
+      setTimeout(function () { if (window.sheet) sheet.close(); }, 650);
+      if (!window.toast) return;
+      if (d.hidden) toast('Більше не пропонуватимемо цю страву', { label: 'Повернути', fn: function () { paint(rs, prev); save(rs, prev); } });
+      else if (d.stars >= 4 && !d.saved && !document.querySelector('.rp-bm.on')) toast('Дякуємо! Зберегти рецепт?', { label: 'Зберегти', fn: function () { var b = document.querySelector('.rp-bm'); if (b) b.click(); } });
+      else toast('Дякуємо за оцінку');
+    }).catch(function () { paint(rs, prev); rs.dataset.mine = prev; if (window.toast) toast('Не вдалося зберегти'); });
+  }
+  document.addEventListener('pointerdown', function (e) {
+    var rs = box(e.target); if (!rs || !e.target.closest('.rs-stars')) return;
+    drag = { rs: rs, id: e.pointerId, v: at(rs, e.clientX) }; paint(rs, drag.v); if (window.haptic) haptic(8);
+    try { e.target.closest('.rs-stars').setPointerCapture(e.pointerId); } catch (err) {}
+    e.preventDefault();
+  });
+  document.addEventListener('pointermove', function (e) {
+    if (!drag || e.pointerId !== drag.id) return; var v = at(drag.rs, e.clientX);
+    if (v !== drag.v) { drag.v = v; paint(drag.rs, v); if (window.haptic) haptic(6); }
+  });
+  function up(e) { if (!drag || e.pointerId !== drag.id) return; var d = drag; drag = null; if (e.type === 'pointerup') save(d.rs, d.v); else paint(d.rs, +d.rs.dataset.mine || 0); }
+  document.addEventListener('pointerup', up); document.addEventListener('pointercancel', up);
+  document.addEventListener('keydown', function (e) {    // клавіатура: стрілки й Enter
+    var rs = box(document.activeElement); if (!rs || !document.activeElement.dataset.s) return;
+    var v = +document.activeElement.dataset.s;
+    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); v = Math.max(1, Math.min(5, v + (e.key === 'ArrowRight' ? 1 : -1))); rs.querySelector('[data-s="' + v + '"]').focus(); paint(rs, v); }
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); paint(rs, v); save(rs, v); }
+  });
+})();
 window.swipe = function (root, o) {
   o.api = { refresh: function () { refresh(); } };
   var s = null, lastDrag = 0, em = o.emoji || ['🥲', '😋'];

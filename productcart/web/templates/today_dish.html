@@ -40,7 +40,7 @@
 {% from "_cookmode.html" import cookmode with context %}<div class="rp-act rc-act">{{ cookmode(d.title, d.recipe.steps, ns.ings, d.id) }}</div><div class="rp-cart">{{ cartbtn }}</div>
 {% endif %}
 
-<div class="rc-vote" id="cmVote">{{ rp.rate(d.id, p, user) }}</div>
+{{ rp.rate_sheet(d.recipe) }}
 {% if not d.recipe.steps %}
 <form method="post" action="/today/cooked" class="td-done-form">
   {% if user %}<input type="hidden" name="csrf" value="{{ user.csrf }}">{% endif %}

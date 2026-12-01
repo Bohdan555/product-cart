@@ -861,11 +861,8 @@ def test_near_stores_gps_and_ip(client):
 
 def test_recipe_votes_and_admin(client):
     """👍/👎 рецепту: лайки видно, дизлайк лише змінює підбір; адмінка показує обидва."""
-    page = client.get("/today/dish/omelette", params={"have": "eggs,cheese,pepper,onion", "t": "30", "n": "2"}).text
-    assert 'rvote" data-vote' in page and 'data-vote="omelette"' in page
     d = client.post("/recipe/vote", data={"id": "omelette", "vote": "up"}).json()
     assert d == {"vote": "up", "likes": 1} and client.cookies.get("vid")
-    assert '<b class="rv-n">1</b>' in client.get("/today/dish/omelette", params={"have": "eggs,cheese,pepper,onion", "t": "30", "n": "2"}).text
     d = client.post("/recipe/vote", data={"id": "omelette", "vote": "down"}).json()
     assert d == {"vote": "down", "likes": 0}                          # дизлайк не показуємо як число
     assert client.post("/recipe/vote", data={"id": "nope", "vote": "up"}).status_code == 400
@@ -1357,3 +1354,23 @@ def test_ai_recipes_queue_validate_approve(tmp_path, monkeypatch):
     assert rid in menu.RECIPE_BY_ID and "Черга порожня" in c.get("/admin/recipes").text
     assert "Курячі тефтелі в томаті з гречкою" in c.get("/recipes", params={"q": "тефтелі"}).text
     menu.RECIPES[:] = [x for x in menu.RECIPES if x.id != rid]; menu.RECIPE_BY_ID.pop(rid, None)   # не впливати на інші тести
+
+
+def test_recipe_stars_rating(client):
+    """Зірки після готування: шторка «Як вийшло?» на рецепті, середня й кількість; 1–2★ — страву не пропонуємо, 3+ — знову так."""
+    q = {"have": "eggs,cheese,pepper,onion", "t": "30", "n": "2"}
+    page = client.get("/today/dish/omelette", params=q).text
+    assert 'id="shRate"' in page and 'class="rs"' in page and "Ще без оцінок" in page and 'rvote' not in page
+    d = client.post("/recipe/rate", data={"id": "omelette", "stars": "5"}).json()
+    assert d["stars"] == 5 and d["avg"] == 5.0 and d["n"] == 1 and not d["hidden"]
+    page = client.get("/today/dish/omelette", params=q).text
+    assert "<b>5,0</b>" in page and "1 оцінка" in page and "Ваша 5★" in page
+    d = client.post("/recipe/rate", data={"id": "omelette", "stars": "2"}).json()      # передумав: так собі
+    assert d["n"] == 1 and d["avg"] == 2.0 and d["hidden"]
+    ids = re.findall(r'data-dish="([^"]+)"', client.get("/today/dishes", params=dict(q, meal="breakfast")).text)
+    assert "omelette" not in ids                                                  # 1–2★ — більше не пропонуємо
+    client.post("/recipe/rate", data={"id": "omelette", "stars": "4"})
+    assert "omelette" in re.findall(r'data-dish="([^"]+)"', client.get("/today/dishes", params=dict(q, meal="breakfast")).text)
+    assert client.post("/recipe/rate", data={"id": "nope", "stars": "5"}).status_code == 400
+    page = client.get("/cook/omelette").text
+    assert 'id="shRate"' in page and "<b>4,0</b>" in page
