@@ -2896,3 +2896,14 @@ html.ts-big .pf-row:not(:has(.pf-ri)) .pf-rv{padding-left:0}
 html.ts-big .pf-row .pf-chev{order:2}
 html.ts-big .hx-line{width:150px;height:105px}
 @media (max-height:700px){html.ts-big .hx-scene{display:none}html.ts-big .hx-h{margin-bottom:10px}}
+/* Скелетон фото страв: заготовка переливається, поки фото вантажиться; потім фото плавно проявляється */
+.img-wait{--sk-a:#E3DFD8;--sk-b:#F4F2EE;background-color:var(--sk-a)!important;
+  background-image:linear-gradient(100deg,transparent 35%,var(--sk-b) 50%,transparent 65%)!important;background-size:220% 100%!important;
+  animation:skimg 1.25s linear infinite}
+:root[data-theme=dark] .img-wait{--sk-a:#232323;--sk-b:#313131}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .img-wait{--sk-a:#232323;--sk-b:#313131}}
+@keyframes skimg{from{background-position:130% 0}to{background-position:-30% 0}}
+.img-fade{transition:opacity .35s ease}
+.img-hide{opacity:0!important}
+.sw-card:not(.nophoto) .td-ph.img-wait{--sk-a:#3A3833;--sk-b:#4C4943}   /* у колоді заготовка темна — білий текст читається */
+@media (prefers-reduced-motion:reduce){.img-wait{animation:none;background-image:none!important}.img-fade{transition:none}}

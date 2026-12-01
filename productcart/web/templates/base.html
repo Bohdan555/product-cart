@@ -209,6 +209,26 @@ document.addEventListener('click', function (e) {
   }
   document.addEventListener('pointerup', up); document.addEventListener('pointercancel', up);
 })();
+/* Скелетон фото: поки фото страви вантажиться, на його місці переливається заготовка (.img-wait на батьківському блоці);
+   завантажилось — фото плавно проявляється. Іконки й дрібні картинки не чіпаємо. */
+(function () {
+  function done(img) { var p = img.parentElement; if (p) p.classList.remove('img-wait'); img.classList.remove('img-hide'); }
+  function watch(img) {
+    if (img._sk || img.closest('.dock,header.top,.pwa-card,.logo') || (img.getAttribute('width') && +img.getAttribute('width') < 60)) return;
+    img._sk = 1; img.classList.add('img-fade');
+    if (img.complete && img.naturalWidth) return;                       // уже є (з кешу) — без скелетона
+    img.parentElement.classList.add('img-wait'); img.classList.add('img-hide');
+    img.addEventListener('load', function () { done(img); }, { once: true });
+    img.addEventListener('error', function () { done(img); }, { once: true });
+  }
+  function scan(root) { (root || document).querySelectorAll('.wrap img').forEach(watch); }
+  document.addEventListener('turbo:load', function () { scan(); });
+  document.addEventListener('turbo:render', function () { scan(); });
+  if (document.readyState !== 'loading') scan(); else document.addEventListener('DOMContentLoaded', function () { scan(); });
+  if (window.MutationObserver) new MutationObserver(function (ms) {       // картки, що додаються пізніше (колода, «Назад»)
+    ms.forEach(function (m) { m.addedNodes.forEach(function (n) { if (n.nodeType === 1) { if (n.tagName === 'IMG') watch(n); else if (n.querySelectorAll) n.querySelectorAll('img').forEach(watch); } }); });
+  }).observe(document.documentElement, { childList: true, subtree: true });
+})();
 window.swipe = function (root, o) {
   o.api = { refresh: function () { refresh(); } };
   var s = null, lastDrag = 0, em = o.emoji || ['🥲', '😋'];
