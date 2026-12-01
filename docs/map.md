@@ -63,5 +63,6 @@
 | «Улюблені» живі | `favSync()` у `base.html`; `[data-fav]`, `[data-fav-empty]` у `recipes.html`; `toast(msg, {label, fn})` в `ui.js` |
 | Фото під екран і кеш | фільтри `ph`/`phset` (`app.py`), кеш `img-v1` у `static/sw.js` |
 | Колір страви | `window.dishTint` у `base.html` (`--dc`, `--dg`) |
+| Підбір страв (смак) | `menu.Taste` — одна логіка для колоди/тижня (`_Ctx.taste`), головної (`home_pick`) і «Рецептів» (`recipes_page.top`); жорсткі правила — `menu.allowed`; сигнали в `Profile`: `dish_likes` (закладка), `dish_ratings` (зірки), `dish_up` (свайп «Готую»/«Смачно»), `food_likes`/`food_dislikes`, `dish_snooze`, `cooking`; тести — `tests/test_personalization.py` |
 | Оцінка зірками | `/recipe/rate`, `rating_of`/`my_rating` (`app.py`), таблиця `recipe_ratings`; рядок `.rp-score` і шторка `rate_sheet()` у `_rp.html`; логіка зірок у `base.html`; кінець покрокового — `_cookmode.html` |
 | Перевірки | `tools/qa/`: profile, morph, sheets, bigtext, img_skeleton, favorites, rating (лише локально) (+ swipe, journeys …) |
