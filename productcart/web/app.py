@@ -253,6 +253,7 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
     tpl.env.globals.update(watch_word=watch_word, ic=icons.ic)
     tpl.env.globals.update(kcal=menu.kcal_per_portion)
     tpl.env.filters["ph"] = ph_size
+    tpl.env.globals["base_url"] = base_url
     tpl.env.filters["phset"] = ph_set
     tpl.env.globals.update(click_url=lambda o: analytics.click_url(app_secret, o), visual=offer_visual, plural=plural,
                            name_visual=name_visual)
@@ -1876,6 +1877,16 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
             return resp
         return keep_guest(resp, p)
 
+    @app.post("/recipe/shared")
+    async def recipe_shared(request: Request):
+        """Людина поділилася рецептом (системне меню або копія посилання) — лише лічильник у аналітиці."""
+        form = await request.form()
+        rid, how = str(form.get("id", ""))[:60], str(form.get("how", ""))[:10]
+        if rid in menu.RECIPE_BY_ID:
+            u = user_of(request)
+            analytics.track(conn, u["id"] if u else None, "recipe_share", dish=rid, how=how, guest=not u)
+        return Response(status_code=204)
+
     def my_rating(request: Request, u, rid: str) -> int:
         voter = f"u:{u['id']}" if u else ("g:" + (request.cookies.get(VOTER_COOKIE) or "-"))
         r = conn.execute("SELECT stars FROM recipe_ratings WHERE voter=? AND recipe_id=?", (voter, rid)).fetchone()
@@ -2500,6 +2511,8 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
     @app.get("/cook/{rid}", response_class=HTMLResponse)
     def cook_recipe(request: Request, rid: str, n: int = 0):
         u = user_of(request)
+        if request.query_params.get("s") == "share" and rid in menu.RECIPE_BY_ID:   # відкрили посилання, яким поділились
+            analytics.track(conn, u["id"] if u else None, "recipe_share_open", dish=rid, guest=not u)
         p = load_profile(u["id"])[0] if u else guest_profile(request)
         it = next((x for x in cooking_items(p) if x["recipe"].id == rid), None)
         if it is None:          # рецепт, якого немає у списку, теж показуємо — на скільки людей у профілі

@@ -1,6 +1,9 @@
 <!doctype html>
 <html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>{% block title %}Кошик з акцій{% endblock %}</title>
+{# Прев'ю посилання в месенджерах (Telegram, Viber, iMessage): назва, опис, картинка. Сторінки рецептів задають свої. #}
+<meta property="og:site_name" content="Кошик з акцій"><meta property="og:locale" content="uk_UA"><meta name="twitter:card" content="summary_large_image">
+{% block og %}<meta property="og:title" content="Кошик з акцій"><meta property="og:description" content="Що приготувати з того, що є вдома, і з акцій «Сільпо»"><meta property="og:image" content="{{ base_url }}/static/icons/icon-512.png">{% endblock %}
 <link rel="stylesheet" href="/static/style.css?v={{ css_v }}">
 <link rel="manifest" href="/manifest.webmanifest?v={{ icon_v }}">
 <link rel="preconnect" href="https://images.unsplash.com" crossorigin><link rel="dns-prefetch" href="https://images.unsplash.com">
@@ -69,6 +72,20 @@ document.addEventListener('turbo:before-cache', function () {
   document.querySelectorAll('.sw-cap').forEach(function (x) { x.style.removeProperty('--sx'); });
 });
 // Закладка рецепта (дизайн «КОШИК»): одразу міняємо вигляд, зберігаємо без перезавантаження; = «смачно» (dish_likes)
+/* «Поділитися» рецептом: системне меню телефона (Telegram, Viber, Повідомлення…); де його немає — копіюємо посилання */
+document.addEventListener('click', function (e) {
+  var b = e.target.closest('.rp-share'); if (!b) return; e.preventDefault();
+  var url = b.dataset.url, data = { title: b.dataset.title, text: b.dataset.text, url: url };
+  if (window.haptic) haptic(8);
+  var ping = function (how) { var fd = new FormData(); fd.append('id', b.dataset.id); fd.append('how', how); navigator.sendBeacon ? navigator.sendBeacon('/recipe/shared', fd) : fetch('/recipe/shared', { method: 'POST', body: fd }); };
+  if (navigator.share && (!navigator.canShare || navigator.canShare(data))) {
+    navigator.share(data).then(function () { ping('sheet'); }).catch(function () {});      // скасували — нічого не кажемо
+    return;
+  }
+  var done = function () { ping('copy'); if (window.toast) toast('Посилання скопійовано — вставте в месенджер'); };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(done).catch(function () { if (window.toast) toast(url); });
+  else if (window.toast) toast(url);
+});
 document.addEventListener('click', function (e) {
   var b = e.target.closest('.rx-bm'); if (!b) return; e.preventDefault();
   var id = b.dataset.id, on = !b.classList.contains('on'), m = document.querySelector('meta[name=csrf]');

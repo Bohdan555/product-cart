@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block title %}{{ o.dish.title }} — Кошик з акцій{% endblock %}
 {% block hback %}<a class="td-back hback" href="/today/dishes?{{ qs }}{% if meal %}&amp;meal={{ meal }}{% endif %}" aria-label="Назад">←</a>{% endblock %}
+{% block og %}{% import "_rp.html" as rpo with context %}{{ rpo.og(o.dish.recipe, photos) }}{% endblock %}
 {% block body %}
 {% set d = o.dish %}
 {% import "_rp.html" as rp with context %}

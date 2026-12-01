@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block title %}{{ it.recipe.title }} — рецепт · Кошик з акцій{% endblock %}
 {% block hback %}<a class="td-back hback" href="/recipes" aria-label="Назад">←</a>{% endblock %}
+{% block og %}{% import "_rp.html" as rpo with context %}{{ rpo.og(it.recipe, photos) }}{% endblock %}
 {% block body %}
 {% set r = it.recipe %}{% set d = it.dish %}
 {% import "_rp.html" as rp with context %}

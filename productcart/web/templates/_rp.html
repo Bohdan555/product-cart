@@ -3,6 +3,8 @@
    кроки з великими номерами 01…, велика кнопка «Готувати», «Оцінка» з кошиками-персонажами. #}
 
 {% macro head(r, people, plus_href, photos, likes) %}{% set kc = kcal(r) %}
+{% if r.id in recipe_ids %}{# свої рецепти бачить лише автор — ними не ділимось #}<button type="button" class="rp-share" data-id="{{ r.id }}" data-title="{{ r.title }}" data-text="{{ r.title }} — {{ r.minutes }} хв. Рецепт з «Кошика»"
+  data-url="{{ base_url }}/cook/{{ r.id }}?s=share" aria-label="Поділитися рецептом">{{ ic("share") }}</button>{% endif %}
 <button type="button" class="rx-bm rp-bm{% if r.id in likes %} on{% endif %}" data-id="{{ r.id }}" aria-pressed="{{ 'true' if r.id in likes else 'false' }}"
   aria-label="{{ 'Прибрати з улюблених' if r.id in likes else 'Зберегти в улюблені' }}">{{ ic("bookmark") }}</button>
 <h1 class="rp-h">{{ r.title }}</h1>
@@ -60,4 +62,12 @@
   });
 })();
 </script>
+{% endmacro %}
+
+{# Прев'ю посилання на рецепт у месенджерах: фото страви 1200×630, назва, час і калорії #}
+{% macro og(r, photos) %}{% set kc = kcal(r) %}{% set ph = photos.get(r.id) %}
+<meta property="og:type" content="article"><meta property="og:title" content="{{ r.title }}">
+<meta property="og:description" content="{{ r.minutes }} хв{% if kc %} · {{ kc }} ккал на порцію{% endif %} · рецепт з «Кошика з акцій»">
+<meta property="og:url" content="{{ base_url }}/cook/{{ r.id }}">
+{% if ph %}<meta property="og:image" content="{{ ph|ph(1200, 630) if ph.startswith('http') else base_url ~ ph }}"><meta property="og:image:alt" content="{{ r.title }}">{% else %}<meta property="og:image" content="{{ base_url }}/static/icons/icon-512.png">{% endif %}
 {% endmacro %}

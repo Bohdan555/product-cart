@@ -2934,3 +2934,6 @@ html.ts-big .hx-line{width:150px;height:105px}
 .rs-l{font:600 calc(17px*var(--ts,1))/1.2 var(--body);margin:12px 0 4px;min-height:21px}
 .rs-cap{margin:8px 8px 0}
 @media (prefers-reduced-motion:reduce){.rs-stars button,.rs-stars svg{transition:none}.rs-stars button.on{transform:none}}
+/* «Поділитися» рецептом — поруч із закладкою, вгорі праворуч */
+.rp-share{position:absolute;top:-58px;right:38px;width:48px;height:48px;margin:0;z-index:5;border:0;background:none;display:grid;place-items:center;color:var(--ink);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.rp-share .ico{width:26px;height:26px;stroke-width:1.5;--ic:transparent;stroke:var(--ink)}

@@ -37,6 +37,7 @@ if [ -z "$URL" ]; then
   run bigtext    node tools/qa/bigtext.js "$URL"
   run imgskel    node tools/qa/img_skeleton.js "$URL"
   run favorites  node tools/qa/favorites.js "$URL"
+  run share      node tools/qa/share.js "$URL"
   run rating     node tools/qa/rating.js "$URL"
   run layout     node tools/qa/layout.js "$URL" "$OUT/layout"
   grep -E '"lvl": "(ERROR|CRITICAL)"|Traceback' "$OUT/server.log" | head -5 > "$OUT/server-errors.log"

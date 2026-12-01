@@ -1466,3 +1466,18 @@ def test_recipes_rows_use_the_same_taste_logic(client):
     assert grid().index(rid) > up.index(rid)
     client.post("/recipe/vote", data={"csrf": token, "id": before[0], "vote": "up", "src": "week"})   # «Смачно» на тижні
     assert before[0] not in _rows(client, f="fav")
+
+
+def test_share_recipe_button_and_link_preview(client):
+    """«Поділитися»: кнопка з посиланням на рецепт; у месенджері — прев'ю з назвою, описом і фото; відкриття й поширення — в аналітиці."""
+    page = client.get("/cook/borscht").text
+    assert 'class="rp-share"' in page and 'data-url="http://test/cook/borscht?s=share"' in page
+    assert '<meta property="og:title" content="Борщ зі свининою">' in page and 'property="og:image"' in page
+    assert 'property="og:url" content="http://test/cook/borscht"' in page
+    td = client.get("/today/dish/omelette", params={"have": "eggs,cheese", "t": "30", "n": "2"}).text
+    assert 'class="rp-share"' in td and 'og:title' in td
+    assert client.post("/recipe/shared", data={"id": "borscht", "how": "sheet"}).status_code == 204
+    assert client.get("/cook/borscht", params={"s": "share"}).status_code == 200
+    rows = client.app.state.conn.execute("SELECT event FROM events WHERE event LIKE 'recipe_share%'").fetchall()
+    assert {r["event"] for r in rows} == {"recipe_share", "recipe_share_open"}
+    assert 'og:site_name' in client.get("/").text                          # загальне прев'ю — на всіх сторінках
