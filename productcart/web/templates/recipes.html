@@ -35,13 +35,15 @@
   </div>
 
   {% if results is not none %}
-    {% if results %}<div class="rx-grid">{% for r in results %}{{ card(r) }}{% endfor %}</div>
+    {% if f == 'fav' %}<div data-fav="grid">{% if results %}<div class="rx-grid">{% for r in results %}{{ card(r) }}{% endfor %}</div>{% endif %}
+      <p class="rx-empty" data-fav-empty{% if results %} hidden{% endif %}><b>Поки що порожньо</b>Зберігайте рецепти закладкою — вони будуть тут.</p></div>
+    {% elif results %}<div class="rx-grid">{% for r in results %}{{ card(r) }}{% endfor %}</div>
     {% else %}<p class="rx-empty">Нічого не знайшли. Спробуйте інше слово{% if f %} або <a href="/recipes?q={{ q|urlencode }}">шукати серед усіх</a>{% endif %}.</p>{% endif %}
   {% else %}
-    <section class="rx-sec">
+    <section class="rx-sec" data-fav="row">
       <div class="rx-sh"><h2>Улюблені</h2>{% if liked|length > 2 %}<a href="/recipes?f=fav">Усі ›</a>{% endif %}</div>
-      {% if liked %}<div class="rx-row">{% for r in liked %}{{ card(r) }}{% endfor %}</div>
-      {% else %}<p class="rx-empty"><b>Поки що порожньо</b>Зберігайте рецепти закладкою — вони будуть тут.</p>{% endif %}
+      <div class="rx-row"{% if not liked %} hidden{% endif %}>{% for r in liked %}{{ card(r) }}{% endfor %}</div>
+      <p class="rx-empty" data-fav-empty{% if liked %} hidden{% endif %}><b>Поки що порожньо</b>Зберігайте рецепти закладкою — вони будуть тут.</p>
     </section>
     {% if queue %}
     <section class="rx-sec">

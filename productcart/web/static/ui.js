@@ -8,11 +8,18 @@
 
   // коротка підказка внизу екрана
   var tt;
-  window.toast = function (msg) {
+  // act = {label, fn} — кнопка в підказці (напр. «Повернути»): підказка тримається довше й приймає дотик
+  window.toast = function (msg, act) {
     var t = document.getElementById('uiToast');
     if (!t) { t = document.createElement('div'); t.id = 'uiToast'; t.className = 'ui-toast'; t.setAttribute('role', 'status'); document.body.appendChild(t); }
-    t.textContent = msg; t.classList.add('on'); clearTimeout(tt);
-    tt = setTimeout(function () { t.classList.remove('on'); }, 1900);
+    t.textContent = msg; t.classList.toggle('act', !!act);
+    if (act) {
+      var b = document.createElement('button'); b.type = 'button'; b.textContent = act.label;
+      b.onclick = function () { t.classList.remove('on'); clearTimeout(tt); act.fn(); };
+      t.appendChild(b);
+    }
+    t.classList.add('on'); clearTimeout(tt);
+    tt = setTimeout(function () { t.classList.remove('on'); }, act ? 4500 : 1900);
   };
 
   // число «набігає» від 0 (або від попереднього значення) до цільового

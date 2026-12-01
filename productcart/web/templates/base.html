@@ -76,11 +76,38 @@ document.addEventListener('click', function (e) {
     x.classList.toggle('on', v); x.setAttribute('aria-pressed', v ? 'true' : 'false');
     x.setAttribute('aria-label', v ? 'Прибрати з улюблених' : 'Зберегти в улюблені'); }); };
   set(on); if (window.haptic) haptic(10);
+  var undo = favSync(id, on, b);              // «Улюблені» на сторінці: прибрали — картка зникає, додали — з'являється
   var fd = new FormData(); fd.append('csrf', m ? m.content : ''); fd.append('id', id);
   fetch('/menu/like', { method: 'POST', body: fd, credentials: 'same-origin' }).then(function (r) { return r.json(); })
-    .then(function (d) { if (typeof d.liked === 'boolean') set(d.liked); if (window.toast) toast(d.liked ? 'Збережено в улюблені' : 'Прибрано з улюблених'); })
-    .catch(function () { set(!on); });
+    .then(function (d) {
+      if (typeof d.liked === 'boolean') set(d.liked);
+      if (!window.toast) return;
+      if (d.liked) toast('Збережено в улюблені');
+      else toast('Прибрано з улюблених', { label: 'Повернути', fn: function () { var x = document.querySelector('.rx-bm[data-id="' + id + '"]'); if (x && !x.classList.contains('on')) x.click(); else if (undo) undo(); } });
+    })
+    .catch(function () { set(!on); if (undo) undo(); });
 });
+// Список «Улюблені» (рядок на «Рецептах» і сітка «Улюблені»): одразу прибрати / додати картку. Повертає «скасувати».
+function favSync(id, on, btn) {
+  var lists = document.querySelectorAll('[data-fav]'); if (!lists.length) return null;
+  var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches, undo = [];
+  lists.forEach(function (box) {
+    var row = box.querySelector('.rx-row, .rx-grid') || box, empty = box.querySelector('[data-fav-empty]');
+    var card = row.querySelector('.rx-bm[data-id="' + id + '"]'); card = card && card.closest('.rx-c');
+    if (!on && card) {                       // прибрали — картка плавно стискається й зникає
+      var next = card.nextSibling;
+      card.classList.add('rx-out');
+      setTimeout(function () { card.remove(); if (empty && !row.querySelector('.rx-c')) { empty.hidden = false; row.hidden = true; } }, reduce ? 0 : 280);
+      undo.push(function () { card.classList.remove('rx-out'); row.insertBefore(card, next && next.parentNode === row ? next : row.firstChild); row.hidden = false; if (empty) empty.hidden = true; });
+    } else if (on && !card && box.dataset.fav === 'row') {   // додали деінде на сторінці — з'являється першою в «Улюблених»
+      var src = btn && btn.closest('.rx-c'); if (!src) return;
+      var c = src.cloneNode(true); c.querySelectorAll('em').forEach(function (x) { x.remove(); });
+      c.classList.add('rx-in'); row.insertBefore(c, row.firstChild); row.hidden = false; if (empty) empty.hidden = true;
+      setTimeout(function () { c.classList.remove('rx-in'); }, 400);
+    }
+  });
+  return undo.length ? function () { undo.forEach(function (f) { f(); }); } : null;
+}
 /* Колір страви з фото: --dc (темний, під білий текст) і --dg (сяйво) на елементі з data-tint (усередині — img з crossorigin) */
 (function () {
   function toHsl(r, g, b) { r /= 255; g /= 255; b /= 255; var mx = Math.max(r, g, b), mn = Math.min(r, g, b), h = 0, s = 0, l = (mx + mn) / 2, d = mx - mn;

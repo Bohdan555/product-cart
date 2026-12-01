@@ -2907,3 +2907,15 @@ html.ts-big .hx-line{width:150px;height:105px}
 .img-hide{opacity:0!important}
 .sw-card:not(.nophoto) .td-ph.img-wait{--sk-a:#3A3833;--sk-b:#4C4943}   /* у колоді заготовка темна — білий текст читається */
 @media (prefers-reduced-motion:reduce){.img-wait{animation:none;background-image:none!important}.img-fade{transition:none}}
+/* «Улюблені»: прибрали закладку — картка стискається й зникає; додали — з'являється */
+.rx-c{transition:opacity .25s ease,transform .25s ease,max-width .28s ease,margin .28s ease}
+.rx-row .rx-c{max-width:152px}
+.rx-c.rx-out{opacity:0;transform:scale(.86);pointer-events:none}
+.rx-row .rx-c.rx-out{max-width:0;margin-right:-14px}
+.rx-grid .rx-c.rx-out{transform:scale(.86)}
+.rx-c.rx-in{animation:rxIn .35s cubic-bezier(.2,.9,.25,1)}
+@keyframes rxIn{from{opacity:0;transform:scale(.86)}to{opacity:1;transform:none}}
+/* підказка з кнопкою «Повернути» */
+.ui-toast.act{display:flex;align-items:center;gap:14px;pointer-events:auto;text-align:left}
+.ui-toast.act button{border:0;background:none;color:var(--brand);font:600 calc(14px*var(--ts,1))/1 var(--body);padding:10px 4px;margin:-10px -4px;cursor:pointer}
+@media (prefers-reduced-motion:reduce){.rx-c{transition:none}.rx-c.rx-in{animation:none}}

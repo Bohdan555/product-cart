@@ -1297,7 +1297,7 @@ def test_recipes_page_rows_search_and_bookmark(client):
     assert ids
     assert client.post("/menu/like", data={"csrf": token, "id": ids[0]}).json()["liked"]
     page = client.get("/recipes").text
-    assert "Поки що порожньо" not in page and f'class="rx-bm on" data-id="{ids[0]}"' in page          # з'явилось в «Улюблених»
+    assert 'data-fav-empty hidden' in page and f'class="rx-bm on" data-id="{ids[0]}"' in page          # з'явилось в «Улюблених», «порожньо» сховано
     found = client.get("/recipes", params={"q": "суп"}).text
     assert 'class="rx-grid"' in found and found.count('class="rx-c"') >= 3
     assert 'class="rx-grid"' in client.get("/recipes", params={"f": "fast"}).text
