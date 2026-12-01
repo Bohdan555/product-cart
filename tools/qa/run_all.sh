@@ -3,6 +3,8 @@
 #   tools/qa/run_all.sh            — локально: тести + свіжий сервер з порожньою базою + усі сценарії (з реєстрацією)
 #   tools/qa/run_all.sh <URL>      — живий сайт: лише безпечне для продакшну (гість, нічого не записуємо в базу)
 # Звіти й знімки — у $QA_OUT (за замовч. тимчасова папка, шлях друкується наприкінці).
+# Швидко (лише змінене): QA_ONLY="rating share" tools/qa/run_all.sh [URL] — pytest завжди, далі лише названі сценарії.
+# Коли який рівень — docs/qa.md.
 set -u
 cd "$(dirname "$0")/../.."
 URL=${1:-}
@@ -10,8 +12,10 @@ OUT=${QA_OUT:-$(mktemp -d /tmp/qa-XXXX)}
 mkdir -p "$OUT"
 declare -a RES=()
 FAIL=0
+ONLY=" ${QA_ONLY:-} "
 run() {
   local name=$1; shift
+  if [ -n "${QA_ONLY:-}" ] && [ "$name" != pytest ] && [[ "$ONLY" != *" $name "* ]]; then return; fi
   printf '… %-12s' "$name"
   local t0=$(date +%s)
   if "$@" >"$OUT/$name.log" 2>&1; then RES+=("✓ $name"); echo "✓ ($(( $(date +%s) - t0 )) с)"

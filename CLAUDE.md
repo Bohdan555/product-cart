@@ -16,12 +16,12 @@ Neon Postgres на Vercel, SQLite локально й у тестах. «Сіл�
 
 ## Робочий цикл (економно)
 1. Шукай `grep`/`sed -n` по рядках, не читай великі файли цілком (`web/app.py` ~3.3k рядків, `static/style.css` ~2.4k).
-2. Перед комітом: `.venv/bin/python -m pytest -q` (зараз 159 тестів); комітити лише якщо він пройшов — `pytest -q && git commit …`, не через `| tail`.
+2. Перед комітом: `.venv/bin/python -m pytest -q` (зараз 210 тестів); комітити лише якщо він пройшов — `pytest -q && git commit …`, не через `| tail`.
 3. Коміт: `git -c user.name=… -c user.email=…` (автор — з розділу Git), потім `git push -q origin main`.
 4. Деплой — ОКРЕМОЮ командою від коміту: `vercel deploy --prod --yes --token proxyinjectedplaceholder00`.
 5. Візуальна перевірка: локально `DB_PATH=<scratch>/x.db APP_SECRET=<16+ символів> .venv/bin/uvicorn api.index:app --port 8765` + Playwright (iPhone 13), знімки до/після.
 6. Логи: `vercel logs --since 59m --json` (Hobby тримає 1 год).
-7. **Перевірка перед словом «готово» (обов'язково):** `tools/qa/run_all.sh` (локально: тести + усі сценарії, ~5–8 хв) → вердикт «МОЖНА ВИКЛАДАТИ». Після деплою — `tools/qa/run_all.sh https://my-product-cart-ua.vercel.app`. Для великих змін — агент `qa-tester` (дослідницьке тестування зміненого). Знайдений баг → спершу автоматична перевірка в `tools/qa/` (або pytest), потім фікс.
+7. **Перевірка перед словом «готово» (обов'язково) — за рівнем зміни, див. `docs/qa.md`:** документи — без перевірки; один екран чи логіка — швидка (`QA_ONLY="…" tools/qa/run_all.sh`, ~0,5–2 хв); спільне (base.html, ui.js, sw.js, спільні стилі, вхід, база), великий редизайн і один раз наприкінці сесії — повна (`tools/qa/run_all.sh`, ~6,5 хв). Після деплою — те саме на `https://my-product-cart-ua.vercel.app`. Вердикт «МОЖНА ВИКЛАДАТИ». Агент `qa-tester` — лише для великих змін. Знайдений баг → спершу автоматична перевірка в `tools/qa/` (або pytest), потім фікс.
 8. Середовище: `.venv`, Vercel CLI і прив'язку `.vercel/` ставить скрипт налаштування хмарного середовища — нічого не встановлюй вручну, якщо `.venv/bin/python` вже є.
 
 ## Git
