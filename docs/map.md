@@ -63,4 +63,5 @@
 | «Улюблені» живі | `favSync()` у `base.html`; `[data-fav]`, `[data-fav-empty]` у `recipes.html`; `toast(msg, {label, fn})` в `ui.js` |
 | Фото під екран і кеш | фільтри `ph`/`phset` (`app.py`), кеш `img-v1` у `static/sw.js` |
 | Колір страви | `window.dishTint` у `base.html` (`--dc`, `--dg`) |
-| Перевірки | `tools/qa/`: profile, morph, sheets, bigtext, img_skeleton, favorites (+ swipe, journeys …) |
+| Оцінка зірками | `/recipe/rate`, `rating_of`/`my_rating` (`app.py`), таблиця `recipe_ratings`; рядок `.rp-score` і шторка `rate_sheet()` у `_rp.html`; логіка зірок у `base.html`; кінець покрокового — `_cookmode.html` |
+| Перевірки | `tools/qa/`: profile, morph, sheets, bigtext, img_skeleton, favorites, rating (лише локально) (+ swipe, journeys …) |
