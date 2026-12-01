@@ -13,9 +13,9 @@ const OUT = process.argv[3];
       const waiting = await p.$$eval(sel, l => l.filter(e => e.classList.contains('img-wait')).length);
       qa.check(`${sch} ${u}: поки фото вантажиться — скелетон`, waiting > 0, 'з скелетоном: ' + waiting);
       if (OUT) await p.screenshot({path: `${OUT}/sk-${sch}-${u.split('?')[0].replace(/\//g, '_')}.png`});
-      await p.waitForTimeout(2600);
+      await p.waitForTimeout(qa.prod ? 4500 : 2600);
       const vis = await p.$$eval(sel + ' img', l => l.filter(i => i.complete && i.naturalWidth && getComputedStyle(i).opacity === '1').length);
-      const left = await p.$$eval(sel, l => l.filter(e => e.classList.contains('img-wait') && e.querySelector('img') && e.getBoundingClientRect().top < innerHeight).length);
+      const left = await p.$$eval(sel, l => l.filter(e => e.classList.contains('img-wait') && e.querySelector('img') && (b => b.top < innerHeight && b.bottom > 0 && b.left < innerWidth && b.right > 0)(e.getBoundingClientRect())).length);
       qa.check(`${sch} ${u}: завантажилось — фото видно, скелетон зник`, vis > 0 && left === 0, `видно ${vis}, зі скелетоном у кадрі ${left}`);
     }
     await p.context().close();
