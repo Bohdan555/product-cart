@@ -262,3 +262,15 @@ def test_low_stars_and_stars_never_beat_hard_rules():
     pork = next(r for r in menu.RECIPES if "pork" in r.ingredients and "dinner" in r.meals)
     p = P(diets=["no_pork"], dish_ratings={pork.id: 5}, dish_up=[pork.id])
     assert pork.id not in ids(deck(p, have=("pork",), n=200))
+
+
+def test_similar_to_loved_dish_gets_exact_boost():
+    """Схожа на страву з 4–5★: +0.6 (і +0.5, якщо той самий білок) — точно, щоб зміну ваг було видно в тестах."""
+    for r in menu.RECIPES:
+        sims = [o for o in menu.RECIPES if o.id != r.id and menu.similar(r, o)]
+        if sims:
+            break
+    s = sims[0]
+    diff = menu.Taste(P(dish_ratings={r.id: 5})).taste(s) - menu.Taste(P()).taste(s)
+    assert diff == pytest.approx(0.6 + (0.5 if s.protein == r.protein else 0))
+    assert menu.Taste(P(dish_ratings={r.id: 3})).taste(s) == menu.Taste(P()).taste(s)        # 3★ — без впливу
