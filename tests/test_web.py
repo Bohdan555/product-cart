@@ -1374,3 +1374,82 @@ def test_recipe_stars_rating(client):
     assert client.post("/recipe/rate", data={"id": "nope", "stars": "5"}).status_code == 400
     page = client.get("/cook/omelette").text
     assert 'id="shRate"' in page and "<b>4,0</b>" in page
+
+
+# ---------------------------------------------------------------- релевантна видача: шлях людини через сайт
+FISH = {"fish", "mackerel", "herring"}          # картка анкети «Риба» (лосось і тунець — окремі)
+
+
+def _deck(client, meal="dinner", have="eggs,onion,potato", t="90"):
+    page = client.get("/today/dishes", params={"have": have, "t": t, "n": "2", "meal": meal}).text
+    return re.findall(r'data-dish="([\w-]+)"', page)
+
+
+def _rows(client, **params):
+    return re.findall(r'class="rx-bm[^"]*" data-id="([^"]+)"', client.get("/recipes", params=params).text)
+
+
+def test_feed_follows_behavior_end_to_end(client):
+    """Анкета → оцінка → «Готую» → закладка → обмеження: кожен крок одразу змінює видачу на всіх екранах."""
+    from productcart import menu
+    by = menu.RECIPE_BY_ID
+    token = register(client)
+    # 1) анкета: риба — «не їм», курка — «смакує»
+    client.post("/tastes", data={"csrf": token, "like": ["chicken"], "no": ["fish"]})
+    d = _deck(client)
+    assert d and not any(FISH & set(by[i].ingredients) for i in d if i in by)
+    assert not any(FISH & set(by[i].ingredients) for i in _rows(client) if i in by)                 # «Рецепти» — так само
+    assert not any(FISH & set(by[i].ingredients) for i in _rows(client, q="салат") if i in by)        # і пошук
+    chicken = {"chicken_fillet", "chicken_thigh", "chicken_wings"}
+    assert any(chicken & set(by[i].ingredients) for i in d[:5] if i in by)                           # улюблене — вгорі
+    # 2) 1★ — страви більше немає ніде; 4★ — повертається
+    top = d[0]
+    client.post("/recipe/rate", data={"csrf": token, "id": top, "stars": "1"})
+    assert top not in _deck(client) and top not in _rows(client)
+    client.post("/recipe/rate", data={"csrf": token, "id": top, "stars": "4"})
+    assert top in _deck(client)
+    # 3) «Готую» — приготоване не пропонуємо першим наступного разу
+    first = _deck(client)[0]
+    client.post("/today/cooked", data={"csrf": token, "id": first, "n": "2"})
+    assert first not in _deck(client)[:3]
+    # 4) закладка — одразу в «Улюблених» на «Рецептах»
+    fav = _deck(client)[1]
+    client.post("/menu/like", data={"csrf": token, "id": fav})
+    assert fav in _rows(client, f="fav") and fav in _rows(client)[:12]
+    # 5) обмеження зі згодою: свинини немає ніде, навіть у закладках колоди
+    client.post("/profile", data={"csrf": token, "_f": "diets", "diets": "no_pork", "health_consent": "1"})
+    assert not any("pork" in by[i].ingredients for i in _deck(client, have="pork,potato,onion") if i in by)
+    assert not any("pork" in by[i].ingredients for i in _rows(client) if i in by)
+
+
+def test_guest_feed_follows_behavior_too(client):
+    """Гість (без входу) — ті самі правила: «не їм» з анкети й 1★ працюють через cookie."""
+    from productcart import menu
+    by = menu.RECIPE_BY_ID
+    client.post("/tastes", data={"no": ["minced"]})
+    d = _deck(client, have="minced,pasta,onion")
+    assert d and not any("minced" in by[i].ingredients for i in d if i in by)
+    top = d[0]
+    client.post("/recipe/rate", data={"id": top, "stars": "2"})
+    assert top not in _deck(client, have="minced,pasta,onion")
+
+
+def test_home_pick_respects_hard_rules(client):
+    """Рекомендація на головній ніколи не порушує «не їм» і обмеження, хоч би яким був вибір дня."""
+    from productcart import menu
+    token = register(client)
+    client.post("/tastes", data={"csrf": token, "no": ["chicken", "eggs", "cheese"]})
+    client.post("/profile", data={"csrf": token, "_f": "diets", "diets": "vegetarian", "health_consent": "1"})
+    for _ in range(3):
+        rid = client.get("/home/pick").json().get("id")
+        if rid:
+            r = menu.RECIPE_BY_ID[rid]
+            assert not ({"chicken_fillet", "chicken_thigh", "chicken_wings", "eggs", "cheese", "brynza"} & set(r.ingredients))
+            assert not (menu.recipe_tags(r) & {"meat", "fish"})
+
+
+@pytest.mark.xfail(strict=True, reason="Знайдено 1.12: свайп «Готую» (/recipe/vote up) кладе страву в «Улюблені», "
+                                         "а за логікою власника «Улюблені» — лише закладка. Чекає на рішення власника.")
+def test_cook_swipe_does_not_bookmark(client):
+    client.post("/recipe/vote", data={"id": "omelette", "vote": "up"})          # свайп «Готую» в колоді
+    assert 'data-id="omelette"' not in client.get("/recipes", params={"f": "fav"}).text
