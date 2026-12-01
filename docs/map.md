@@ -51,3 +51,16 @@
 ## Тести й перевірки
 - `tests/test_web.py` — сторінки й сценарії; `test_menu.py` — підбір; `test_silpo_cart.py`, `test_silpo_rate.py` — кошик «Сільпо»; решта — за назвою.
 - `tools/qa/` — Playwright: `smoke.js`, `swipe.js`, `cart_clear.js`, `recipe.js`.
+
+## Додано 30.11–1.12
+| Що | Де |
+|---|---|
+| Нові рецепти від ШІ: генерація, перевірки кодом, черга, схвалені → menu.RECIPES | `web/ai_recipes.py`; маршрути `/cron/recipes`, `/admin/recipes`, `/admin/recipes/decide`, `/admin/recipes/generate` в `app.py`; шаблон `admin_recipes.html`; крон у `vercel.json` |
+| Шторки знизу профілю | макрос `sheet()` у `_pf.html`, форми в `me.html`, логіка `window.sheet` у `base.html` (атрибут `data-pf-sheet`) |
+| Рецепт «виростає» з картки | `window.morphFrom` у `base.html` (View Transitions, ім'я `dish`), `.rp-ph` у CSS |
+| Розмір тексту iPhone | скрипт `--ts` у `<head>` `base.html`; усі шрифти `calc(Npx*var(--ts,1))` |
+| Скелетон фото | IIFE «Скелетон фото» в `base.html` (`.img-wait`, `.img-fade`) |
+| «Улюблені» живі | `favSync()` у `base.html`; `[data-fav]`, `[data-fav-empty]` у `recipes.html`; `toast(msg, {label, fn})` в `ui.js` |
+| Фото під екран і кеш | фільтри `ph`/`phset` (`app.py`), кеш `img-v1` у `static/sw.js` |
+| Колір страви | `window.dishTint` у `base.html` (`--dc`, `--dg`) |
+| Перевірки | `tools/qa/`: profile, morph, sheets, bigtext, img_skeleton, favorites (+ swipe, journeys …) |
