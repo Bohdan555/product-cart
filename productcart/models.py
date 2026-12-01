@@ -116,6 +116,8 @@ class Profile:
     cooking: list[dict] = field(default_factory=list)      # «Готую»: збережені рецепти {id, n, at, src}, найновіші першими
     dish_likes: list[str] = field(default_factory=list)    # id рецептів, які людина позначила «смачно»
     dish_dislikes: list[str] = field(default_factory=list) # «не моє» — у меню не пропонуємо
+    dish_up: list[str] = field(default_factory=list)       # «Готую» / «Смачно» зі свайпу — інтерес (легкий сигнал, не закладка)
+    dish_ratings: dict[str, int] = field(default_factory=dict)  # зірки після готування: id → 1..5
     dish_snooze: dict[str, str] = field(default_factory=dict)  # 🥲 на картці: id → дата; цю й схожі страви — не показуємо якийсь час
     food_likes: list[str] = field(default_factory=list)    # продукти (ключі інгредієнтів), які смакують — зі свайп-анкети
     food_dislikes: list[str] = field(default_factory=list) # продукти, яких не їсть — страв з ними не пропонуємо

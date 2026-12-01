@@ -211,3 +211,54 @@ def test_approved_ai_recipe_follows_the_same_rules():
         assert r.id not in ids(deck(P(), have=("pork", "potato"), n=200, t=30))         # 40 хв > 30
     finally:
         menu.RECIPES.remove(r); menu.RECIPE_BY_ID.pop(r.id, None)
+
+
+# ---------------------------------------------------------------- зірки, «Готую», одна логіка на всіх екранах
+
+def test_stars_weigh_more_the_higher_they_are():
+    r = menu.RECIPE_BY_ID["omelette"]
+    t = lambda st: menu.Taste(P(dish_ratings={r.id: st} if st else {})).taste(r)
+    assert t(5) > t(4) > t(3) == t(0)                       # 3★ — нейтрально, 4★ трохи, 5★ найбільше
+
+
+def test_five_stars_raise_dish_and_similar_ones_in_deck():
+    have = ("eggs", "onion", "potato")
+    before = ids(deck(P(), have=have, n=200))
+    rid = next(x for x in before[len(before) // 2:] if any(o.id != x and menu.similar(menu.RECIPE_BY_ID[x], o)
+                                                          and o.id in before for o in menu.RECIPES))
+    sim = next(o.id for o in menu.RECIPES if o.id != rid and menu.similar(menu.RECIPE_BY_ID[rid], o) and o.id in before)
+    after = ids(deck(P(dish_ratings={rid: 5}), have=have, n=200))
+    assert rank(after, rid) < rank(before, rid)
+    assert rank(after, sim) <= rank(before, sim)             # схожа на улюблену — теж не нижче
+
+
+def test_cook_swipe_is_a_lighter_signal_than_bookmark():
+    r = menu.RECIPE_BY_ID["omelette"]
+    base = menu.Taste(P()).taste(r)
+    up = menu.Taste(P(dish_up=[r.id])).taste(r) - base
+    bm = menu.Taste(P(dish_likes=[r.id])).taste(r) - base
+    assert 0 < up < bm
+
+
+def test_one_taste_logic_everywhere():
+    """Колода й тиждень рахують смак тією самою функцією, що головна й «Рецепти»."""
+    p = P(food_likes=["cheese", "mushrooms"], dish_likes=["omelette"], dish_ratings={"plov": 5, "borscht": 4},
+          dish_up=["syrnyky"], likes=["fish"])
+    ctx, t = menu._Ctx(OFFS, p, 90, meal=None), menu.Taste(p)
+    for r in menu.RECIPES[:80]:
+        assert ctx.taste(r) == t.taste(r), r.id
+    cooked = P(cooking=[{"id": "plov"}])
+    assert menu.Taste(cooked).personal(menu.RECIPE_BY_ID["plov"]) < menu.Taste(P()).personal(menu.RECIPE_BY_ID["plov"])
+
+
+def test_why_mentions_stars():
+    rid = next(r.id for r in menu.RECIPES if "dinner" in r.meals and r.minutes <= 60 and menu.allowed(r, P(), 60))
+    m = week(P(dish_ratings={rid: 5}, dish_likes=[rid]))
+    d = next((d for d in m.dishes if d.recipe.id == rid), None)
+    assert d is not None and "Ви оцінили на 5★" in d.why
+
+
+def test_low_stars_and_stars_never_beat_hard_rules():
+    pork = next(r for r in menu.RECIPES if "pork" in r.ingredients and "dinner" in r.meals)
+    p = P(diets=["no_pork"], dish_ratings={pork.id: 5}, dish_up=[pork.id])
+    assert pork.id not in ids(deck(p, have=("pork",), n=200))

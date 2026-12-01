@@ -1448,8 +1448,21 @@ def test_home_pick_respects_hard_rules(client):
             assert not (menu.recipe_tags(r) & {"meat", "fish"})
 
 
-@pytest.mark.xfail(strict=True, reason="Знайдено 1.12: свайп «Готую» (/recipe/vote up) кладе страву в «Улюблені», "
-                                         "а за логікою власника «Улюблені» — лише закладка. Чекає на рішення власника.")
 def test_cook_swipe_does_not_bookmark(client):
     client.post("/recipe/vote", data={"id": "omelette", "vote": "up"})          # свайп «Готую» в колоді
     assert 'data-id="omelette"' not in client.get("/recipes", params={"f": "fav"}).text
+
+
+def test_recipes_rows_use_the_same_taste_logic(client):
+    """«Рецепти» сортують так само, як колода: 5★ — вище в добірці, щойно приготоване — нижче; «Смачно» зі свайпу — не закладка."""
+    token = register(client)
+    grid = lambda: _rows(client, f="dinner")
+    before = grid()
+    rid = before[len(before) // 2]
+    client.post("/recipe/rate", data={"csrf": token, "id": rid, "stars": "5"})
+    up = grid()
+    assert up.index(rid) < before.index(rid)
+    client.post("/today/cooked", data={"csrf": token, "id": rid, "n": "2"})
+    assert grid().index(rid) > up.index(rid)
+    client.post("/recipe/vote", data={"csrf": token, "id": before[0], "vote": "up", "src": "week"})   # «Смачно» на тижні
+    assert before[0] not in _rows(client, f="fav")

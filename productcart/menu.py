@@ -791,6 +791,41 @@ def basket(dishes: list[Dish], sources: dict[str, Source], people: int, pantry_b
     return lines
 
 
+class Taste:
+    """ОДНА логіка «наскільки страва під людину» для всіх екранів (колода, тиждень, головна, «Рецепти»).
+    Сигнали й ваги: закладка +2; 5★ +2, 4★ +1.2; «Готую»/«Смачно» зі свайпу +1; улюблені продукти з анкети +1 кожен,
+    разом не більше 2; теги з анкети +1; білок як у вподобаних +0.5; схожа на страву з 4–5★ +0.6.
+    Жорсткі правила (дієти, «не їм», «не моє», 1–2★) — окремо, в allowed(): уподобання їх не обходять."""
+
+    def __init__(self, profile: Profile, mine: list | None = None):
+        mine = mine if mine is not None else user_recipes(profile)
+        self.likes = set(profile.likes)
+        self.dish_likes = set(profile.dish_likes) | {r.id for r in mine}          # свої страви — як улюблені
+        self.dish_up = set(getattr(profile, "dish_up", None) or ())
+        self.ratings = {k: int(v) for k, v in (getattr(profile, "dish_ratings", None) or {}).items() if str(v).isdigit()}
+        self.food_likes = set(getattr(profile, "food_likes", None) or ())
+        self.recent = {c.get("id") for c in (getattr(profile, "cooking", None) or [])}
+        by = {**RECIPE_BY_ID, **{r.id: r for r in mine}}
+        loved = {k for k, v in self.ratings.items() if v >= 4}
+        self.like_proteins = {by[x].protein for x in self.dish_likes | self.dish_up | loved if x in by}
+        self.loved = [by[x] for x in loved if x in by]
+
+    def taste(self, r: Recipe) -> float:
+        st = self.ratings.get(r.id, 0)
+        s = (len(recipe_tags(r) & self.likes) + (2.0 if r.id in self.dish_likes else 0)
+             + (1.0 if r.id in self.dish_up else 0) + {5: 2.0, 4: 1.2}.get(st, 0)
+             + min(2.0, 1.0 * len(set(r.ingredients) & self.food_likes)))     # 😋 продукти зі свайп-анкети
+        if r.protein in self.like_proteins and r.id not in self.dish_likes:
+            s += 0.5
+        if st < 4 and any(o.id != r.id and similar(o, r) for o in self.loved):
+            s += 0.6
+        return s
+
+    def personal(self, r: Recipe) -> float:
+        """Для списків без цін (головна, «Рецепти»): смак мінус нещодавно приготоване."""
+        return self.taste(r) - (3.0 if r.id in self.recent else 0)
+
+
 class _Ctx:
     """Усе, що потрібно для оцінки страв: джерела цін, вподобання, пул дозволених рецептів."""
 
@@ -806,8 +841,9 @@ class _Ctx:
         self.mine = user_recipes(profile)
         self.by_id = {**RECIPE_BY_ID, **{r.id: r for r in self.mine}}
         self.dish_likes |= {r.id for r in self.mine}       # свої страви — як улюблені
-        # з анкети смаків: основні продукти вподобаних страв — схожі страви теж трохи вище
-        self.like_proteins = {self.by_id[x].protein for x in self.dish_likes if x in self.by_id}
+        self.t = Taste(profile, self.mine)                  # одна логіка смаку для всіх екранів
+        self.ratings = self.t.ratings
+        self.like_proteins = self.t.like_proteins
         self.pool = [r for r in RECIPES + self.mine if (meal is None or meal in r.meals) and allowed(r, profile, max_minutes)]
         self.people = max(1, profile.household)
 
@@ -836,10 +872,7 @@ class _Ctx:
                 + self.jitter(r))
 
     def taste(self, r: Recipe) -> float:
-        """Наскільки страва під смаки з анкети: улюблені продукти, вподобана страва, схожа на вподобану."""
-        return (len(recipe_tags(r) & self.likes) + (2.0 if r.id in self.dish_likes else 0)
-                + (0.5 if r.protein in self.like_proteins and r.id not in self.dish_likes else 0)
-                + min(2.0, 1.0 * len(set(r.ingredients) & self.food_likes)))     # 😋 продукти зі свайп-анкети
+        return self.t.taste(r)
 
     def jitter(self, r: Recipe) -> float:
         """Невелика «випадковість», що змінюється щотижня: за тих самих акцій меню не повторюється тиждень у тиждень."""
@@ -865,6 +898,8 @@ class _Ctx:
             d.why.append("Ваша страва")
         elif r.id in self.dish_likes:
             d.why.append("Ви позначили: смачно")
+        if self.ratings.get(r.id, 0) >= 4:
+            d.why.append(f"Ви оцінили на {self.ratings[r.id]}★")
         liked = sorted(recipe_tags(r) & self.likes)
         if liked:
             d.why.append("Вам подобається: " + ", ".join(TAG_LABELS.get(t, t).lower() for t in liked))

@@ -60,7 +60,7 @@ MEALS = {"dinner": "Обід / вечеря", "breakfast": "Сніданок", "
 PANTRY_ON = False
 GUEST_KEYS = ("household", "dinners", "max_minutes", "menu", "menu_skip", "pantry_buy", "menu_week", "menu_prev",
               "dish_likes", "menu_days", "menu_budget", "likes", "dislikes", "cooking", "kitchen", "taste_done",
-              "food_likes", "food_dislikes", "tastes_seen", "dish_snooze", "menu_hist")
+              "food_likes", "food_dislikes", "tastes_seen", "dish_snooze", "menu_hist", "dish_up", "dish_ratings")
 # Конструктор меню: що можна любити / виключити (теги інгредієнтів)
 SETUP_TASTES = [("meat", "🍗", "М'ясо й птиця"), ("fish", "🐟", "Риба й морепродукти"), ("vegetables", "🥦", "Овочі"),
                 ("grains", "🌾", "Крупи й гарніри"), ("dairy", "🧀", "Молочне"), ("eggs", "🍳", "Яйця"),
@@ -588,14 +588,10 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
         if not pool:
             return None, False
         seed = int(hashlib.md5(f"{date.today().isoformat()}:{who}:{meal}".encode()).hexdigest(), 16)
-        personal = bool(p.tastes_seen or p.food_likes or p.dish_likes)
+        personal = bool(p.tastes_seen or p.food_likes or p.dish_likes or p.dish_ratings or p.dish_up)
         if personal:
-            recent = {c.get("id") for c in (p.cooking or [])}
-            likes = set(p.food_likes or ())
-            def score(r):
-                return (len(set(r.ingredients) & likes) + (2 if r.id in (p.dish_likes or ()) else 0)
-                        - (5 if r.id in recent else 0))
-            pool = sorted(pool, key=lambda r: (-score(r), r.id))[:8]          # 8 найкращих — щодня інша з них
+            t = menu.Taste(p)                       # та сама логіка смаку, що й у колоді, тижні й «Рецептах»
+            pool = sorted(pool, key=lambda r: (-t.personal(r), r.id))[:8]     # 8 найкращих — щодня інша з них
         return pool[seed % len(pool)], personal
 
     def taste_counts(p: Profile) -> tuple[int, int]:
@@ -1745,11 +1741,12 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
     VOTER_COOKIE = "vid"
 
     def apply_vote(p: Profile, rid: str, vote: int) -> None:
-        """Голос → профіль: 👍 частіше в підборі, 👎 більше не пропонуємо, 0 — нейтрально."""
-        p.dish_likes = [x for x in p.dish_likes if x != rid]
+        """Голос зі свайпу → профіль: «Готую»/«Смачно» — інтерес (частіше в підборі, але НЕ закладка — «Улюблені»
+        лише через закладку), «не моє» — більше не пропонуємо, 0 — нейтрально."""
+        p.dish_up = [x for x in (p.dish_up or []) if x != rid]
         p.dish_dislikes = [x for x in p.dish_dislikes if x != rid]
         if vote > 0:
-            p.dish_likes = ([rid] + p.dish_likes)[:30]
+            p.dish_up = ([rid] + p.dish_up)[:60]
         elif vote < 0:
             p.dish_dislikes = ([rid] + p.dish_dislikes)[:400]     # свайпи «не моє» — пам'ятаємо надовго
 
@@ -1857,6 +1854,10 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
             conn.execute("INSERT INTO recipe_ratings (voter, recipe_id, stars, at) VALUES (?, ?, ?, ?)",
                          (voter, rid, stars, security.iso(security.now())))
         p.dish_dislikes = [x for x in p.dish_dislikes if x != rid]
+        rt = {k: v for k, v in (p.dish_ratings or {}).items() if k != rid}
+        if stars:
+            rt = {rid: stars, **rt}
+        p.dish_ratings = dict(list(rt.items())[:200])     # 4–5★ піднімають цю й схожі страви (menu.Taste)
         sn = dict(p.dish_snooze or {}); sn.pop(rid, None)
         if 1 <= stars <= 2:                    # не вдалося / так собі — не пропонуємо (можна повернути)
             if u:
@@ -2195,11 +2196,11 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
         by = {r.id: r for r in list(menu.RECIPES) + mine}
         ok = [r for r in menu.RECIPES if menu.allowed(r, p, 999)]
         liked = [by[i] for i in p.dish_likes if i in by]
-        likes_k = set(p.food_likes or ())
+        taste = menu.Taste(p, mine)
 
-        def top(pool, n=12):           # спершу з апетитним фото й зі смаками людини; стабільно в межах дня
+        def top(pool, n=12):           # спершу з апетитним фото, далі — під людину (та сама логіка, що й у колоді); стабільно в межах дня
             seed = date.today().toordinal()
-            return sorted(pool, key=lambda r: (r.id not in photos, -len(set(r.ingredients) & likes_k),
+            return sorted(pool, key=lambda r: (r.id not in photos, -round(taste.personal(r), 1),
                                                hashlib.md5(f"{r.id}:{seed}".encode()).hexdigest()))[:n]
         q = (q or "").strip()[:60]
         results = None
