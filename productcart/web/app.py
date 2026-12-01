@@ -35,7 +35,7 @@ from ..render import CHAIN_NAMES, uah
 from ..sources import demo, silpo, silpo_cart
 from starlette.background import BackgroundTask, BackgroundTasks
 
-from . import analytics, db, fridge, icons, logs, posthog, recipe_import, security, silpo_identity, taste_text, tts, unsplash, webpush
+from . import ai_recipes, analytics, db, fridge, icons, logs, posthog, recipe_import, security, silpo_identity, taste_text, tts, unsplash, webpush
 from .analytics import verify_click
 from .google_oauth import GoogleAuth
 from .telegram import Telegram
@@ -116,7 +116,7 @@ def ph_set(url: str, sizes: list) -> str:
 
 def create_app(db_path: str | None = None, app_secret: str | None = None, base_url: str | None = None, push_sender=None,
                gateway: SilpoGateway | None = None, secure_cookies: bool | None = None,
-               google: GoogleAuth | None = None, telegram: Telegram | None = None, vision=None) -> FastAPI:
+               google: GoogleAuth | None = None, telegram: Telegram | None = None, vision=None, recipe_ai=None) -> FastAPI:
     logs.setup()
     app_secret = app_secret or os.environ.get("APP_SECRET", "")
     vercel_url = os.environ.get("VERCEL_PROJECT_PRODUCTION_URL")  # Vercel задає сам, без https://
@@ -131,6 +131,9 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
     vapid = webpush.Vapid.from_secret(app_secret, base_url)     # ключ push-сповіщень — з APP_SECRET, без нового секрету
     push_send = push_sender or webpush.send                    # у тестах — підробка
     vision = vision or fridge.recognize     # фото холодильника → продукти (у тестах — підробка)
+    recipe_ai = recipe_ai or ai_recipes.generate   # нові рецепти від ШІ (у тестах — підробка)
+    conn.execute(ai_recipes.TABLE)
+    ai_recipes.load_approved(conn, 0)
 
     app = FastAPI(title="Кошик з акцій", docs_url=None, redoc_url=None)
     app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
@@ -282,6 +285,7 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
         return photos
 
     def render(request: Request, name: str, user=None, status: int = 200, **ctx):
+        ai_recipes.load_approved(conn)          # схвалені рецепти з інших екземплярів (раз на 5 хв)
         is_admin = bool(user) and user["email"].lower() in admin_emails
         n = request.cookies.get(CART_COOKIE, "")
         todo, bg = photo_job.get(), BackgroundTasks()
@@ -2341,6 +2345,65 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
             return bad
         return render(request, "stats.html", u, st=analytics.stats(conn, days=max(7, min(90, days))), votes=vote_stats(),
                       users=admin_users(), feats=analytics.features(conn), donor=donor_status(), silpo_error=request.query_params.get("silpo_error", "")[:200])
+
+    # ---------- Нові рецепти від ШІ: черга на схвалення власником ----------
+    QUEUE_MAX = 12
+
+    def make_recipes(n: int, oidc: str | None) -> dict:
+        if len(ai_recipes.pending(conn)) >= QUEUE_MAX:
+            return {"ok": True, "skipped": "черга повна — спершу перегляньте нові рецепти"}
+        try:
+            ok, why = recipe_ai(n, [], oidc)
+        except Exception as e:     # немає ключа ШІ, мережа — не валимо крон
+            logs.event(log, "ai_recipes.error", logging.WARNING, error=str(root_error(e))[:200])
+            return {"ok": False, "error": str(root_error(e))[:200]}
+        ai_recipes.save_pending(conn, ok, security.iso(security.now()))
+        return {"ok": True, "added": len(ok), "rejected": why}
+
+    @app.get("/cron/recipes")
+    async def cron_recipes(request: Request):
+        """Раз на день (Vercel Cron): ШІ складає 3 нові рецепти з довідника → у чергу на схвалення."""
+        secret = os.environ.get("CRON_SECRET")
+        if not (secret and secrets.compare_digest(request.headers.get("authorization", ""), f"Bearer {secret}")):
+            return JSONResponse({"ok": False}, status_code=403)
+        return await asyncio.to_thread(make_recipes, 3, request.headers.get("x-vercel-oidc-token"))
+
+    @app.get("/admin/recipes", response_class=HTMLResponse)
+    def admin_recipes(request: Request):
+        u, bad = admin_only(request)
+        if bad:
+            return bad
+        items = [{"d": d, "r": ai_recipes.to_recipe(d)} for d in ai_recipes.pending(conn)]
+        n_ok = conn.execute("SELECT COUNT(*) AS n FROM ai_recipes WHERE status='approved'").fetchone()["n"]
+        return render(request, "admin_recipes.html", u, items=items, n_ok=n_ok, ingredients=menu.INGREDIENTS,
+                      fmt_qty=menu.fmt_qty, msg=request.query_params.get("msg", "")[:200])
+
+    @app.post("/admin/recipes/decide")
+    async def admin_recipes_decide(request: Request):
+        form = await request.form()
+        u, bad = admin_only(request)
+        if bad:
+            return bad
+        if not secrets.compare_digest(str(form.get("csrf", "")), u["csrf"]):
+            return HTMLResponse("Сторінка застаріла. Оновіть її.", status_code=400)
+        rid, ok = str(form.get("id", "")), form.get("v") == "yes"
+        if ai_recipes.decide(conn, rid, ok, security.iso(security.now())):
+            logs.event(log, "ai_recipes.decided", id=rid, approved=ok)
+            if ok:
+                ai_recipes.load_approved(conn, 0)
+        return go("/admin/recipes")
+
+    @app.post("/admin/recipes/generate")
+    async def admin_recipes_generate(request: Request):
+        form = await request.form()
+        u, bad = admin_only(request)
+        if bad:
+            return bad
+        if not secrets.compare_digest(str(form.get("csrf", "")), u["csrf"]):
+            return HTMLResponse("Сторінка застаріла. Оновіть її.", status_code=400)
+        res = await asyncio.to_thread(make_recipes, 3, request.headers.get("x-vercel-oidc-token"))
+        msg = res.get("skipped") or res.get("error") or f"Додано {res.get('added', 0)}" + (f", відсіяно {len(res.get('rejected') or [])}" if res.get("rejected") else "")
+        return go("/admin/recipes?msg=" + quote(msg))
 
     # ---------- «Готую»: рецепти страв, які людина обрала (сьогодні або на тиждень) ----------
     COOK_TTL = timedelta(days=14)

@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Нові рецепти — Кошик з акцій{% endblock %}
+{% block turbocache %}no-cache{% endblock %}
+{% block hback %}<a class="td-back hback" href="/admin/stats" aria-label="Назад">←</a>{% endblock %}
+{% block body %}<span class="admin-page" hidden></span>
+{# Черга рецептів від ШІ: на сайт потрапляє лише те, що схвалив власник. Продукти й кількості вже перевірив код. #}
+{% set MEAL = {"dinner": "Обід / вечеря", "breakfast": "Сніданок", "salad": "Салат"} %}
+<div class="ar">
+<h1 class="pf-h">Нові рецепти</h1>
+<p class="ar-sub">Щодня ШІ складає 3 рецепти з продуктів довідника. Схвалені з'являються на сайті (зараз їх {{ n_ok }}).</p>
+{% if msg %}<p class="ar-msg" role="status">{{ msg }}</p>{% endif %}
+<form method="post" action="/admin/recipes/generate" data-turbo="false" class="ar-gen"><input type="hidden" name="csrf" value="{{ user.csrf }}">
+  <button class="btn alt small" type="submit">Згенерувати 3 зараз</button></form>
+{% for it in items %}{% set d = it.d %}{% set r = it.r %}{% set kc = kcal(r) %}
+<article class="ar-c">
+  <header><span class="ar-e" aria-hidden="true">{{ r.emoji }}</span><div><h2>{{ r.title }}</h2>
+    <small>{{ MEAL[d.meal] }} · {{ r.minutes }} хв{% if kc %} · {{ kc }} ккал на порцію{% endif %} · на 4 порції{% if r.likes %} · {{ r.likes|join(", ") }}{% endif %}</small></div></header>
+  <ul class="ar-ing">{% for k, q in r.ingredients.items() %}<li><span>{{ ingredients[k][0] }}</span><span>{{ fmt_qty(q, ingredients[k][1]) }}</span></li>{% endfor %}
+    {% for x in r.extras %}<li><span>{{ x }}</span><span>за смаком</span></li>{% endfor %}</ul>
+  <ol class="ar-steps">{% for s in r.steps %}<li>{{ s }}</li>{% endfor %}</ol>
+  <p class="ar-q">Фото шукатимемо: «{{ d.photo_query }}»</p>
+  <div class="ar-act">
+    <form method="post" action="/admin/recipes/decide"><input type="hidden" name="csrf" value="{{ user.csrf }}"><input type="hidden" name="id" value="{{ d.id }}"><input type="hidden" name="v" value="no">
+      <button class="btn alt" type="submit">Відхилити</button></form>
+    <form method="post" action="/admin/recipes/decide"><input type="hidden" name="csrf" value="{{ user.csrf }}"><input type="hidden" name="id" value="{{ d.id }}"><input type="hidden" name="v" value="yes">
+      <button class="btn" type="submit">Додати на сайт</button></form>
+  </div>
+</article>
+{% else %}
+<p class="rx-empty"><b>Черга порожня</b>Нові рецепти з'являться завтра вранці або натисніть «Згенерувати 3 зараз».</p>
+{% endfor %}
+</div>
+<style>
+.ar-sub{color:var(--muted);margin:-8px 0 14px;font-size:15px}
+.ar-msg{background:var(--card);border-radius:14px;padding:10px 14px;font-size:15px}
+.ar-gen{margin:0 0 16px}
+.ar-c{background:var(--card);border-radius:20px;padding:16px;margin:0 0 14px}
+.ar-c header{display:flex;gap:12px;align-items:flex-start}.ar-e{font-size:34px;line-height:1}
+.ar-c h2{font:600 19px/1.25 var(--body);margin:0 0 4px}.ar-c small{color:var(--muted);font-size:14px}
+.ar-ing{list-style:none;padding:0;margin:12px 0}.ar-ing li{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid var(--line);font-size:15px}
+.ar-steps{margin:8px 0;padding-left:20px;font-size:15px;line-height:1.45}.ar-steps li{margin:0 0 6px}
+.ar-q{color:var(--muted);font-size:13px;margin:6px 0 12px}
+.ar-act{display:flex;gap:10px}.ar-act form{flex:1}.ar-act .btn{width:100%}
+</style>
+{% endblock %}

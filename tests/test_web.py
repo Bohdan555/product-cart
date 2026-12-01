@@ -1318,3 +1318,42 @@ def test_photo_size_filter_makes_tall_unsplash_photo():
     assert ph_set(u, [(360, 480), (540, 720)]).count("w=") == 2 and " 540w" in ph_set(u, [(360, 480), (540, 720)])
     assert ph_set("/static/x.png", [(360, 480)]) == ""
     assert ph_size("/static/x.png", 900, 1200) == "/static/x.png"
+
+
+def test_ai_recipes_queue_validate_approve(tmp_path, monkeypatch):
+    """Рецепти від ШІ: код відсіює погане, у чергу — лише валідне; на сайт — після схвалення адміном; крон — лише з секретом."""
+    from fastapi.testclient import TestClient
+    from productcart import menu
+    from productcart.web import ai_recipes
+    from productcart.web.app import create_app
+    good = {"title": "Курячі тефтелі в томаті з гречкою", "meal": "dinner", "minutes": 45, "emoji": "🍲", "likes": ["дітям"],
+            "ingredients": [{"key": "minced", "qty": 600}, {"key": "buckwheat", "qty": 300}, {"key": "tomato_paste", "qty": 70}, {"key": "onion", "qty": 150}],
+            "extras": ["сіль", "перець"], "steps": ["Зваріть гречку.", "Зліпіть тефтелі.", "Тушкуйте в томаті 20 хвилин."], "photo_query": "meatballs tomato buckwheat"}
+    taken = {ai_recipes._norm(r.title) for r in menu.RECIPES}
+    assert ai_recipes.validate(good, taken)[0]
+    assert "поза довідником" in ai_recipes.validate(dict(good, ingredients=good["ingredients"] + [{"key": "unicorn", "qty": 1}]), taken)[1]
+    assert "не спеція" in ai_recipes.validate(dict(good, extras=["бекон"]), taken)[1]             # обмеження не обійти через «за смаком»
+    assert "кількість" in ai_recipes.validate(dict(good, ingredients=[{"key": "minced", "qty": 90000}, {"key": "onion", "qty": 100}]), taken)[1]
+    assert "вже є" in ai_recipes.validate(dict(good, title=menu.RECIPES[0].title), taken)[1]
+
+    calls = []
+    def fake(n, deals, oidc):
+        calls.append(n)
+        rec, _ = ai_recipes.validate(good, {ai_recipes._norm(r.title) for r in menu.RECIPES})
+        return [rec], ["Погана: продукт поза довідником"]
+    monkeypatch.setenv("CRON_SECRET", "cron-secret")
+    monkeypatch.setenv("ADMIN_EMAILS", "boss@b.ua")
+    app = create_app(str(tmp_path / "w.db"), "test-secret-0123456789", recipe_ai=fake)
+    c = TestClient(app, follow_redirects=False)
+    assert c.get("/cron/recipes").status_code == 403
+    r = c.get("/cron/recipes", headers={"authorization": "Bearer cron-secret"}).json()
+    assert r["added"] == 1 and calls == [3]
+    token = register(c, "boss@b.ua")
+    page = c.get("/admin/recipes").text
+    assert "Курячі тефтелі в томаті з гречкою" in page and "Додати на сайт" in page
+    rid = re.search(r'name="id" value="(ai-[^"]+)"', page).group(1)
+    assert rid not in menu.RECIPE_BY_ID                                   # ще не на сайті
+    c.post("/admin/recipes/decide", data={"csrf": token, "id": rid, "v": "yes"})
+    assert rid in menu.RECIPE_BY_ID and "Черга порожня" in c.get("/admin/recipes").text
+    assert "Курячі тефтелі в томаті з гречкою" in c.get("/recipes", params={"q": "тефтелі"}).text
+    menu.RECIPES[:] = [x for x in menu.RECIPES if x.id != rid]; menu.RECIPE_BY_ID.pop(rid, None)   # не впливати на інші тести

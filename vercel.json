@@ -22,6 +22,10 @@
     {
       "path": "/cron/warm",
       "schedule": "30 4 * * *"
+    },
+    {
+      "path": "/cron/recipes",
+      "schedule": "40 3 * * *"
     }
   ]
 }
