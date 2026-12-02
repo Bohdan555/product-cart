@@ -2154,7 +2154,14 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
 
     async def put_in_silpo_cart(request: Request, u, form, tokens: dict, stores: list, wants: list, ctx: dict,
                                 event: str, saving: float, **extra):
-        """Кладе товари в кошик «Сільпо»: спершу попереджає про наявний кошик, потім додає. Спільне для меню й «Сьогодні»."""
+        """Кладе товари в кошик «Сільпо»: спершу попереджає про наявний кошик, потім додає. Спільне для меню й «Сьогодні».
+        json=1 (застосунок): замість сторінки — JSON {ok, count, …, checkout} або {error}."""
+        as_json = form.get("json") == "1"
+
+        def fail(msg: str, status: int = 400, retry: bool = False):
+            if as_json:
+                return JSONResponse({"error": msg, "retry": retry}, status_code=status)
+            return render(request, "cart.html", u, status=status, retry=retry, error=msg, **ctx)
         try:
             async with lazy_silpo(tokens["access_token"]) as get_call:
                 call = await get_call()
@@ -2181,7 +2188,7 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
                     skip = set(filter(None, str(form.get("incart", "")).split(",")))
                     wants = [w for w in wants if not (w.product_id and str(w.product_id) in skip)]
                     if not wants:
-                        return go("/silpo/cart")
+                        return JSONResponse({"ok": True, "count": None, "nothing": True}) if as_json else go("/silpo/cart")
                 branch = None
                 if stores:   # магазин для самовивозу, якщо кошика ще немає: найближчий, з координатами
                     branch = dict(stores[0])
@@ -2194,13 +2201,11 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
         except Exception as e:
             err = root_error(e)
             if isinstance(err, silpo_cart.CartError):
-                return render(request, "cart.html", u, error=str(err), **ctx)
+                return fail(str(err), 200 if not as_json else 409)
             log.warning("Сільпо: кошик не зібрався: %s: %s", type(err).__name__, str(err)[:1500])
             if silpo_cart.is_rate_limit(err):
-                return render(request, "cart.html", u, status=503, retry=True, **ctx,
-                              error="«Сільпо» просить трохи зачекати — забагато змін кошика поспіль. Спробуйте ще раз за хвилину.")
-            return render(request, "cart.html", u, status=502, **ctx,
-                          error=f"«Сільпо» відповіло помилкою: {str(err)[:200]}. Спробуйте ще раз за хвилину.")
+                return fail("«Сільпо» просить трохи зачекати — забагато змін кошика поспіль. Спробуйте ще раз за хвилину.", 503, True)
+            return fail(f"«Сільпо» відповіло помилкою: {str(err)[:200]}. Спробуйте ще раз за хвилину.", 502)
         later = BackgroundTasks()        # сповіщення — вже після відповіді, щоб не затримувати сторінку
         if res["placed"]:
             n_pl = len(res["placed"])
@@ -2215,6 +2220,14 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
                                [("Мої рецепти", f"{base_url}/cook?bought=1")])
         analytics.track(conn, u["id"], event, placed=len(res["placed"]), missing=len(res["missing"]),
                         had=res["had"], total=res["total"], checkout=bool(res["checkout"]), saving=round(saving, 2), **extra)
+        if as_json:
+            resp = remember_cart(JSONResponse({
+                "ok": True, "count": res["count"], "placed": len(res["placed"]), "products_total": res.get("products_total"),
+                "total": res.get("total"), "delivery": res.get("delivery"), "missing": [w.title for w in res["missing"]],
+                "replaced": [[a, b] for a, b in res["replaced"]], "checkout": res.get("checkout"),
+                "checkout_mobile": res.get("checkout_mobile")}), res["count"], u["id"])
+            resp.background = later
+            return resp
         resp = remember_cart(render(request, "cart.html", u, res=res, inapp=in_app_browser(request),
                                     paycart={"checkout": res.get("checkout"), "checkout_mobile": res.get("checkout_mobile")}, **ctx),
                              res["count"], u["id"])
@@ -2705,6 +2718,42 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
             "badge": "Демо-ціни" if is_demo else (f"Ціни «Сільпо» · {(stores[0].get('address') or stores[0]['title'])}" if stores else None),
             "csrf": u["csrf"] if u else "", "guest": not u, "qs": qs,
             "cards": [card(o) for o in opts]})
+
+    @app.get("/api/v1/week")
+    async def api_week(request: Request):
+        """Меню тижня й список покупок для застосунку — той самий розрахунок, що й /menu і /buy.
+        Дії — наявні POST: /menu/swap (i — «інша страва», back=1 — повернути), /menu/pantry, /menu/have,
+        /menu/silpo-cart з json=1 і mode=add|replace (замовлення), /silpo/cart/peek — що вже лежить у «Сільпо»."""
+        u = user_of(request)
+        p, health = load_profile(u["id"]) if u else (guest_profile(request), False)
+        link, stores, offers, notice, is_demo = await menu_offers(u, p, False)
+        m, changed = week_menu(p, offers)
+        days = day_labels(p)
+        photos = menu_photos()
+
+        def line(l, promo):
+            disc = promo and l.regular > l.cost
+            return {"key": l.key, "name": l.name, "cost": round(l.cost, 2), "cost_text": uah(round(l.cost)),
+                    "regular_text": uah(round(l.regular)) if disc else None, "promo": bool(disc),
+                    "emoji": name_visual(l.name)["emoji"]}
+        body = {
+            "guest": not u, "csrf": u["csrf"] if u else "", "people": m.people, "demo": is_demo,
+            "store": (stores[0].get("address") or stores[0]["title"]) if stores else None,
+            "can_order": bool(u and link and not is_demo), "key": f"skip:{','.join(m.ids)}:{m.people}",
+            "total": round(m.total, 2), "total_text": uah(round(m.total)), "saving": round(m.saving, 2),
+            "saving_text": uah(round(m.saving)) if m.saving >= 1 else None,
+            "days": [{"i": i, "label": days[i] if i < len(days) else "", "full": DAY_FULL.get(days[i], days[i]) if i < len(days) else "",
+                      "id": d.id, "title": d.title, "emoji": d.emoji, "minutes": d.minutes,
+                      "photo": absu(ph_size(photos[d.id], 456, 608)) if d.id in photos else None}
+                     for i, d in enumerate(m.dishes)],
+            "aisles": [{"title": cat, "lines": [line(l, promo) for l, promo in rows]} for cat, rows in aisles_of(m)],
+            "extras": list(m.extras),
+            "pantry": [{"key": l.key, "name": l.name} for l in m.pantry_lines if not l.buy],
+            "home": [{"key": l.key, "name": l.name} for l in m.home_lines]}
+        resp = JSONResponse(body)
+        if changed and u:
+            save_profile(u["id"], p, health)
+        return keep_guest(resp, p) if (changed and not u) else resp
 
     @app.get("/api/v1/home")
     def api_home(request: Request):

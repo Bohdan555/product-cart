@@ -88,9 +88,10 @@ struct HomeView: View {
         case ("today", _):
             open(.deck(Config.url("/today/dishes?t=60&n=\(people)&meal=\(part.meal)")))
         case (_, "home"):
-            open(.web(Config.url(info?.go["week-home"] ?? "/menu")))
+            if (info?.go["week-home"] ?? "/menu") == "/menu" { open(.week(cart: false)) }
+            else { open(.web(Config.url(info?.go["week-home"] ?? "/pantry"))) }
         default:
-            open(.web(Config.url("/menu")))
+            open(.week(cart: false))
         }
     }
 }

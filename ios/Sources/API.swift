@@ -68,6 +68,12 @@ struct RecipeDetail: Decodable {
 
 enum APIError: Error { case http(Int) }
 
+/// Помилка з текстом від сервера («Сільпо» просить зачекати тощо).
+struct APIMessage: Error, Decodable {
+    let error: String
+    let retry: Bool?
+}
+
 @MainActor
 enum API {
     static let session: URLSession = {
@@ -99,6 +105,32 @@ enum API {
         let dec = JSONDecoder()
         dec.keyDecodingStrategy = .convertFromSnakeCase
         return try dec.decode(T.self, from: data)
+    }
+
+    /// POST з відповіддю JSON (замовлення в «Сільпо»). Помилка сервера → APIMessage з текстом для людини.
+    static func postJSON<T: Decodable>(_ path: String, _ form: [String: String]) async throws -> T {
+        await Cookies.pull()
+        var req = URLRequest(url: Config.url(path))
+        req.httpMethod = "POST"
+        req.timeoutInterval = 90
+        req.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
+        req.setValue("application/json", forHTTPHeaderField: "Accept")
+        req.httpBody = encode(form)
+        let (data, resp) = try await session.data(for: req)
+        await Cookies.push()
+        let dec = JSONDecoder()
+        dec.keyDecodingStrategy = .convertFromSnakeCase
+        if let h = resp as? HTTPURLResponse, h.statusCode >= 400 {
+            if let m = try? dec.decode(APIMessage.self, from: data) { throw m }
+            throw APIError.http(h.statusCode)
+        }
+        return try dec.decode(T.self, from: data)
+    }
+
+    static func encode(_ form: [String: String]) -> Data? {
+        let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-._~"))
+        return form.map { k, v in "\(k)=\(v.addingPercentEncoding(withAllowedCharacters: allowed) ?? "")" }
+            .joined(separator: "&").data(using: .utf8)
     }
 
     /// Ті самі дії, що й на сайті (форма + csrf із відповіді колоди). Помилки не зупиняють людину — лише в журнал.

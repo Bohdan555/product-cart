@@ -387,6 +387,11 @@ def test_menu_to_silpo_cart(tmp_path):
         before = dict(shared.items)
         r = c.post("/menu/silpo-cart", data={"csrf": token, "bought": "", "mode": "add"})
         assert r.status_code == 200 and shared.items == before
+        # застосунок: json=1 — відповідь даними (кількість, оплата), а не сторінкою
+        r = c.post("/menu/silpo-cart", data={"csrf": token, "bought": "", "mode": "add", "json": "1"})
+        j = r.json()
+        assert r.status_code == 200 and j["ok"] and j["count"] == len(shared.items) and j["checkout"] == "https://silpo.ua/pay/c1"
+        assert c.post("/menu/silpo-cart", data={"csrf": "bad", "json": "1"}).status_code == 400
 
 
 def test_silpo_cart_view(tmp_path):
@@ -1576,3 +1581,17 @@ def test_parse_phrase_matches_browser():
     assert menu.parse_phrase("ще трохи бекону та сиру твердого")[0] == ["ham", "cheese"]
     assert menu.parse_phrase("") == ([], [])
     assert menu.parse_phrase("курячі стегна та часник")[0] == ["chicken_thigh", "garlic"]     # не «філе + стегна»
+
+
+def test_api_week_for_ios_app(client):
+    """Тиждень і список покупок для застосунку: ті самі страви й ціни, що й на сайті; «інша страва» — той самий POST."""
+    d = client.get("/api/v1/week").json()
+    assert d["days"] and d["aisles"] and d["total"] > 0 and d["demo"] is True and d["can_order"] is False
+    menu_page = client.get("/menu").text
+    assert d["days"][0]["title"] in menu_page
+    lines = [l for a in d["aisles"] for l in a["lines"]]
+    assert all({"key", "name", "cost_text", "emoji"} <= set(l) for l in lines)
+    assert abs(sum(l["cost"] for l in lines) - d["total"]) < 1.0                   # сума — як у кошику
+    first = d["days"][0]["id"]
+    client.post("/menu/swap", data={"i": "0"})                                        # «Не хочу» з застосунку (гість — без csrf)
+    assert client.get("/api/v1/week").json()["days"][0]["id"] != first

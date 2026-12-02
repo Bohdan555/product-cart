@@ -37,6 +37,7 @@ struct RootView: View {
         if let q = d.string(forKey: "deck") { return .deck(Config.url("/today/dishes?" + q)) }
         if let id = d.string(forKey: "recipe") { return .recipe(id: id, people: nil, buy: nil) }
         if d.bool(forKey: "today") { return .today }
+        if d.bool(forKey: "week") { return .week(cart: d.bool(forKey: "cart")) }
         return nil
     }
 }
@@ -44,6 +45,7 @@ struct RootView: View {
 /// Екрани, які вже нативні. Посилання сайту на них перехоплюються (WebScreen) і відкриваються тут.
 enum Route: Hashable {
     case today
+    case week(cart: Bool)
     case deck(URL)
     case recipe(id: String, people: Int?, buy: URL?)
     case web(URL)
@@ -53,6 +55,8 @@ enum Route: Hashable {
         let parts = url.path.split(separator: "/").map(String.init)
         let n = URLComponents(url: url, resolvingAgainstBaseURL: true)?.queryItems?.first(where: { $0.name == "n" })?.value.flatMap(Int.init)
         if url.path == "/today" { return .today }
+        if url.path == "/menu" { return .week(cart: false) }
+        if url.path == "/buy" { return .week(cart: true) }
         if url.path == "/today/dishes" { return .deck(url) }
         if parts.count == 2, parts[0] == "cook", parts[1] != "done" { return .recipe(id: parts[1], people: n, buy: nil) }
         if parts.count == 3, parts[0] == "today", parts[1] == "dish" { return .recipe(id: parts[2], people: n, buy: url) }
@@ -82,6 +86,8 @@ struct Stack: View {
                     switch route {
                     case .today:
                         TodayView(open: push)
+                    case .week(let cart):
+                        WeekView(cart: cart, open: push)
                     case .deck(let url):
                         DeckView(url: url, openRecipe: { u in push(Route.from(u) ?? .web(u)) })
                     case .recipe(let id, let people, let buy):
