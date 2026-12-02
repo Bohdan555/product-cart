@@ -25,6 +25,23 @@ const OUT = process.argv[3];
     if (OUT) await p.screenshot({path: `${OUT}/deckcard-${sch}.png`});
     await p.context().close();
   }
+  // картка одразу потрібного розміру (не «велика, а потім менша»); сильне розмиття — лише під рядом кнопок
+  for (const dev of ['iPhone 13', 'iPhone SE']) {
+    const p = await qa.phone(dev, 'dark', () => { window.__h = []; const t0 = performance.now();
+      const tick = () => { const e = document.querySelector('.sw-card:not([hidden])'); if (e) { const h = Math.round(e.getBoundingClientRect().height); if (!__h.length || __h[__h.length - 1] !== h) __h.push(h); } if (performance.now() - t0 < 3000) requestAnimationFrame(tick); };
+      requestAnimationFrame(tick); });
+    await p.goto(qa.U + '/today/dishes?have=pasta,tomato&t=60&n=2&meal=dinner'); await p.waitForTimeout(3300);
+    const hs = await p.evaluate(() => __h);
+    qa.check(dev + ': картка не змінює розмір після появи', hs.length === 1, JSON.stringify(hs));
+    const bl = await p.evaluate(() => { const c = document.querySelector('.sw-card:not([hidden]):not(.next)'), b = c.querySelector('.td-blur'); if (!b) return null;
+      const f = getComputedStyle(b).filter, cr = c.getBoundingClientRect(), btn = document.querySelector('#dkBtns .sw-seg').getBoundingClientRect(), sub = c.querySelector('.td-sub').getBoundingClientRect();
+      return {blur: parseFloat((f.match(/blur\(([\d.]+)px/) || [])[1] || 0), btnTop: btn.top - cr.top, subBottom: sub.bottom - cr.top, h: cr.height}; });
+    if (bl) {
+      qa.check(dev + ': під кнопками — сильне розмиття фото', bl.blur >= 20, JSON.stringify(bl));
+      qa.check(dev + ': розмиття починається під текстом, а не на ньому', bl.h - 92 >= bl.subBottom - 2 && bl.h - 76 <= bl.btnTop, JSON.stringify(bl));
+    }
+    await p.context().close();
+  }
   // «Рецепти» й екран рецепта: фото тієї ж форми (великі круглі кути, не капсула); ряд не прилипає до краю екрана
   const p = await qa.phone('iPhone 13', 'light');
   await p.goto(qa.U + '/recipes'); await p.waitForTimeout(1200);

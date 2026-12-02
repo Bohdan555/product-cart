@@ -49,7 +49,13 @@
 window.fitCards = function () {
   document.querySelectorAll('[data-fit]').forEach(function (box) {
     var limit = innerHeight, dock = document.querySelector('.dock nav');
-    if (dock && dock.offsetParent !== null) limit = Math.min(limit, dock.getBoundingClientRect().top);
+    if (dock && dock.offsetParent !== null) {
+      limit = Math.min(limit, dock.getBoundingClientRect().top);
+      try { localStorage.setItem('dock-off', Math.round(innerHeight - limit)); } catch (e) {}
+    } else if (!dock && document.readyState === 'loading') {   // меню ще не розібране — беремо його висоту з минулого разу, щоб не було «великої» картки
+      var off = 86; try { off = +localStorage.getItem('dock-off') || 86; } catch (e) {}
+      limit = innerHeight - off;
+    }
     var below = 0;
     box.dataset.fit.split(',').forEach(function (sel) {
       var e = sel && document.querySelector(sel.trim()); if (!e || e.hidden) return; var cs = getComputedStyle(e);
@@ -62,6 +68,7 @@ window.fitCards = function () {
 };
 addEventListener('resize', function () { if (window.fitCards) fitCards(); });
 document.addEventListener('turbo:load', function () { if (window.fitCards) fitCards(); });
+document.addEventListener('turbo:render', function () { if (window.fitCards) fitCards(); });   // перехід Turbo — теж до першого кадру
 // Перед тим як Turbo збереже знімок сторінки (щоб показати його по «←»), повертаємо картки на місце:
 // інакше картка, що відлетіла після 😋 / «Не хочу», у знімку лишається за екраном — «зникла картинка».
 document.addEventListener('turbo:before-cache', function () {
@@ -632,6 +639,8 @@ document.addEventListener('turbo:before-prefetch', function (e) {
   <a href="/" data-sect="cook"{% if sect == 'cook' %} class="on" aria-current="page"{% endif %}>{{ ic("pan") }}Готуємо</a>
   <a href="/me" data-sect="me"{% if sect == 'me' %} class="on" aria-current="page"{% endif %}>{{ ic("user") }}Профіль</a>
 </nav></div><script>
+// висота карток — одразу, до першого кадру (нижнє меню вже є), щоб картка не «стрибала» з великої в потрібну
+if (window.fitCards) fitCards();
 window.setCartCount = function (n) {   // цифра на значку кошика (шапка й нижня панель)
   document.querySelectorAll('.cartN').forEach(function (b) { b.textContent = n > 99 ? '99+' : n; b.hidden = !n; });
   document.querySelectorAll('.masc').forEach(function (m) { m.classList.toggle('full', !!n); });
