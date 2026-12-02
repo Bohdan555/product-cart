@@ -21,7 +21,7 @@ const OUT = process.argv[3];
     const top = '.sw-card:not([hidden]):not(.gone):not(.next)', id0 = await p.$eval(top, e => e.dataset.dish);
     qa.check(sch + ': колода — кнопка на картці видна й не перекрита', (await qa.visible(p, top + ' .share-btn')) === 'ok' && !(await qa.covered(p, top + ' .share-btn')));
     const pos = await p.$eval(top + ' .share-btn', e => { const r = e.getBoundingClientRect(), c = e.closest('.sw-card').getBoundingClientRect(); return [c.right - r.right, r.top - c.top]; });
-    qa.check(sch + ': колода — кнопка у правому верхньому куті фото', pos[0] < 30 && pos[1] < 30, JSON.stringify(pos));
+    qa.check(sch + ': колода — кнопка у правому верхньому куті фото', pos[0] < 50 && pos[1] < 50, JSON.stringify(pos));
     if (OUT) await p.screenshot({path: `${OUT}/share-deck-${sch}.png`, clip: {x: 0, y: 0, width: 390, height: 560}});
     await p.evaluate(() => { window.__shared = null; });
     await p.tap(top + ' .share-btn').catch(() => p.click(top + ' .share-btn')); await p.waitForTimeout(700);

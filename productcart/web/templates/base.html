@@ -258,7 +258,7 @@ function favSync(id, on, btn) {
 (function () {
   function done(img) { var p = img.parentElement; if (p) p.classList.remove('img-wait'); img.classList.remove('img-hide'); }
   function watch(img) {
-    if (img._sk || img.closest('.dock,header.top,.pwa-card,.logo') || (img.getAttribute('width') && +img.getAttribute('width') < 60)) return;
+    if (img._sk || img.classList.contains('dk-glow') || img.closest('.dock,header.top,.pwa-card,.logo') || (img.getAttribute('width') && +img.getAttribute('width') < 60)) return;
     img._sk = 1; img.classList.add('img-fade');
     if (img.complete && img.naturalWidth) return;                       // уже є (з кешу) — без скелетона
     img.parentElement.classList.add('img-wait'); img.classList.add('img-hide');

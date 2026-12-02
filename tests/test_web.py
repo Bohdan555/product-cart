@@ -696,7 +696,7 @@ def test_today_flow_guest_and_user(client):
     page = client.get("/today").text
     assert "Що є" in page and 'id="hvIn"' in page and 'id="hvMic"' in page and "Часто є вдома" not in page
     r = client.get("/today/dishes", params={"have": "eggs,cheese,pepper,onion", "t": "30", "n": "2", "meal": "dinner"})
-    assert r.status_code == 200 and "Омлет з перцем і сиром" in r.text and "✓ Є все" in r.text and "Демо-ціни" in r.text
+    assert r.status_code == 200 and "Омлет з перцем і сиром" in r.text and "є все потрібне" in r.text and "Демо-ціни" in r.text
     assert r.text.count('class="td-dish sw-card') >= 6 and 'data-sw="l"' in r.text and 'data-sw="r"' in r.text   # одна картка зі свайпом
     assert "Сніданок" in r.text and "Салат" in r.text and "meal=breakfast" in r.text
     assert "Скажіть, що є вдома" in client.get("/today").text
@@ -907,7 +907,7 @@ def test_guest_gets_shared_silpo_prices(client):
                  (security.iso(security.now()), json.dumps([o.to_dict() for o in offers], ensure_ascii=False)))
     lviv = {"x-vercel-ip-latitude": "49.84", "x-vercel-ip-longitude": "24.03"}
     page = client.get("/today/dishes", params=q, headers=lviv).text
-    assert "Демо-ціни" not in page and "Ціни «Сільпо» · пл. Ринок, 1" in page and "Докупити" in page
+    assert "Демо-ціни" not in page and "Ціни «Сільпо» · пл. Ринок, 1" in page and "докупити" in page
     kyiv = {"x-vercel-ip-latitude": "50.45", "x-vercel-ip-longitude": "30.52"}
     page = client.get("/today/dishes", params=q, headers=kyiv).text        # поруч кешу немає — беремо найсвіжіший
     assert "Демо-ціни" not in page and "пл. Ринок, 1" in page

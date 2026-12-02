@@ -20,20 +20,16 @@
     <span class="sw-band" aria-hidden="true"></span>
     {{ rp.share_btn(d.recipe, "on-card") }}
     <b class="t">{{ d.title }}</b>
-    <div class="td-meta">
-      {% set nb = o.lines|length %}<span class="td-pill td-buy{% if not nb %} ok{% endif %}">{% if not nb %}✓ Є все{% else %}{{ ic("cart", "sm") }} Докупити {{ nb }}{% if got %} · є {{ got }}{% endif %}{% endif %}</span>
-      <span class="td-pill">{{ ic("clock", "sm") }} {{ d.minutes }} хв</span>
-      {% set hint = cook_hint(d.recipe, kit) %}{% if hint %}<span class="td-pill">{{ hint }}</span>{% endif %}
-    </div>
-    {% if o.lines %}<p class="td-need">Треба купити: <b>{{ o.lines|map(attribute='name')|map('lower')|join(', ') }}</b> · ≈ {{ uah(o.buy_cost|round) }}</p>
-    {% else %}<p class="td-need">Нічого не треба купувати</p>{% endif %}
+    {% set nb = o.lines|length %}<p class="td-sub"><span class="td-buy{% if not nb %} ok{% endif %}">{% if not nb %}є все потрібне{% else %}докупити {{ nb }} ~ {{ uah(o.buy_cost|round) }}{% endif %}</span>
+      <span>{{ d.minutes }} хв{% set hint = cook_hint(d.recipe, kit) %}{% if hint %} · {{ hint }}{% endif %}</span></p>
   </article>
 {% endmacro %}
-<div class="sw-deck" id="swDeck" data-fit="#dkBtns" data-csrf="{{ user.csrf if user else '' }}" aria-live="polite">
+<div class="sw-deck dk26" id="swDeck" data-fit="#dkBtns" data-csrf="{{ user.csrf if user else '' }}" aria-live="polite">
+  <img class="dk-glow" alt="" aria-hidden="true" decoding="async" hidden>
   {% for o in opts %}{{ card(o, loop.index0) }}{% endfor %}
   <div class="sw-end card" id="swEnd" hidden><b>Це всі страви для цього набору</b><a class="btn" href="/today?{{ qs }}">Змінити продукти чи час</a></div>
 </div>
-{% from "_swcap.html" import swcap with context %}{{ swcap("dkBtns", "Не моє", "Готую", "Не моє — поки не показувати", "Готую — відкрити рецепт") }}
+{% from "_swcap.html" import swcap with context %}{{ swcap("dkBtns", "Не моє", "Готую", "Не моє — поки не показувати", "Готую — відкрити рецепт", round=True) }}
 <script>try { localStorage.setItem('saw-dishes', '1'); } catch (e) {}</script>
 <script>
 (function () {
@@ -46,6 +42,13 @@
     cs.forEach(function (c, i) { c.classList.remove('out-r', 'out-l', 'out-u', 'drag'); c.style.removeProperty('--sx'); c.hidden = i > 1; c.classList.toggle('next', i === 1); c.style.transform = ''; c.setAttribute('aria-hidden', i ? 'true' : 'false'); });
     if (cs[1]) { var im = cs[1].querySelector('img'); if (im) im.removeAttribute('loading'); }
     document.getElementById('swEnd').hidden = cs.length > 0;
+    glow(cs[0]);
+  }
+  function glow(c) {             // сяйво під карткою — розмита копія її фото (як у макеті)
+    var g = deck.querySelector('.dk-glow'), im = c && c.querySelector('.td-ph img'); if (!g) return;
+    if (!im) { g.hidden = true; return; }
+    var src = im.currentSrc || im.src; g.hidden = false;
+    if (g.getAttribute('src') !== src) { g.classList.remove('on'); g.onload = function () { g.classList.add('on'); }; g.src = src; }
   }
   function snooze(id, undo) {   // 🥲 — не назавжди: цю й схожі страви ховаємо на якийсь час
     var fd = new FormData(); fd.append('csrf', deck.dataset.csrf); fd.append('id', id); if (undo) fd.append('undo', '1');
@@ -89,7 +92,6 @@
     tap: function (c) { if (window.morphFrom) morphFrom(c.querySelector('.td-ph'), c.dataset.dish); open(c); }   // фото картки «виростає» в рецепт
   });
   try { if (localStorage.getItem('sw-swiped')) { deck.classList.add('known'); document.body.classList.add('sw-known'); } } catch (e) {}
-  deck.querySelectorAll('.sw-card').forEach(function (c) { if (window.dishTint) dishTint(c); });   // колір страви → низ картки й сяйво
   layout(); if (window.fitCards) fitCards();
 })();
 </script>

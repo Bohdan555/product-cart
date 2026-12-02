@@ -42,6 +42,7 @@ if [ -z "$URL" ]; then
   run imgskel    node tools/qa/img_skeleton.js "$URL"
   run favorites  node tools/qa/favorites.js "$URL"
   run share      node tools/qa/share.js "$URL"
+  run deckcard   node tools/qa/deckcard.js "$URL"
   run rating     node tools/qa/rating.js "$URL"
   run layout     node tools/qa/layout.js "$URL" "$OUT/layout"
   grep -E '"lvl": "(ERROR|CRITICAL)"|Traceback' "$OUT/server.log" | head -5 > "$OUT/server-errors.log"
@@ -53,6 +54,7 @@ else
   run cookmode   node tools/qa/cookmode.js "$URL"
   run imgskel    node tools/qa/img_skeleton.js "$URL"
   run favorites  node tools/qa/favorites.js "$URL"
+  run deckcard   node tools/qa/deckcard.js "$URL"
 fi
 echo; printf '%s\n' "${RES[@]}"
 echo "Звіти й знімки: $OUT"

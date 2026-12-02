@@ -2953,3 +2953,39 @@ html.ts-big .hx-line{width:150px;height:105px}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]) .share-btn{background:rgba(40,40,40,.62)}:root:not([data-theme=light]) .share-btn .ico{stroke:#F2F0EC}}
 @media (prefers-reduced-transparency:reduce){.share-btn{background:var(--card);-webkit-backdrop-filter:none;backdrop-filter:none}}
 .sw-card>.share-btn.on-card{position:absolute;margin:0;top:14px;right:14px;left:auto}
+/* ---------- Картка страви 2026 (Figma 289:10157): «пігулка» з фото на всю картку, сяйво — розмита копія фото,
+   внизу матове скло з назвою по центру, два тихі рядки й три круглі скляні кнопки ✕ · ← · + ---------- */
+#swDeck.dk26{padding:0 6px;isolation:isolate}
+#swDeck.dk26 .sw-card{border-radius:min(99px,26vw);box-shadow:0 24px 60px -30px rgba(0,0,0,.6)!important;align-items:center;text-align:center;gap:6px}
+#swDeck.dk26 .sw-card:not(.nophoto){background:#1c1c1c}
+#swDeck.dk26 .sw-card .td-ph::after{background:linear-gradient(180deg,rgba(0,0,0,0) 52%,rgba(0,0,0,.28) 70%,rgba(0,0,0,.5))}
+#swDeck.dk26 .sw-card>.sw-band{height:min(100%,max(35.5%,calc(150px + 62px*var(--ts,1))));border-radius:0 0 min(99px,26vw) min(99px,26vw);
+  background:linear-gradient(180deg,rgba(0,0,0,.08),rgba(0,0,0,.34) 45%,rgba(0,0,0,.5));
+  -webkit-mask-image:linear-gradient(180deg,transparent 0,#000 18%);mask-image:linear-gradient(180deg,transparent 0,#000 18%);
+  -webkit-backdrop-filter:blur(30px);backdrop-filter:blur(30px)}
+#swDeck.dk26 .sw-card.nophoto>.sw-band{background:linear-gradient(180deg,rgba(255,255,255,0),rgba(255,255,255,.35))}
+#swDeck.dk26 .sw-card>:not(.td-ph):not(.sw-band):not(.share-btn):not(.sw-fx){margin-left:28px;margin-right:28px}
+#swDeck.dk26 .sw-card .t{margin-top:auto;font:590 calc(20px*var(--ts,1))/1.3 var(--body);letter-spacing:-.01em;color:#f0eeeb;max-width:100%;
+  -webkit-line-clamp:2;min-height:0;text-wrap:balance}
+#swDeck.dk26 .td-sub{margin:0 0 84px;display:flex;flex-direction:column;align-items:center;gap:0;font:400 calc(14px*var(--ts,1))/1.43 var(--body);color:rgba(240,238,235,.78);text-shadow:0 1px 10px rgba(0,0,0,.45)}
+#swDeck.dk26 .td-sub .td-buy{color:inherit;background:none;padding:0}
+#swDeck.dk26 .sw-card.nophoto .t{color:var(--ink);text-shadow:none}
+#swDeck.dk26 .sw-card.nophoto .td-sub{color:var(--muted);text-shadow:none}
+#swDeck.dk26 .sw-card>.share-btn.on-card{top:30px;right:30px}
+@container (max-height:300px){#swDeck.dk26 .td-sub{margin-bottom:76px}}
+/* сяйво: та сама світлина, сильно розмита, під карткою (замість кольорової тіні) */
+#swDeck .dk-glow{position:absolute;top:-50px;bottom:-50px;left:-32px;right:-32px;width:auto;height:auto;margin:0;max-width:none;
+  object-fit:cover;border-radius:99px;filter:blur(40px);opacity:0;z-index:-1;pointer-events:none;transition:opacity .45s ease}
+#swDeck .dk-glow.on{opacity:.45}
+@media (prefers-reduced-motion:reduce){#swDeck .dk-glow{transition:none}}
+@media (prefers-reduced-transparency:reduce){#swDeck .dk-glow{display:none}}
+/* кнопки ✕ · ← · + — круглі, 48 px, скло на фото */
+.sw-cap.round{justify-content:center;gap:min(57px,13vw);margin:-72px auto 24px}
+.sw-cap.round .sw-seg,.sw-cap.round .sw-seg.mid{flex:0 0 48px;width:48px;height:48px;min-height:48px;padding:0;border-radius:50%;
+  background:color-mix(in srgb, #fff calc(var(--p) * 100%), rgba(41,41,41,.2));color:color-mix(in srgb, var(--k) calc(var(--p) * 100%), #f0eeeb);
+  -webkit-backdrop-filter:blur(20px) saturate(1.4);backdrop-filter:blur(20px) saturate(1.4);box-shadow:inset 0 0 0 1px rgba(255,255,255,.22)}
+.sw-cap.round .sw-seg .ico{width:22px;height:22px;stroke-width:1.8;--ic:transparent;stroke:currentColor}
+.sw-cap.round .sw-seg::before{content:"";position:absolute;inset:-4px}   /* зона дотику 56 px */
+.sw-cap.round .sw-seg{position:relative}
+.sw-cap.round.light .sw-seg{background:color-mix(in srgb, #fff calc(var(--p) * 100%), rgba(255,255,255,.55));color:color-mix(in srgb, var(--k) calc(var(--p) * 100%), #151413)}
+@media (prefers-reduced-transparency:reduce){.sw-cap.round .sw-seg{background:color-mix(in srgb, #fff calc(var(--p) * 100%), rgba(30,30,30,.8))}}

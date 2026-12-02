@@ -1,11 +1,12 @@
 {# Скляні кнопки на нижній, розмитій частині фото: «Не моє · ↺ · Смачно» (обрав власник: варіант A). Працює разом із window.swipe (o.btns = '#id').
    Виклик: {% from "_swcap.html" import swcap with context %}{{ swcap("dkBtns", "Не моє", "Готую") }} #}
-{% macro swcap(id, no="Не моє", yes="Смачно", no_aria="", yes_aria="") %}
-<div class="sw-cap" id="{{ id }}" role="group" aria-label="Оцінка страви">
-  <button type="button" class="sw-seg l" data-sw="l"{% if no_aria %} aria-label="{{ no_aria }}"{% endif %}><span>{{ no }}</span></button>
+{% macro swcap(id, no="Не моє", yes="Смачно", no_aria="", yes_aria="", round=False) %}
+{# round=True — три круглі скляні кнопки ✕ · ← · + (картка страви 2026, Figma 289:10157); слова — у підписах для читачів екрана #}
+<div class="sw-cap{% if round %} round{% endif %}" id="{{ id }}" role="group" aria-label="Оцінка страви">
+  <button type="button" class="sw-seg l" data-sw="l"{% if no_aria %} aria-label="{{ no_aria }}"{% endif %}>{% if round %}{{ ic("x") }}<span class="sr-only">{{ no }}</span>{% else %}<span>{{ no }}</span>{% endif %}</button>
   <span class="sw-sep" aria-hidden="true"></span>
-  <button type="button" class="sw-seg mid" data-sw="back" aria-label="Назад — повернути попередню">{{ ic("undo") }}</button>
+  <button type="button" class="sw-seg mid" data-sw="back" aria-label="Назад — повернути попередню">{{ ic("back" if round else "undo") }}</button>
   <span class="sw-sep" aria-hidden="true"></span>
-  <button type="button" class="sw-seg r" data-sw="r"{% if yes_aria %} aria-label="{{ yes_aria }}"{% endif %}><span>{{ yes }}</span></button>
+  <button type="button" class="sw-seg r" data-sw="r"{% if yes_aria %} aria-label="{{ yes_aria }}"{% endif %}>{% if round %}{{ ic("plus") }}<span class="sr-only">{{ yes }}</span>{% else %}<span>{{ yes }}</span>{% endif %}</button>
 </div>
 {% endmacro %}
