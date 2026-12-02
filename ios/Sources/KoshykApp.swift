@@ -3,7 +3,7 @@ import SwiftUI
 @main
 struct KoshykApp: App {
     init() {
-        // фото страв — у кеші телефона: колода відкривається одразу
+        // фото страв — у кеші телефона: колода й рецепти відкриваються одразу
         URLCache.shared = URLCache(memoryCapacity: 64 << 20, diskCapacity: 512 << 20)
     }
 
@@ -18,62 +18,78 @@ struct RootView: View {
 
     var body: some View {
         TabView(selection: $tab) {
-            WebTab(path: "/recipes")
+            Stack(root: "/recipes")
                 .tabItem { Label("Рецепти", systemImage: "book.closed") }
                 .tag(0)
-            CookTab()
+            Stack(root: "/", start: launchRoute())
                 .tabItem { Label("Готуємо", systemImage: "frying.pan") }
                 .tag(1)
-            WebTab(path: "/me")
+            Stack(root: "/me")
                 .tabItem { Label("Профіль", systemImage: "person") }
                 .tag(2)
         }
         .tint(.primary)
     }
+
+    /// Для знімків у Codemagic: `-deck "have=…"` — одразу колода, `-recipe borscht` — одразу рецепт.
+    private func launchRoute() -> Route? {
+        let d = UserDefaults.standard
+        if let q = d.string(forKey: "deck") { return .deck(Config.url("/today/dishes?" + q)) }
+        if let id = d.string(forKey: "recipe") { return .recipe(id: id, people: nil, buy: nil) }
+        return nil
+    }
 }
 
+/// Екрани, які вже нативні. Посилання сайту на них перехоплюються (WebScreen) і відкриваються тут.
 enum Route: Hashable {
     case deck(URL)
+    case recipe(id: String, people: Int?, buy: URL?)
     case web(URL)
+
+    static func from(_ url: URL) -> Route? {
+        guard url.host == Config.base.host, !(url.query ?? "").contains("native=0") else { return nil }
+        let parts = url.path.split(separator: "/").map(String.init)
+        let n = URLComponents(url: url, resolvingAgainstBaseURL: true)?.queryItems?.first(where: { $0.name == "n" })?.value.flatMap(Int.init)
+        if url.path == "/today/dishes" { return .deck(url) }
+        if parts.count == 2, parts[0] == "cook", parts[1] != "done" { return .recipe(id: parts[1], people: n, buy: nil) }
+        if parts.count == 3, parts[0] == "today", parts[1] == "dish" { return .recipe(id: parts[2], people: n, buy: url) }
+        return nil
+    }
+
+    /// Сторінка сайту, яку треба показати саме сайтом (напр. страва з кнопкою «Сільпо»), — без перехоплення.
+    static func webOnly(_ url: URL) -> URL {
+        var c = URLComponents(url: url, resolvingAgainstBaseURL: true)
+        c?.queryItems = (c?.queryItems ?? []) + [URLQueryItem(name: "native", value: "0")]
+        return c?.url ?? url
+    }
 }
 
-/// «Готуємо»: головна й «Що є вдома» — сайт; колода «Що приготувати» — нативна; рецепт — поки сайт.
-struct CookTab: View {
+/// Вкладка: сайт у корені, нативні екрани й інші сторінки — поверх (свайп від краю — назад).
+struct Stack: View {
+    let root: String
+    var start: Route? = nil
     @State private var routes: [Route] = []
 
     var body: some View {
         NavigationStack(path: $routes) {
-            WebScreen(url: Config.url("/"), onDeck: { routes.append(.deck($0)) })
+            WebScreen(url: Config.url(root), onRoute: push)
                 .background(Theme.bg.ignoresSafeArea())
                 .toolbar(.hidden, for: .navigationBar)
                 .navigationDestination(for: Route.self) { route in
                     switch route {
                     case .deck(let url):
-                        DeckView(url: url, openRecipe: { routes.append(.web($0)) })
+                        DeckView(url: url, openRecipe: { u in push(Route.from(u) ?? .web(u)) })
+                    case .recipe(let id, let people, let buy):
+                        RecipeView(id: id, people: people, buyURL: buy, openWeb: { push(.web(Route.webOnly($0))) })
                     case .web(let url):
-                        WebScreen(url: url, onDeck: { routes.append(.deck($0)) })
+                        WebScreen(url: url, onRoute: push)
                             .background(Theme.bg.ignoresSafeArea())
                             .navigationBarTitleDisplayMode(.inline)
                     }
                 }
         }
-        .onAppear {
-            // для знімків у Codemagic: запуск з `-deck "have=…&t=…"` відкриває колоду одразу
-            if routes.isEmpty, let q = UserDefaults.standard.string(forKey: "deck") {
-                routes = [.deck(Config.url("/today/dishes?" + q))]
-            }
-        }
+        .onAppear { if routes.isEmpty, let start { routes = [start] } }
     }
-}
 
-struct WebTab: View {
-    let path: String
-
-    var body: some View {
-        NavigationStack {
-            WebScreen(url: Config.url(path))
-                .background(Theme.bg.ignoresSafeArea())
-                .toolbar(.hidden, for: .navigationBar)
-        }
-    }
+    private func push(_ r: Route) { routes.append(r) }
 }

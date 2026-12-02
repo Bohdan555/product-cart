@@ -33,6 +33,39 @@ struct DeckResponse: Decodable {
     let cards: [DeckCard]
 }
 
+struct RecipeIngredient: Decodable, Hashable {
+    let key: String
+    let name: String
+    let qty: String
+    let emoji: String
+}
+
+struct RecipeRating: Decodable, Equatable {
+    let avg: Double
+    let count: Int
+    let mine: Int
+}
+
+struct RecipeDetail: Decodable {
+    let id: String
+    let title: String
+    let emoji: String
+    let minutes: Int
+    let kcal: Int?
+    let people: Int
+    let photo: String?
+    let ingredients: [RecipeIngredient]
+    let extras: [String]
+    let steps: [String]
+    var rating: RecipeRating?
+    var liked: Bool
+    let saved: Bool
+    let shareUrl: String?
+    let src: String?
+    let csrf: String
+    let guest: Bool
+}
+
 enum APIError: Error { case http(Int) }
 
 @MainActor
@@ -47,9 +80,17 @@ enum API {
     }()
 
     static func deck(query: [URLQueryItem]) async throws -> DeckResponse {
+        try await get("/api/v1/deck", query: query)
+    }
+
+    static func recipe(_ id: String, people: Int? = nil) async throws -> RecipeDetail {
+        try await get("/api/v1/recipe/\(id)", query: people.map { [URLQueryItem(name: "n", value: String($0))] } ?? [])
+    }
+
+    static func get<T: Decodable>(_ path: String, query: [URLQueryItem]) async throws -> T {
         await Cookies.pull()
-        var comps = URLComponents(url: Config.url("/api/v1/deck"), resolvingAgainstBaseURL: false)!
-        comps.queryItems = query
+        var comps = URLComponents(url: Config.url(path), resolvingAgainstBaseURL: false)!
+        if !query.isEmpty { comps.queryItems = query }
         var req = URLRequest(url: comps.url!)
         req.setValue("application/json", forHTTPHeaderField: "Accept")
         let (data, resp) = try await session.data(for: req)
@@ -57,7 +98,7 @@ enum API {
         await Cookies.push()
         let dec = JSONDecoder()
         dec.keyDecodingStrategy = .convertFromSnakeCase
-        return try dec.decode(DeckResponse.self, from: data)
+        return try dec.decode(T.self, from: data)
     }
 
     /// Ті самі дії, що й на сайті (форма + csrf із відповіді колоди). Помилки не зупиняють людину — лише в журнал.

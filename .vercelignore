@@ -5,3 +5,4 @@ tests
 build
 *.egg-info
 mobile
+ios

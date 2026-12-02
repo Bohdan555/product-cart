@@ -2679,6 +2679,34 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
             "csrf": u["csrf"] if u else "", "guest": not u, "qs": qs,
             "cards": [card(o) for o in opts]})
 
+    @app.get("/api/v1/recipe/{rid}")
+    def api_recipe(request: Request, rid: str, n: int = 0):
+        """Рецепт для застосунку: продукти (на n порцій), кроки, оцінки, закладка. Дії — наявні POST: /menu/like (закладка),
+        /recipe/rate (зірки), /cook/done («Приготовано»), з csrf із відповіді."""
+        u = user_of(request)
+        p = load_profile(u["id"])[0] if u else guest_profile(request)
+        mine = {x.id: x for x in menu.user_recipes(p)}
+        r = menu.RECIPE_BY_ID.get(rid) or mine.get(rid)
+        if not r:
+            return JSONResponse({"error": "Немає такого рецепта"}, status_code=404)
+        it = next((x for x in cooking_items(p) if x["recipe"].id == rid), None)
+        people = n if 1 <= n <= 12 else (it["dish"].people if it else (p.household or 2))
+        d = menu.Dish(r, people)
+        raw = menu_photos().get(rid)
+        avg, cnt = rating_of(rid)
+        public = rid in menu.RECIPE_BY_ID
+        return JSONResponse({
+            "id": r.id, "title": r.title, "emoji": r.emoji, "minutes": r.minutes, "kcal": menu.kcal_per_portion(r) or None,
+            "people": people, "photo": ph_size(raw, 540, 720) if raw else None,
+            "ingredients": [{"key": k, "name": menu.INGREDIENTS[k][0], "qty": menu.fmt_qty(q, menu.INGREDIENTS[k][1]),
+                             "emoji": name_visual(menu.INGREDIENTS[k][0])["emoji"]} for k, q in d.ingredients.items()],
+            "extras": list(r.extras), "steps": list(r.steps),
+            "rating": {"avg": avg, "count": cnt, "mine": my_rating(request, u, rid)} if public else None,
+            "liked": rid in p.dish_likes, "saved": any(c.get("id") == rid for c in p.cooking),
+            "share_url": f"{base_url}/cook/{rid}?s=share" if public else None,
+            "src": next((x.get("src") for x in p.my_dishes if x.get("id") == rid and x.get("src")), None),
+            "csrf": u["csrf"] if u else "", "guest": not u})
+
     @app.get("/today/dish/{rid}", response_class=HTMLResponse)
     async def today_dish(request: Request, rid: str):
         u = user_of(request)

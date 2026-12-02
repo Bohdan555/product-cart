@@ -22,7 +22,7 @@ workflows:
             -derivedDataPath build/native CODE_SIGNING_ALLOWED=NO build > xcodebuild.log 2>&1 || true
           grep -E "error:|BUILD (SUCCEEDED|FAILED)" xcodebuild.log | sort -u || true
           test -d build/native/Build/Products/Debug-iphonesimulator/Koshyk.app
-      - name: Запуск на симуляторі iPhone — головна й нативна колода, знімки й відео
+      - name: Запуск на симуляторі iPhone — головна, нативні колода й рецепт, знімки й відео
         script: |
           mkdir -p shots
           DEV=$(xcrun simctl list devices available -j | python3 -c "
@@ -57,6 +57,13 @@ workflows:
           xcrun simctl ui "$DEV" appearance dark
           xcrun simctl launch "$DEV" ua.koshyk.app -deck "$Q"; sleep 15
           xcrun simctl io "$DEV" screenshot shots/3-deck-dark.png
+          xcrun simctl terminate "$DEV" ua.koshyk.app
+          xcrun simctl launch "$DEV" ua.koshyk.app -recipe borscht; sleep 12
+          xcrun simctl io "$DEV" screenshot shots/4-recipe-dark.png
+          xcrun simctl terminate "$DEV" ua.koshyk.app
+          xcrun simctl ui "$DEV" appearance light
+          xcrun simctl launch "$DEV" ua.koshyk.app -recipe borscht; sleep 12
+          xcrun simctl io "$DEV" screenshot shots/5-recipe-light.png
           kill -INT $REC; sleep 3
           ls -la shots
           test -s shots/2-deck-light.png || { echo "Знімків немає"; exit 1; }

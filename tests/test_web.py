@@ -1515,3 +1515,21 @@ def test_api_deck_for_ios_app(client):
     r = client.post("/dish/snooze", data={"csrf": d2["csrf"], "id": c0["id"]})   # «не моє» з застосунку
     assert r.status_code == 200 and r.json()["ok"]
     assert c0["id"] not in [c["id"] for c in client.get("/api/v1/deck", params=q).json()["cards"]]
+
+
+def test_api_recipe_for_ios_app(client):
+    """Рецепт для застосунку: продукти на n порцій, кроки, оцінки, закладка — дії ті самі, що й на сайті."""
+    d = client.get("/api/v1/recipe/borscht").json()
+    assert d["title"] == "Борщ зі свининою" and d["steps"] and d["ingredients"] and d["minutes"] > 0
+    assert d["share_url"].endswith("/cook/borscht?s=share") and d["rating"]["count"] == 0 and d["liked"] is False
+    q2 = {i["key"]: i["qty"] for i in client.get("/api/v1/recipe/borscht", params={"n": 2}).json()["ingredients"]}
+    q4 = {i["key"]: i["qty"] for i in client.get("/api/v1/recipe/borscht", params={"n": 4}).json()["ingredients"]}
+    assert q2 != q4                                                          # кількості — на скільки людей
+    assert client.get("/api/v1/recipe/nope").status_code == 404
+    token = register(client)
+    d = client.get("/api/v1/recipe/borscht").json()
+    assert d["csrf"] == token and d["guest"] is False
+    client.post("/menu/like", data={"csrf": token, "id": "borscht"})
+    assert client.get("/api/v1/recipe/borscht").json()["liked"] is True
+    client.post("/recipe/rate", data={"csrf": token, "id": "borscht", "stars": "5"})
+    assert client.get("/api/v1/recipe/borscht").json()["rating"] == {"avg": 5.0, "count": 1, "mine": 5}
