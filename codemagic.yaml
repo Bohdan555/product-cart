@@ -25,15 +25,25 @@ workflows:
       - name: Запуск на симуляторі iPhone, знімки й відео
         script: |
           mkdir -p shots
+          xcrun simctl list runtimes | grep -i ios || true
           DEV=$(xcrun simctl list devices available -j | python3 -c "
-          import json, sys
+          import json, re, sys
           d = json.load(sys.stdin)['devices']
-          ios = sorted([k for k in d if 'iOS' in k], key=lambda k: [int(x) for x in k.split('iOS-')[-1].split('-')])
-          for rt in reversed(ios):
-              ph = [x for x in d[rt] if x['name'].startswith('iPhone') and 'Pro Max' not in x['name'] and 'SE' not in x['name']]
-              if ph:
-                  print(ph[-1]['udid']); break")
+          def ver(k):
+              m = re.search(r'iOS-(\d+)(?:-(\d+))?', k)
+              return (int(m.group(1)), int(m.group(2) or 0)) if m else (-1, 0)
+          best = None
+          for rt in sorted(d, key=ver, reverse=True):
+              if ver(rt)[0] < 0:
+                  continue
+              ph = [x for x in d[rt] if x.get('isAvailable', True) and x['name'].startswith('iPhone')]
+              pick = [x for x in ph if 'Pro Max' not in x['name'] and 'SE' not in x['name'] and 'Plus' not in x['name']] or ph
+              if pick:
+                  best = pick[-1]; break
+          if best:
+              print(best['udid']); print(best['name'], file=sys.stderr)")
           echo "Симулятор: $DEV"
+          test -n "$DEV" || { echo "Не знайшли симулятор iPhone"; xcrun simctl list devices available; exit 1; }
           xcrun simctl boot "$DEV"
           xcrun simctl bootstatus "$DEV" -b
           xcrun simctl install "$DEV" build/sim/Build/Products/Debug-iphonesimulator/App.app
@@ -50,6 +60,7 @@ workflows:
           xcrun simctl io "$DEV" screenshot shots/2-dark.png
           kill -INT $REC; sleep 3
           ls -la shots
+          test -s shots/1-light.png && test -s shots/2-dark.png || { echo "Знімків немає"; exit 1; }
           (cd build/sim/Build/Products/Debug-iphonesimulator && zip -qr ../../../../../shots/App-simulator.zip App.app)
     artifacts:
       - shots/*
