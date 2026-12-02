@@ -3026,3 +3026,5 @@ html.ts-big .hx-line{width:150px;height:105px}
 .so-more{text-align:center;margin:4px 0 16px}.so-more a{color:var(--muted);font-size:calc(15px*var(--ts,1));display:inline-block;padding:12px}
 /* застосунок iOS (оболонка): «встановити застосунок», веб-сповіщення й вхід Google — не потрібні / не працюють у вбудованому браузері */
 .in-app .pwa-card,.in-app [data-push],.in-app .gbtn,.in-app .gbtn~.or,.in-app a[href="/auth/google"]{display:none!important}
+/* застосунок iOS: сторінка йде під статус-бар (годинник, батарея) — шапці потрібен відступ на його висоту */
+.in-app header.top{padding-top:calc(14px + env(safe-area-inset-top,0px))}
