@@ -69,3 +69,8 @@
 | Перевірки за рівнем | `docs/qa.md`, `QA_ONLY` у `tools/qa/run_all.sh` |
 | Оцінка зірками | `/recipe/rate`, `rating_of`/`my_rating` (`app.py`), таблиця `recipe_ratings`; рядок `.rp-score` і шторка `rate_sheet()` у `_rp.html`; логіка зірок у `base.html`; кінець покрокового — `_cookmode.html` |
 | Перевірки | `tools/qa/`: profile, morph, sheets, bigtext, img_skeleton, favorites, rating (лише локально) (+ swipe, journeys …) |
+
+## Застосунок iOS
+- `mobile/` — оболонка Capacitor (Xcode-проєкт `mobile/ios/App`, налаштування `mobile/capacitor.config.json`, екран без інтернету `mobile/www/offline.html`).
+- `codemagic.yaml` — збірка й TestFlight; інструкція — `docs/ios.md`.
+- Сайт у застосунку: скрипт `.in-app` на початку `base.html`, вібро — `static/ui.js` (`window.haptic`), стилі — кінець `style.css`.

@@ -1,0 +1,29 @@
+{
+  "appId": "ua.koshyk.app",
+  "appName": "Кошик",
+  "webDir": "www",
+  "server": {
+    "url": "https://my-product-cart-ua.vercel.app/?src=ios",
+    "allowNavigation": [
+      "my-product-cart-ua.vercel.app",
+      "mcp.silpo.ua"
+    ],
+    "errorPath": "offline.html"
+  },
+  "ios": {
+    "contentInset": "never",
+    "scheme": "Koshyk",
+    "limitsNavigationsToAppBoundDomains": false,
+    "appendUserAgent": "KoshykApp/1.0"
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 600,
+      "backgroundColor": "#F4F2EE",
+      "showSpinner": false
+    },
+    "StatusBar": {
+      "overlaysWebView": true
+    }
+  }
+}

@@ -1,0 +1,41 @@
+# Codemagic: збірка застосунку iOS (оболонка Capacitor з mobile/) і відправка в TestFlight.
+# Запуск — вручну в Codemagic («Start new build» → iOS → TestFlight). Інструкція для власника — docs/ios.md.
+workflows:
+  ios-testflight:
+    name: iOS → TestFlight
+    instance_type: mac_mini_m2
+    max_build_duration: 45
+    integrations:
+      app_store_connect: Koshyk ASC          # ключ App Store Connect API, доданий у Codemagic → Integrations (назва має збігатися)
+    environment:
+      ios_signing:
+        distribution_type: app_store         # сертифікат і профіль Codemagic створить і візьме сам через ключ API
+        bundle_identifier: ua.koshyk.app
+      vars:
+        APP_STORE_APPLE_ID: 0                # Apple ID застосунку (число) з App Store Connect → App Information; 0 — ще не створено
+        XCODE_PROJECT: mobile/ios/App/App.xcodeproj
+        XCODE_SCHEME: App
+      node: 22
+      xcode: latest
+    scripts:
+      - name: Залежності й синхронізація Capacitor
+        script: |
+          cd mobile
+          npm ci
+          npx cap sync ios
+      - name: Підпис (сертифікат і профіль)
+        script: xcode-project use-profiles
+      - name: Номер збірки (наступний після останнього в TestFlight)
+        script: |
+          LATEST=$(app-store-connect get-latest-testflight-build-number "$APP_STORE_APPLE_ID" 2>/dev/null || echo 0)
+          cd mobile/ios/App
+          agvtool new-version -all $((LATEST + 1))
+      - name: Збірка .ipa
+        script: xcode-project build-ipa --project "$XCODE_PROJECT" --scheme "$XCODE_SCHEME"
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true

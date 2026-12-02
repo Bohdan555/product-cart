@@ -4,7 +4,14 @@
   var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   // легка вібрація там, де телефон її підтримує (iOS Safari тихо ігнорує)
-  window.haptic = function (ms) { try { if (navigator.vibrate) navigator.vibrate(ms || 12); } catch (e) {} };
+  // у застосунку iOS — справжній вібровідгук iPhone (Taptic Engine), у браузері — vibrate, де є
+  window.haptic = function (ms) {
+    try {
+      var H = window.nativePlug && nativePlug('Haptics');
+      if (H) { H.impact({ style: (ms || 12) >= 14 ? 'MEDIUM' : 'LIGHT' }).catch(function () {}); return; }
+      if (navigator.vibrate) navigator.vibrate(ms || 12);
+    } catch (e) {}
+  };
 
   // коротка підказка внизу екрана
   var tt;

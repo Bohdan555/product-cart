@@ -1,5 +1,29 @@
 <!doctype html>
 <html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+{# Нативний застосунок iOS (оболонка Capacitor, mobile/): клас .in-app ще до першого кадру — ховаємо те, що в застосунку зайве
+   (встановити застосунок, веб-сповіщення, вхід Google — Google не пускає з вбудованого браузера); вібро й «Поділитися» — нативні;
+   посилання на інші сайти (оплата «Сільпо», автори фото) — назовні: «Сільпо» відкриється у своєму застосунку. #}
+<script>
+(function () {
+  var C = window.Capacitor, app = (C && C.isNativePlatform && C.isNativePlatform()) || /KoshykApp\//.test(navigator.userAgent);
+  if (!app) return;
+  document.documentElement.classList.add('in-app');
+  window.nativePlug = function (n) { var c = window.Capacitor; if (!c) return null; try { return (c.Plugins && c.Plugins[n]) || (c.registerPlugin && c.registerPlugin(n)) || null; } catch (e) { return null; } };
+  function share() {
+    var S = nativePlug('Share'); if (!S) return;
+    navigator.share = function (d) { d = d || {}; return S.share({ title: d.title, text: d.text, url: d.url, dialogTitle: 'Поділитися' }); };
+    navigator.canShare = function () { return true; };
+  }
+  share(); document.addEventListener('DOMContentLoaded', share);
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('a[href]'); if (!a || e.defaultPrevented) return;
+    var u; try { u = new URL(a.href, location.href); } catch (x) { return; }
+    if (u.origin === location.origin || !/^https?:$/.test(u.protocol)) return;
+    var L = nativePlug('AppLauncher'); if (!L) return;
+    e.preventDefault(); L.openUrl({ url: u.href }).catch(function () { location.href = u.href; });
+  }, true);
+})();
+</script>
 <title>{% block title %}Кошик з акцій{% endblock %}</title>
 {# Прев'ю посилання в месенджерах (Telegram, Viber, iMessage): назва, опис, картинка. Сторінки рецептів задають свої. #}
 <meta property="og:site_name" content="Кошик з акцій"><meta property="og:locale" content="uk_UA"><meta name="twitter:card" content="summary_large_image">

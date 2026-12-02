@@ -3024,3 +3024,5 @@ html.ts-big .hx-line{width:150px;height:105px}
 .so-ok b{display:block;font:600 calc(20px*var(--ts,1))/1.25 var(--body)}
 .so-ok span{display:block;color:var(--muted);font:400 calc(15px*var(--ts,1))/1.35 var(--body);margin-top:2px}
 .so-more{text-align:center;margin:4px 0 16px}.so-more a{color:var(--muted);font-size:calc(15px*var(--ts,1));display:inline-block;padding:12px}
+/* застосунок iOS (оболонка): «встановити застосунок», веб-сповіщення й вхід Google — не потрібні / не працюють у вбудованому браузері */
+.in-app .pwa-card,.in-app [data-push],.in-app .gbtn,.in-app .gbtn~.or,.in-app a[href="/auth/google"]{display:none!important}
