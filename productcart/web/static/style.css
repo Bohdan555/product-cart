@@ -2989,3 +2989,8 @@ html.ts-big .hx-line{width:150px;height:105px}
 .sw-cap.round .sw-seg{position:relative}
 .sw-cap.round.light .sw-seg{background:color-mix(in srgb, #fff calc(var(--p) * 100%), rgba(255,255,255,.55));color:color-mix(in srgb, var(--k) calc(var(--p) * 100%), #151413)}
 @media (prefers-reduced-transparency:reduce){.sw-cap.round .sw-seg{background:color-mix(in srgb, #fff calc(var(--p) * 100%), rgba(30,30,30,.8))}}
+/* Фото страв у «Рецептах» і на екрані рецепта — та сама форма, що й картка страви 2026 (Figma 289:10157):
+   прямокутник 3:4 з великими круглими кутами (99 px на 380×500), а не «капсула» */
+.rx-ph,.rp-ph{border-radius:26% / 19.8%}
+/* ряд «Рецептів»: прилипання прокрутки — з відступом, а не впритул до краю екрана */
+.rx-row{scroll-padding-inline:max(16px,env(safe-area-inset-left,0px))}

@@ -25,5 +25,15 @@ const OUT = process.argv[3];
     if (OUT) await p.screenshot({path: `${OUT}/deckcard-${sch}.png`});
     await p.context().close();
   }
+  // «Рецепти» й екран рецепта: фото тієї ж форми (великі круглі кути, не капсула); ряд не прилипає до краю екрана
+  const p = await qa.phone('iPhone 13', 'light');
+  await p.goto(qa.U + '/recipes'); await p.waitForTimeout(1200);
+  const rx = await p.$eval('.rx-sec:not([data-fav]) .rx-ph', e => { const s = getComputedStyle(e), b = e.getBoundingClientRect(); const r = s.borderTopLeftRadius.split(' ')[0]; return {rad: r.endsWith('%') ? parseFloat(r) / 100 * b.width : parseFloat(r), w: b.width}; });
+  qa.check('«Рецепти»: фото — форма картки 2026 (кути ≈ 26% ширини)', Math.abs(rx.rad - rx.w * .26) < 3, JSON.stringify(rx));
+  const al = await p.evaluate(() => { const s = document.querySelector('.rx-sec:not([data-fav]) .rx-row'); return s ? [s.querySelector('.rx-c').getBoundingClientRect().x, s.closest('.rx-sec').querySelector('h2').getBoundingClientRect().x] : null; });
+  qa.check('«Рецепти»: перша картка ряду — на одній лінії із заголовком', al && Math.abs(al[0] - al[1]) < 2, JSON.stringify(al));
+  await p.goto(qa.U + '/cook/borscht'); await p.waitForTimeout(900);
+  const rp = await p.$eval('.rp-ph', e => { const r = getComputedStyle(e).borderTopLeftRadius.split(' ')[0], w = e.getBoundingClientRect().width; return [r.endsWith('%') ? parseFloat(r) / 100 * w : parseFloat(r), w]; });
+  qa.check('рецепт: фото — форма картки 2026', Math.abs(rp[0] - rp[1] * .26) < 3, JSON.stringify(rp));
   await qa.done();
 })();
