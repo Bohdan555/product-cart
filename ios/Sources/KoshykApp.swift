@@ -61,9 +61,10 @@ enum Route: Hashable {
 
     /// Сторінка сайту, яку треба показати саме сайтом (напр. страва з кнопкою «Сільпо»), — без перехоплення.
     static func webOnly(_ url: URL) -> URL {
-        var c = URLComponents(url: url, resolvingAgainstBaseURL: true)
-        c?.queryItems = (c?.queryItems ?? []) + [URLQueryItem(name: "native", value: "0")]
-        return c?.url ?? url
+        guard var c = URLComponents(url: url, resolvingAgainstBaseURL: true) else { return url }
+        let items = c.queryItems ?? []
+        c.queryItems = items + [URLQueryItem(name: "native", value: "0")]
+        return c.url ?? url
     }
 }
 
