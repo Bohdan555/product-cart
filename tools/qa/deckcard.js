@@ -26,11 +26,12 @@ const OUT = process.argv[3];
     await p.context().close();
   }
   // картка одразу потрібного розміру (не «велика, а потім менша»); сильне розмиття — лише під рядом кнопок
-  for (const dev of ['iPhone 13', 'iPhone SE']) {
-    const p = await qa.phone(dev, 'dark', () => { window.__h = []; const t0 = performance.now();
+  for (const dev of ['iPhone 13', 'iPhone SE', 'iPhone 13 + відступ під смужкою']) {
+    const p = await qa.phone(dev.split(' + ')[0], 'dark', () => { window.__h = []; const t0 = performance.now();
+      if (location.search.includes('sa=1') || window.name === 'sa') new MutationObserver((m, o) => { if (document.head) { const st = document.createElement('style'); st.textContent = '.dock{padding-bottom:46px!important}'; document.head.appendChild(st); o.disconnect(); } }).observe(document, {childList: true, subtree: true});
       const tick = () => { const e = document.querySelector('.sw-card:not([hidden])'); if (e) { const h = Math.round(e.getBoundingClientRect().height); if (!__h.length || __h[__h.length - 1] !== h) __h.push(h); } if (performance.now() - t0 < 3000) requestAnimationFrame(tick); };
       requestAnimationFrame(tick); });
-    await p.goto(qa.U + '/today/dishes?have=pasta,tomato&t=60&n=2&meal=dinner'); await p.waitForTimeout(3300);
+    await p.goto(qa.U + '/today/dishes?have=pasta,tomato&t=60&n=2&meal=dinner' + (dev.includes('відступ') ? '&sa=1' : '')); await p.waitForTimeout(3300);
     const hs = await p.evaluate(() => __h);
     qa.check(dev + ': картка не змінює розмір після появи', hs.length === 1, JSON.stringify(hs));
     const bl = await p.evaluate(() => { const c = document.querySelector('.sw-card:not([hidden]):not(.next)'), b = c.querySelector('.td-blur'); if (!b) return null;

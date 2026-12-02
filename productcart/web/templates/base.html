@@ -51,10 +51,6 @@ window.fitCards = function () {
     var limit = innerHeight, dock = document.querySelector('.dock nav');
     if (dock && dock.offsetParent !== null) {
       limit = Math.min(limit, dock.getBoundingClientRect().top);
-      try { localStorage.setItem('dock-off', Math.round(innerHeight - limit)); } catch (e) {}
-    } else if (!dock && document.readyState === 'loading') {   // меню ще не розібране — беремо його висоту з минулого разу, щоб не було «великої» картки
-      var off = 86; try { off = +localStorage.getItem('dock-off') || 86; } catch (e) {}
-      limit = innerHeight - off;
     }
     var below = 0;
     box.dataset.fit.split(',').forEach(function (sel) {
@@ -599,7 +595,16 @@ document.addEventListener('turbo:before-prefetch', function (e) {
   if (/^\/(silpo|auth|go|logout)|refresh=1/.test(href)) e.preventDefault();
 });
 </script>
-</head><body class="tabbed{% if user %} authed{% endif %}"><div class="wrap{% block wrapcls %}{% endblock %}">
+</head><body class="tabbed{% if user %} authed{% endif %}">{# нижнє меню — до вмісту сторінки: тоді висоту карток можна точно виміряти ще до першого кадру (без «стрибка» на iPhone) #}
+{% set path = request.url.path %}
+{% set sect = 'deals' if path.startswith(('/list', '/go')) else 'cart' if path.startswith(('/silpo/cart', '/buy')) else 'recipes' if path.startswith(('/recipes', '/cook')) else ('me' if path == '/me' or path.startswith(('/profile', '/notify', '/silpo', '/login', '/register', '/privacy', '/photos', '/tastes', '/dishes')) else 'cook') %}
+<div class="tabs dock" id="tabs3-{{ 'u' if user else 'g' }}" data-turbo-permanent><nav aria-label="Розділи">
+  {# дизайн «КОШИК»: Рецепти · Готуємо · Профіль; кошик — персонаж-кошик у шапці #}
+  <a href="/recipes" data-sect="recipes"{% if sect == 'recipes' %} class="on" aria-current="page"{% endif %}>{{ ic("book") }}Рецепти</a>
+  <a href="/" data-sect="cook"{% if sect == 'cook' %} class="on" aria-current="page"{% endif %}>{{ ic("pan") }}Готуємо</a>
+  <a href="/me" data-sect="me"{% if sect == 'me' %} class="on" aria-current="page"{% endif %}>{{ ic("user") }}Профіль</a>
+</nav></div>
+<div class="wrap{% block wrapcls %}{% endblock %}">
 <header class="top">
   {% block hback %}{% if back_url %}<a class="td-back hback" href="{{ back_url }}" aria-label="Назад">←</a>{% endif %}{% endblock %}
   <a class="logo" href="/"><img src="/static/icons/icon.svg?v={{ icon_v }}" width="30" height="30" alt=""><span class="logo-t">Кошик з акцій</span></a>
@@ -631,14 +636,7 @@ document.addEventListener('turbo:before-prefetch', function (e) {
 {% block body %}{% endblock %}
 <footer>© Кошик з акцій · <a href="/privacy">Приватність і дані</a> · <a href="/photos">Автори фото</a></footer>
 </div>
-{% set path = request.url.path %}
-{% set sect = 'deals' if path.startswith(('/list', '/go')) else 'cart' if path.startswith(('/silpo/cart', '/buy')) else 'recipes' if path.startswith(('/recipes', '/cook')) else ('me' if path == '/me' or path.startswith(('/profile', '/notify', '/silpo', '/login', '/register', '/privacy', '/photos', '/tastes', '/dishes')) else 'cook') %}
-<div class="tabs dock" id="tabs3-{{ 'u' if user else 'g' }}" data-turbo-permanent><nav aria-label="Розділи">
-  {# дизайн «КОШИК»: Рецепти · Готуємо · Профіль; кошик — персонаж-кошик у шапці #}
-  <a href="/recipes" data-sect="recipes"{% if sect == 'recipes' %} class="on" aria-current="page"{% endif %}>{{ ic("book") }}Рецепти</a>
-  <a href="/" data-sect="cook"{% if sect == 'cook' %} class="on" aria-current="page"{% endif %}>{{ ic("pan") }}Готуємо</a>
-  <a href="/me" data-sect="me"{% if sect == 'me' %} class="on" aria-current="page"{% endif %}>{{ ic("user") }}Профіль</a>
-</nav></div><script>
+<script>
 // висота карток — одразу, до першого кадру (нижнє меню вже є), щоб картка не «стрибала» з великої в потрібну
 if (window.fitCards) fitCards();
 window.setCartCount = function (n) {   // цифра на значку кошика (шапка й нижня панель)
