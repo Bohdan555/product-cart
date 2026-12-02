@@ -2645,6 +2645,40 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
                       is_demo=is_demo, store=(stores[0].get("address") or stores[0]["title"]) if stores else None,
                       shared=bool(stores and stores[0].get("shared")), photos=menu_photos())
 
+    # ---------- API для застосунку iOS (SwiftUI): ті самі дані, що й сторінки, але JSON ----------
+    @app.get("/api/v1/deck")
+    async def api_deck(request: Request):
+        """Колода «Що приготувати» для нативного застосунку: ті самі параметри й підбір, що й /today/dishes.
+        Дії — наявні POST /dish/snooze («не моє»), /recipe/vote («готую»), з csrf із цієї відповіді (вхід — та сама кука)."""
+        u = user_of(request)
+        have, t, n = today_args(request)
+        p, link, stores, is_demo, offers = await today_offers(request, u, n)
+        meal = request.query_params.get("meal")
+        if meal not in MEALS:
+            meal = default_meal()
+        soon = [k for k, _ in menu.expiring(p.fridge_since, p.fridge, within=2, until=p.fridge_until)] if u else []
+        opts = menu.today(offers, p, have, max_minutes=t, n=30, meal=meal, soon=soon)
+        photos, qs = menu_photos(), today_qs(have, t, n)
+        analytics.track(conn, u["id"] if u else None, "today_dishes", have=len(have), minutes=t, people=n,
+                        options=len(opts), guest=not u, meal=meal, client="ios")
+
+        def card(o):
+            d, raw = o.dish, photos.get(o.dish.id)
+            ph = ph_size(raw, 700, 933) if raw else None
+            blur = (ph_size(raw, 300, 400) + "&blur=70") if raw and "images.unsplash.com" in raw else None
+            glow = (ph_size(raw, 150, 200) + "&blur=300") if raw and "images.unsplash.com" in raw else None
+            return {"id": d.id, "title": d.title, "emoji": d.emoji, "minutes": d.minutes,
+                    "photo": ph, "photo_blur": blur, "photo_glow": glow,
+                    "buy_count": len(o.lines), "buy_cost": round(o.buy_cost), "buy_text": uah(round(o.buy_cost)),
+                    "have_count": len(o.have), "hint": menu.cook_hint(d.recipe, p.kitchen) or None,
+                    "href": f"/today/dish/{d.id}?{qs}&meal={meal}", "share_url": f"{base_url}/cook/{d.id}?s=share",
+                    "similar": [q.dish.id for q in opts if q is not o and menu.similar(d.recipe, q.dish.recipe)]}
+        return JSONResponse({
+            "meal": meal, "meals": [{"id": k, "title": v} for k, v in MEALS.items()],
+            "badge": "Демо-ціни" if is_demo else (f"Ціни «Сільпо» · {(stores[0].get('address') or stores[0]['title'])}" if stores else None),
+            "csrf": u["csrf"] if u else "", "guest": not u, "qs": qs,
+            "cards": [card(o) for o in opts]})
+
     @app.get("/today/dish/{rid}", response_class=HTMLResponse)
     async def today_dish(request: Request, rid: str):
         u = user_of(request)

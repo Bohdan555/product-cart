@@ -1496,3 +1496,22 @@ def test_share_recipe_button_and_link_preview(client):
     rows = client.app.state.conn.execute("SELECT event FROM events WHERE event LIKE 'recipe_share%'").fetchall()
     assert {r["event"] for r in rows} == {"recipe_share", "recipe_share_open"}
     assert 'og:site_name' in client.get("/").text                          # загальне прев'ю — на всіх сторінках
+
+
+def test_api_deck_for_ios_app(client):
+    """Колода для застосунку iOS: той самий підбір, що й /today/dishes, але JSON; дії — наявні POST з csrf із відповіді."""
+    q = {"have": "eggs,cheese,pepper,onion", "t": "30", "n": "2", "meal": "dinner"}
+    page = client.get("/today/dishes", params=q).text
+    d = client.get("/api/v1/deck", params=q).json()
+    assert d["meal"] == "dinner" and [m["id"] for m in d["meals"]] == ["dinner", "breakfast", "salad"]
+    assert d["guest"] is True and d["badge"] == "Демо-ціни" and d["cards"]
+    c0 = d["cards"][0]
+    assert {"id", "title", "emoji", "minutes", "photo", "buy_count", "buy_text", "href", "share_url", "similar"} <= set(c0)
+    assert c0["title"] in page and f'data-dish="{c0["id"]}"' in page              # ті самі страви, що й на сайті
+    assert c0["href"].startswith(f"/today/dish/{c0['id']}?") and c0["share_url"].endswith(f"/cook/{c0['id']}?s=share")
+    token = register(client)
+    d2 = client.get("/api/v1/deck", params=q).json()
+    assert d2["guest"] is False and d2["csrf"] == token
+    r = client.post("/dish/snooze", data={"csrf": d2["csrf"], "id": c0["id"]})   # «не моє» з застосунку
+    assert r.status_code == 200 and r.json()["ok"]
+    assert c0["id"] not in [c["id"] for c in client.get("/api/v1/deck", params=q).json()["cards"]]

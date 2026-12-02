@@ -3028,3 +3028,5 @@ html.ts-big .hx-line{width:150px;height:105px}
 .in-app .pwa-card,.in-app [data-push],.in-app .gbtn,.in-app .gbtn~.or,.in-app a[href="/auth/google"]{display:none!important}
 /* застосунок iOS: сторінка йде під статус-бар (годинник, батарея) — шапці потрібен відступ на його висоту */
 .in-app header.top{padding-top:calc(14px + env(safe-area-inset-top,0px))}
+/* застосунок SwiftUI: нижнє меню нативне — своє на сайті ховаємо */
+.native-tabs .dock{display:none!important}

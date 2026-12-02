@@ -8,6 +8,7 @@
   var C = window.Capacitor, app = (C && C.isNativePlatform && C.isNativePlatform()) || /KoshykApp\//.test(navigator.userAgent);
   if (!app) return;
   document.documentElement.classList.add('in-app');
+  if (/KoshykNative\//.test(navigator.userAgent)) document.documentElement.classList.add('native-tabs');   // нативне нижнє меню застосунку
   window.nativePlug = function (n) { var c = window.Capacitor; if (!c) return null; try { return (c.Plugins && c.Plugins[n]) || (c.registerPlugin && c.registerPlugin(n)) || null; } catch (e) { return null; } };
   function share() {
     var S = nativePlug('Share'); if (!S) return;

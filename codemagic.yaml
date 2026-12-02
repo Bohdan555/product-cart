@@ -1,8 +1,68 @@
 # Codemagic: збірка застосунку iOS (оболонка Capacitor з mobile/) і відправка в TestFlight.
 # Запуск — вручну в Codemagic («Start new build»). Інструкція для власника — docs/ios.md.
+#   ios-native-simulator — застосунок SwiftUI (ios/) на симуляторі: головна й нативна колода;
 #   ios-simulator  — без акаунта Apple: збірка без підпису → симулятор iPhone → знімки й відео в Artifacts;
 #   ios-testflight — з Apple Developer Program: підпис → TestFlight (ставиться на свій iPhone).
 workflows:
+  ios-native-simulator:
+    name: iOS SwiftUI → симулятор (без акаунта Apple)
+    instance_type: mac_mini_m2
+    max_build_duration: 40
+    environment:
+      xcode: latest
+    scripts:
+      - name: Проєкт Xcode з ios/project.yml (XcodeGen)
+        script: |
+          brew install xcodegen >/dev/null
+          cd ios && xcodegen generate
+      - name: Збірка для симулятора (без підпису)
+        script: |
+          xcodebuild -project ios/Koshyk.xcodeproj -scheme Koshyk -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build/native CODE_SIGNING_ALLOWED=NO build > xcodebuild.log 2>&1 || true
+          grep -E "error:|BUILD (SUCCEEDED|FAILED)" xcodebuild.log | sort -u || true
+          test -d build/native/Build/Products/Debug-iphonesimulator/Koshyk.app
+      - name: Запуск на симуляторі iPhone — головна й нативна колода, знімки й відео
+        script: |
+          mkdir -p shots
+          DEV=$(xcrun simctl list devices available -j | python3 -c "
+          import json, re, sys
+          d = json.load(sys.stdin)['devices']
+          def ver(k):
+              m = re.search(r'iOS-(\d+)(?:-(\d+))?', k)
+              return (int(m.group(1)), int(m.group(2) or 0)) if m else (-1, 0)
+          best = None
+          for rt in sorted(d, key=ver, reverse=True):
+              if ver(rt)[0] < 0:
+                  continue
+              ph = [x for x in d[rt] if x.get('isAvailable', True) and x['name'].startswith('iPhone')]
+              pick = [x for x in ph if 'Pro Max' not in x['name'] and 'SE' not in x['name'] and 'Plus' not in x['name']] or ph
+              if pick:
+                  best = pick[-1]; break
+          if best:
+              print(best['udid'])")
+          test -n "$DEV" || { echo "Не знайшли симулятор iPhone"; exit 1; }
+          xcrun simctl boot "$DEV"; xcrun simctl bootstatus "$DEV" -b
+          xcrun simctl install "$DEV" build/native/Build/Products/Debug-iphonesimulator/Koshyk.app
+          xcrun simctl io "$DEV" recordVideo --codec h264 shots/native.mp4 &
+          REC=$!
+          Q="have=eggs,cheese,pepper,onion,tomato,pasta&t=60&n=2&meal=dinner"
+          xcrun simctl ui "$DEV" appearance light
+          xcrun simctl launch "$DEV" ua.koshyk.app; sleep 15
+          xcrun simctl io "$DEV" screenshot shots/1-home-light.png
+          xcrun simctl terminate "$DEV" ua.koshyk.app
+          xcrun simctl launch "$DEV" ua.koshyk.app -deck "$Q"; sleep 15
+          xcrun simctl io "$DEV" screenshot shots/2-deck-light.png
+          xcrun simctl terminate "$DEV" ua.koshyk.app
+          xcrun simctl ui "$DEV" appearance dark
+          xcrun simctl launch "$DEV" ua.koshyk.app -deck "$Q"; sleep 15
+          xcrun simctl io "$DEV" screenshot shots/3-deck-dark.png
+          kill -INT $REC; sleep 3
+          ls -la shots
+          test -s shots/2-deck-light.png || { echo "Знімків немає"; exit 1; }
+    artifacts:
+      - shots/*
+      - xcodebuild.log
   ios-simulator:
     name: iOS → симулятор (без акаунта Apple)
     instance_type: mac_mini_m2

@@ -1,0 +1,83 @@
+import Foundation
+
+/// Картка страви з GET /api/v1/deck (сервер рахує підбір, ціни й схожі страви — застосунок лише показує).
+struct DeckCard: Decodable, Identifiable, Equatable {
+    let id: String
+    let title: String
+    let emoji: String
+    let minutes: Int
+    let photo: String?
+    let photoBlur: String?
+    let photoGlow: String?
+    let buyCount: Int
+    let buyText: String
+    let haveCount: Int
+    let hint: String?
+    let href: String
+    let shareUrl: String
+    let similar: [String]
+}
+
+struct DeckMeal: Decodable, Hashable, Identifiable {
+    let id: String
+    let title: String
+}
+
+struct DeckResponse: Decodable {
+    let meal: String
+    let meals: [DeckMeal]
+    let badge: String?
+    let csrf: String
+    let guest: Bool
+    let qs: String
+    let cards: [DeckCard]
+}
+
+enum APIError: Error { case http(Int) }
+
+@MainActor
+enum API {
+    static let session: URLSession = {
+        let c = URLSessionConfiguration.default
+        c.httpCookieStorage = .shared
+        c.httpShouldSetCookies = true
+        c.urlCache = .shared
+        c.timeoutIntervalForRequest = 25
+        return URLSession(configuration: c)
+    }()
+
+    static func deck(query: [URLQueryItem]) async throws -> DeckResponse {
+        await Cookies.pull()
+        var comps = URLComponents(url: Config.url("/api/v1/deck"), resolvingAgainstBaseURL: false)!
+        comps.queryItems = query
+        var req = URLRequest(url: comps.url!)
+        req.setValue("application/json", forHTTPHeaderField: "Accept")
+        let (data, resp) = try await session.data(for: req)
+        if let h = resp as? HTTPURLResponse, h.statusCode >= 400 { throw APIError.http(h.statusCode) }
+        await Cookies.push()
+        let dec = JSONDecoder()
+        dec.keyDecodingStrategy = .convertFromSnakeCase
+        return try dec.decode(DeckResponse.self, from: data)
+    }
+
+    /// Ті самі дії, що й на сайті (форма + csrf із відповіді колоди). Помилки не зупиняють людину — лише в журнал.
+    @discardableResult
+    static func post(_ path: String, _ form: [String: String]) async -> Bool {
+        await Cookies.pull()
+        var req = URLRequest(url: Config.url(path))
+        req.httpMethod = "POST"
+        req.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
+        let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-._~"))
+        req.httpBody = form.map { k, v in
+            "\(k)=\(v.addingPercentEncoding(withAllowedCharacters: allowed) ?? "")"
+        }.joined(separator: "&").data(using: .utf8)
+        do {
+            let (_, resp) = try await session.data(for: req)
+            await Cookies.push()
+            return ((resp as? HTTPURLResponse)?.statusCode ?? 500) < 400
+        } catch {
+            print("Кошик: \(path) не вдалося: \(error)")
+            return false
+        }
+    }
+}
