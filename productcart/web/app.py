@@ -2702,6 +2702,39 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
             "csrf": u["csrf"] if u else "", "guest": not u, "qs": qs,
             "cards": [card(o) for o in opts]})
 
+    @app.get("/api/v1/home")
+    def api_home(request: Request):
+        """Головна застосунку: скільки людей (для «щось новеньке»), куди ведуть перемикачі, чи гість."""
+        u = user_of(request)
+        p = load_profile(u["id"])[0] if u else guest_profile(request)
+        people = p.household or 2
+        return JSONResponse({"guest": not u, "csrf": u["csrf"] if u else "", "people": people, "meal": default_meal(),
+                             "go": {"today-home": "/today", "today-new": f"/today/dishes?t=60&n={people}",
+                                    "week-home": "/pantry" if u else "/menu", "week-new": "/menu"}})
+
+    @app.get("/api/v1/today")
+    def api_today(request: Request):
+        """«Що є вдома» для застосунку: усі продукти (назва, емодзі, як їх називають), що вже є (з фото холодильника),
+        час, люди, кухонні прилади — як сторінка /today."""
+        u = user_of(request)
+        have, t, n = today_args(request)
+        p = load_profile(u["id"])[0] if u else guest_profile(request)
+        if not request.query_params.get("have") and u:
+            have = [k for k in p.fridge if k in menu.PANTRY_WORDS]
+            n = p.household or n
+        kit = cur_kit.get()
+        if kit is None:
+            kit = p.kitchen
+        return JSONResponse({"words": [{"key": k, "name": v[0], "emoji": v[1]} for k, v in menu.PANTRY_WORDS.items()],
+                             "have": have, "t": t if request.query_params.get("t") else 60, "n": n, "kit": list(kit or []),
+                             "kitchen": [{"key": k, "name": v} for k, v in menu.KITCHEN.items()]})
+
+    @app.get("/api/v1/today/parse")
+    def api_today_parse(text: str = ""):
+        """Сказане чи написане → продукти (той самий розбір, що й на сайті): «курка, рис і трохи сиру»."""
+        keys, others = menu.parse_phrase(text[:500])
+        return JSONResponse({"keys": keys, "others": others})
+
     @app.get("/api/v1/recipe/{rid}")
     def api_recipe(request: Request, rid: str, n: int = 0):
         """Рецепт для застосунку: продукти (на n порцій), кроки, оцінки, закладка. Дії — наявні POST: /menu/like (закладка),

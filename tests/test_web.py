@@ -1549,3 +1549,27 @@ def test_api_recipes_for_ios_app(client):
     d = client.get("/api/v1/recipes").json()
     assert [r["id"] for r in d["liked"]] == ["borscht"] and d["liked"][0]["liked"] is True
     assert [r["id"] for r in client.get("/api/v1/recipes", params={"f": "fav"}).json()["results"]] == ["borscht"]
+
+
+def test_api_home_today_parse_for_ios_app(client):
+    """Головна й «Що є вдома» для застосунку; розбір фрази — той самий, що й у браузері."""
+    h = client.get("/api/v1/home").json()
+    assert h["guest"] is True and h["people"] >= 1 and h["go"]["today-home"] == "/today" and h["meal"] in ("breakfast", "dinner")
+    t = client.get("/api/v1/today").json()
+    keys = {w["key"] for w in t["words"]}
+    assert {"chicken_fillet", "eggs", "rice"} <= keys and t["t"] == 60 and t["have"] == []
+    assert {k["key"] for k in t["kitchen"]} >= {"stove", "oven"}
+    assert client.get("/api/v1/today", params={"have": "eggs,rice", "t": "30"}).json()["have"] == ["eggs", "rice"]
+    r = client.get("/api/v1/today/parse", params={"text": "в мене є курка, рис і трохи твердого сиру"}).json()
+    assert r == {"keys": ["chicken_fillet", "rice", "cheese"], "others": []}
+    r = client.get("/api/v1/today/parse", params={"text": "кіноа 2 пачки, морожена риба"}).json()
+    assert "quinoa" in r["keys"] and "fish" in r["keys"]
+
+
+def test_parse_phrase_matches_browser():
+    """Розбір фрази на сервері = розбір у браузері (_say.html): відмінки, 2–3 слова, прикметники після продукту."""
+    from productcart import menu
+    assert menu.parse_phrase("картопля цибуля морква та сметана")[0] == ["potato", "onion", "carrot", "sour_cream"]
+    assert menu.parse_phrase("квасоля консервована і помідори") == (["beans", "tomato"], [])
+    assert menu.parse_phrase("ще трохи бекону та сиру твердого")[0] == ["ham", "cheese"]
+    assert menu.parse_phrase("") == ([], [])

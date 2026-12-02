@@ -67,6 +67,9 @@ workflows:
           xcrun simctl terminate "$DEV" ua.koshyk.app
           xcrun simctl launch "$DEV" ua.koshyk.app -tab 0; sleep 12
           xcrun simctl io "$DEV" screenshot shots/6-recipes-light.png
+          xcrun simctl terminate "$DEV" ua.koshyk.app
+          xcrun simctl launch "$DEV" ua.koshyk.app -today YES; sleep 10
+          xcrun simctl io "$DEV" screenshot shots/7-today-light.png
           kill -INT $REC; sleep 3
           ls -la shots
           test -s shots/2-deck-light.png || { echo "Знімків немає"; exit 1; }

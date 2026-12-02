@@ -1145,6 +1145,73 @@ def word_to_key(text: str) -> str | None:
     return None
 
 
+# ---------- фраза → продукти (як _say.html у браузері): «в мене є курка, рис і трохи твердого сиру» ----------
+SAY_STOP = {"є", "в", "у", "мене", "нас", "вдома", "дома", "трохи", "пів", "кілька", "ще", "і", "й", "та", "а", "також", "ну",
+            "так", "десь", "шт", "штук", "штуки", "кг", "кіло", "грам", "грамів", "літр", "літра", "пачка", "пачки", "банка",
+            "упаковка", "половина", "одна", "один", "два", "дві", "три", "чотири", "п'ять", "багато", "мало", "для", "з", "із",
+            "ось", "там", "це", "може", "свіжий", "свіжа", "свіже", "свіжі", "залишки", "треба", "доїсти", "маю"}
+_SAY_ADJ = re.compile(r"(ий|ій|ова|ева|ована|ена|ана|ний|на|ні|ові|ька|ська|ке|ене|ане)$")
+
+
+def _say_norm(t: str) -> str:
+    return " ".join((t or "").lower().replace("’", "'").replace("ʼ", "'").split())
+
+
+def _say_stem(x: str) -> str:
+    return x[:-2] if len(x) > 4 else (x[:-1] if len(x) > 3 else x)
+
+
+def _say_eq(a: str, b: str) -> bool:
+    """Слова в будь-якому відмінку: «сиру» = «сир», «курки» = «курка»."""
+    if a == b:
+        return True
+    sa, sb = _say_stem(a), _say_stem(b)
+    return sa == sb or (len(sb) >= 4 and a.startswith(sb)) or (len(sa) >= 4 and b.startswith(sa))
+
+
+def _say_gram(ws: list[str]) -> str | None:
+    for k, (_, _, words) in PANTRY_WORDS.items():
+        for w in words:
+            sw = w.split(" ")
+            if len(sw) == len(ws) and all(_say_eq(ws[i], x) for i, x in enumerate(sw)):
+                return k
+    return None
+
+
+def parse_phrase(text: str) -> tuple[list[str], list[str]]:
+    """Фраза → (ключі продуктів, невідомі слова). Довші збіги (2–3 слова) — першими; прикметник одразу після
+    продукту («сир твердий») — частина назви. Те саме, що робить сторінка «Що є вдома» в браузері."""
+    keys: list[str] = []
+    others: list[str] = []
+    t = re.sub(r"\d+([.,]\d+)?", " ", re.sub(r"[.!?;:]", ",", _say_norm(text)))
+    for part in re.split(r",|\s(?:і|й|та|а також|а|ще)\s", t):
+        w = [x for x in _say_norm(part).split(" ") if x and x not in SAY_STOP]
+        i, unk, after = 0, [], False
+
+        def flush():
+            if unk and not (after and len(unk) <= 2 and all(_SAY_ADJ.search(x) for x in unk)):
+                others.append(" ".join(unk))
+            unk.clear()
+        while i < len(w):
+            hit, ln = None, 0
+            for n in range(min(3, len(w) - i), 0, -1):
+                k = _say_gram(w[i:i + n])
+                if k:
+                    hit, ln = k, n
+                    break
+            if hit:
+                flush()
+                if hit not in keys:
+                    keys.append(hit)
+                i += ln
+                after = True
+            else:
+                unk.append(w[i])
+                i += 1
+        flush()
+    return keys, [o for o in others if len(o) > 1]
+
+
 # ---------- термін придатності: скільки зазвичай зберігається в холодильнику після покупки (днів) ----------
 # Орієнтовні типові строки для відкритого/свіжого продукту; точну дату людина бачить на упаковці.
 SHELF_DAYS = {

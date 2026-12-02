@@ -21,7 +21,7 @@ struct RootView: View {
             Stack(root: .recipes)
                 .tabItem { Label("Рецепти", systemImage: "book.closed") }
                 .tag(0)
-            Stack(root: .web("/"), start: launchRoute())
+            Stack(root: .home, start: launchRoute())
                 .tabItem { Label("Готуємо", systemImage: "frying.pan") }
                 .tag(1)
             Stack(root: .web("/me"))
@@ -36,12 +36,14 @@ struct RootView: View {
         let d = UserDefaults.standard
         if let q = d.string(forKey: "deck") { return .deck(Config.url("/today/dishes?" + q)) }
         if let id = d.string(forKey: "recipe") { return .recipe(id: id, people: nil, buy: nil) }
+        if d.bool(forKey: "today") { return .today }
         return nil
     }
 }
 
 /// Екрани, які вже нативні. Посилання сайту на них перехоплюються (WebScreen) і відкриваються тут.
 enum Route: Hashable {
+    case today
     case deck(URL)
     case recipe(id: String, people: Int?, buy: URL?)
     case web(URL)
@@ -50,6 +52,7 @@ enum Route: Hashable {
         guard url.host == Config.base.host, !(url.query ?? "").contains("native=0") else { return nil }
         let parts = url.path.split(separator: "/").map(String.init)
         let n = URLComponents(url: url, resolvingAgainstBaseURL: true)?.queryItems?.first(where: { $0.name == "n" })?.value.flatMap(Int.init)
+        if url.path == "/today" { return .today }
         if url.path == "/today/dishes" { return .deck(url) }
         if parts.count == 2, parts[0] == "cook", parts[1] != "done" { return .recipe(id: parts[1], people: n, buy: nil) }
         if parts.count == 3, parts[0] == "today", parts[1] == "dish" { return .recipe(id: parts[2], people: n, buy: url) }
@@ -66,7 +69,7 @@ enum Route: Hashable {
 
 /// Вкладка: сайт у корені, нативні екрани й інші сторінки — поверх (свайп від краю — назад).
 struct Stack: View {
-    enum Root { case web(String), recipes }
+    enum Root { case web(String), recipes, home }
     let root: Root
     var start: Route? = nil
     @State private var routes: [Route] = []
@@ -76,6 +79,8 @@ struct Stack: View {
             rootView
                 .navigationDestination(for: Route.self) { route in
                     switch route {
+                    case .today:
+                        TodayView(open: push)
                     case .deck(let url):
                         DeckView(url: url, openRecipe: { u in push(Route.from(u) ?? .web(u)) })
                     case .recipe(let id, let people, let buy):
@@ -99,6 +104,9 @@ struct Stack: View {
                 .toolbar(.hidden, for: .navigationBar)
         case .recipes:
             RecipesView(open: push)
+        case .home:
+            HomeView(open: push)
+                .toolbar(.hidden, for: .navigationBar)
         }
     }
 
