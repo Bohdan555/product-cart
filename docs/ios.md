@@ -17,6 +17,17 @@
 
 Ідентифікатор застосунку: `ua.koshyk.app`. Змінюється в `mobile/capacitor.config.json`, `codemagic.yaml` і проєкті Xcode. Змінювати — до першої відправки в TestFlight.
 
+## Спробувати без акаунта Apple (симулятор)
+1. https://codemagic.io → вхід через GitHub. Акаунт **особистий**.
+2. Add application → `Bohdan555/product-cart` → тип «codemagic.yaml».
+3. Start new build → гілка `main` → workflow **«iOS → симулятор (без акаунта Apple)»**.
+4. Через ~10–15 хв — вкладка **Artifacts**:
+   - `1-light.png`, `2-dark.png` — знімки застосунку на симуляторі iPhone;
+   - `run.mp4` — відео запуску;
+   - `App-simulator.zip` — застосунок для симулятора на Mac (у Xcode).
+
+На свій iPhone таку збірку поставити не можна: для цього потрібен підпис, тобто Apple Developer Program чи команда, де ви адмін (кроки нижче).
+
 ## Кроки власника (один раз)
 1. **Apple Developer Program.** https://developer.apple.com/programs/enroll → як фізична особа. Коштує 99 $ на рік. Схвалення — від кількох годин до кількох днів.
 2. **Ідентифікатор застосунку.** https://developer.apple.com/account/resources/identifiers → «+» → App IDs → App.

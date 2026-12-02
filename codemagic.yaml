@@ -1,6 +1,58 @@
 # Codemagic: збірка застосунку iOS (оболонка Capacitor з mobile/) і відправка в TestFlight.
-# Запуск — вручну в Codemagic («Start new build» → iOS → TestFlight). Інструкція для власника — docs/ios.md.
+# Запуск — вручну в Codemagic («Start new build»). Інструкція для власника — docs/ios.md.
+#   ios-simulator  — без акаунта Apple: збірка без підпису → симулятор iPhone → знімки й відео в Artifacts;
+#   ios-testflight — з Apple Developer Program: підпис → TestFlight (ставиться на свій iPhone).
 workflows:
+  ios-simulator:
+    name: iOS → симулятор (без акаунта Apple)
+    instance_type: mac_mini_m2
+    max_build_duration: 40
+    environment:
+      node: 22
+      xcode: latest
+    scripts:
+      - name: Залежності й синхронізація Capacitor
+        script: |
+          cd mobile
+          npm ci
+          npx cap sync ios
+      - name: Збірка для симулятора (без підпису)
+        script: |
+          xcodebuild -project mobile/ios/App/App.xcodeproj -scheme App -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build/sim CODE_SIGNING_ALLOWED=NO build | tail -40
+          test -d build/sim/Build/Products/Debug-iphonesimulator/App.app
+      - name: Запуск на симуляторі iPhone, знімки й відео
+        script: |
+          mkdir -p shots
+          DEV=$(xcrun simctl list devices available -j | python3 -c "
+          import json, sys
+          d = json.load(sys.stdin)['devices']
+          ios = sorted([k for k in d if 'iOS' in k], key=lambda k: [int(x) for x in k.split('iOS-')[-1].split('-')])
+          for rt in reversed(ios):
+              ph = [x for x in d[rt] if x['name'].startswith('iPhone') and 'Pro Max' not in x['name'] and 'SE' not in x['name']]
+              if ph:
+                  print(ph[-1]['udid']); break")
+          echo "Симулятор: $DEV"
+          xcrun simctl boot "$DEV"
+          xcrun simctl bootstatus "$DEV" -b
+          xcrun simctl install "$DEV" build/sim/Build/Products/Debug-iphonesimulator/App.app
+          xcrun simctl io "$DEV" recordVideo --codec h264 shots/run.mp4 &
+          REC=$!
+          xcrun simctl ui "$DEV" appearance light
+          xcrun simctl launch "$DEV" ua.koshyk.app
+          sleep 25
+          xcrun simctl io "$DEV" screenshot shots/1-light.png
+          xcrun simctl terminate "$DEV" ua.koshyk.app
+          xcrun simctl ui "$DEV" appearance dark
+          xcrun simctl launch "$DEV" ua.koshyk.app
+          sleep 20
+          xcrun simctl io "$DEV" screenshot shots/2-dark.png
+          kill -INT $REC; sleep 3
+          ls -la shots
+          (cd build/sim/Build/Products/Debug-iphonesimulator && zip -qr ../../../../../shots/App-simulator.zip App.app)
+    artifacts:
+      - shots/*
   ios-testflight:
     name: iOS → TestFlight
     instance_type: mac_mini_m2
