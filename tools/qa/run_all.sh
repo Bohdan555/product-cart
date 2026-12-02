@@ -43,6 +43,7 @@ if [ -z "$URL" ]; then
   run favorites  node tools/qa/favorites.js "$URL"
   run share      node tools/qa/share.js "$URL"
   run deckcard   node tools/qa/deckcard.js "$URL"
+  run silpo_go   node tools/qa/silpo_go.js "$URL"
   run rating     node tools/qa/rating.js "$URL"
   run layout     node tools/qa/layout.js "$URL" "$OUT/layout"
   grep -E '"lvl": "(ERROR|CRITICAL)"|Traceback' "$OUT/server.log" | head -5 > "$OUT/server-errors.log"

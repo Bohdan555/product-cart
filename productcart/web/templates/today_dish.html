@@ -7,11 +7,12 @@
 {% import "_rp.html" as rp with context %}
 {% set cartbtn %}{% if o.lines %}
   {% if user and link and not is_demo %}
-  <form method="post" action="/today/cart" data-turbo="false">
+  <form method="post" action="/today/cart" class="scart" id="scartToday" data-turbo="false">
     <input type="hidden" name="csrf" value="{{ user.csrf }}"><input type="hidden" name="id" value="{{ d.id }}">
     <input type="hidden" name="have" value="{{ have|join(',') }}"><input type="hidden" name="n" value="{{ n }}"><input type="hidden" name="need" value="{{ need|join(',') }}">
     <button type="submit" class="btn td-cart">{{ ic("cart", "mid") }}<span>Додати {{ o.lines|length }} в кошик «Сільпо» · {{ uah(o.buy_cost|round) }}</span></button>
   </form>
+  {% include "_silpo_go.html" %}
   {% else %}
   <a class="td-gate-link" href="{{ '/silpo' if user else '/register' }}">{{ ic("store", "sm") }} Реальні ціни в «Сільпо» →</a>
   {% endif %}

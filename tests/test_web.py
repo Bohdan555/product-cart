@@ -338,8 +338,8 @@ def test_google_hidden_without_keys(client):
 
 
 def test_menu_to_silpo_cart(tmp_path):
-    from test_silpo_cart import CartMCP
-    shared = CartMCP(existing={"other": 1})
+    from test_silpo_cart import EditMCP
+    shared = EditMCP(existing={"other": 1})
 
     class Combined(FakeMCP):
         async def __call__(self, name, args):
@@ -364,14 +364,29 @@ def test_menu_to_silpo_cart(tmp_path):
         r = c.post("/menu/silpo-cart", data={"csrf": token, "bought": ""})
         assert "вже 1 товар" in r.text and 'name="confirm"' in r.text   # попередження про наявний кошик
         assert shared.items == {"other": 1}                            # до підтвердження нічого не змінено
+        pk = c.get("/silpo/cart/peek").json()
+        assert pk["n"] == 1 and len(pk["sample"]) <= 3                  # шторка «прибрати чи додати» знає, що лежить
+        assert 'id="shOrder"' in c.get("/buy").text and 'class="scart"' in c.get("/buy").text
         r = c.post("/menu/silpo-cart", data={"csrf": token, "bought": "", "confirm": "1"})
-        assert r.status_code == 200 and "До кошика й оплати" in r.text and "pc_cart_n" in c.cookies
+        # одразу «Готово» з оплатою, без проміжної сторінки кошика
+        assert r.status_code == 200 and "Оплатити в «Сільпо»" in r.text and "https://silpo.ua/pay/c1" in r.text and "pc_cart_n" in c.cookies
         cart_page = c.get("/silpo/cart").text
         assert "Оплатити в «Сільпо»" in cart_page and "https://silpo.ua/pay/c1" in cart_page and "hcart" in cart_page
         assert shared.items["other"] == 1 and len(shared.items) > 1
         cook = c.get("/cook").text
         assert cook.count('class="eat-row"') == 5 and "з меню тижня" in cook        # рецепти тижня збережено
         assert c.post("/menu/silpo-cart", data={"csrf": "bad"}).status_code == 400
+        # «Прибрати й покласти лише список»: старе з кошика «Сільпо» зникає, список — у кошику
+        n_list = len(shared.items) - 1
+        r = c.post("/menu/silpo-cart", data={"csrf": token, "bought": "", "mode": "replace"})
+        assert r.status_code == 200 and "Оплатити в «Сільпо»" in r.text
+        assert "other" not in shared.items and len(shared.items) == n_list
+        assert any(n == "silpo_clear_shopping_cart" for n, _ in shared.calls)
+        # «Залишити й додати»: нічого не видаляє й не дублює
+        shared.items["other"] = 1
+        before = dict(shared.items)
+        r = c.post("/menu/silpo-cart", data={"csrf": token, "bought": "", "mode": "add"})
+        assert r.status_code == 200 and shared.items == before
 
 
 def test_silpo_cart_view(tmp_path):
@@ -748,7 +763,7 @@ def test_today_missing_to_silpo_cart(tmp_path):
         page = c.get("/today/dish/flotski", params={"have": "onion", "t": "60", "n": "2"}).text
         assert 'action="/today/cart"' in page and "в кошик «Сільпо»" in page
         r = c.post("/today/cart", data={"csrf": token, "id": "flotski", "have": "onion", "n": "2"})
-        assert r.status_code == 200 and "Кошик у «Сільпо»" in r.text and "Немає в наявності: Макарони, Фарш" in r.text
+        assert r.status_code == 200 and "У кошику «Сільпо» —" in r.text and "Оплатити в «Сільпо»" in r.text and "Немає в наявності: Макарони, Фарш" in r.text
         ev = c.app.state.conn.execute("SELECT meta FROM events WHERE event='today_cart'").fetchone()
         assert ev and '"dish": "flotski"' in ev["meta"]
 

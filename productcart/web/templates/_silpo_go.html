@@ -1,0 +1,65 @@
+{# «Замовити в «Сільпо»» (обрав власник, варіант А): якщо в кошику «Сільпо» вже щось лежить — одна шторка
+   «прибрати й покласти лише список» / «залишити й додати». Порожній кошик — кладемо одразу, без питань.
+   Працює з будь-якою <form class="scart" id="…"> (список тижня, страва «Сьогодні»). Без JS — стара сторінка підтвердження. #}
+<div class="sh-wrap" id="shOrder" hidden>
+  <div class="sh-scrim" data-sh-close></div>
+  <section class="sh" role="dialog" aria-modal="true" aria-labelledby="shOrderT">
+    <div class="sh-grab" aria-hidden="true"></div>
+    <header class="sh-h"><h2 id="shOrderT">У «Сільпо» вже є товари</h2><button type="button" class="sh-x" data-sh-close aria-label="Закрити">{{ ic("x", "sm") }}</button></header>
+    <div class="sh-body">
+      <div class="so-chips" id="shOrderChips"></div>
+      <p class="so-p">Залишилось з минулого разу. Що з ними зробити?</p>
+      <div class="so-btns">
+        <button type="button" class="btn" data-mode="replace">Прибрати й покласти лише список</button>
+        <button type="button" class="btn alt" data-mode="add">Залишити й додати список</button>
+      </div>
+      <p class="so-note">Прибране з кошика «Сільпо» не повернеться</p>
+    </div>
+  </section>
+</div>
+<script>
+(function () {
+  var w = document.getElementById('shOrder'); if (!w || w._bound) return; w._bound = true;
+  function plural(n, a, b, c) { var m = n % 10, h = n % 100; return m === 1 && h !== 11 ? a : m >= 2 && m <= 4 && (h < 10 || h >= 20) ? b : c; }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]; }); }
+  function busy(b, t) { if (b) { b.disabled = true; b.dataset.t = b.dataset.t || b.innerHTML; b.textContent = t; } }
+  function go(f, mode) {
+    var i = f.querySelector('input[name=mode]');
+    if (!i) { i = document.createElement('input'); i.type = 'hidden'; i.name = 'mode'; f.appendChild(i); }
+    i.value = mode; f.dataset.ok = '1';
+    busy(f.querySelector('button[type=submit]'), mode === 'replace' ? 'Прибираємо й кладемо…' : 'Кладемо в кошик…');
+    f.submit();
+  }
+  document.querySelectorAll('form.scart').forEach(function (f) {
+    f.addEventListener('submit', function (e) {
+      if (f.dataset.ok) return;
+      e.preventDefault();
+      var b = f.querySelector('button[type=submit]'); busy(b, 'Перевіряємо кошик…');
+      fetch('/silpo/cart/peek', { credentials: 'same-origin' }).then(function (r) { return r.json(); }).catch(function () { return { n: null }; }).then(function (d) {
+        if (d.n === null || d.n === undefined) { f.dataset.ok = '1'; f.submit(); return; }     // не дізнались — стара сторінка підтвердження
+        if (!d.n) { go(f, 'add'); return; }                                                       // кошик порожній — без питань
+        if (b) { b.disabled = false; b.innerHTML = b.dataset.t; }
+        document.getElementById('shOrderT').textContent = 'У «Сільпо» вже ' + (d.n === 1 ? 'є 1 товар' : 'є ' + d.n + ' ' + plural(d.n, 'товар', 'товари', 'товарів'));
+        var s = (d.sample || []).slice(0, 3), more = d.n - s.length;
+        document.getElementById('shOrderChips').innerHTML = s.map(function (x) { return '<span>' + esc(x) + '</span>'; }).join('') + (more > 0 ? '<span class="more">та ще ' + more + '</span>' : '');
+        w.dataset.form = f.id;
+        if (!(window.sheet && sheet.open('shOrder', b))) { f.dataset.ok = '1'; f.submit(); }
+      });
+    });
+  });
+  w.querySelectorAll('[data-mode]').forEach(function (x) {
+    x.addEventListener('click', function () {
+      var f = document.getElementById(w.dataset.form); if (!f) return;
+      w.querySelectorAll('[data-mode]').forEach(function (y) { y.disabled = true; });
+      busy(x, x.dataset.mode === 'replace' ? 'Прибираємо й кладемо…' : 'Кладемо в кошик…');
+      go(f, x.dataset.mode);
+    });
+  });
+  addEventListener('pageshow', function (e) {          // повернулись «Назад» з «Сільпо» — кнопки знову активні
+    if (!e.persisted) return;
+    document.querySelectorAll('form.scart').forEach(function (f) { delete f.dataset.ok; var b = f.querySelector('button[type=submit]'); if (b && b.dataset.t) { b.disabled = false; b.innerHTML = b.dataset.t; } });
+    w.querySelectorAll('[data-mode]').forEach(function (y) { y.disabled = false; if (y.dataset.t) y.innerHTML = y.dataset.t; });
+    if (window.sheet) sheet.close(true);
+  });
+})();
+</script>

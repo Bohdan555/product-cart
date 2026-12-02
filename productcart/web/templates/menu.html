@@ -173,10 +173,11 @@
   <div class="ct-go">
   {% if guest %}<a class="btn" href="/register">Увійти й замовити</a>
   {% elif link and not is_demo %}
-  <form method="post" action="/menu/silpo-cart" class="scart" data-noajax data-turbo="false">
+  <form method="post" action="/menu/silpo-cart" class="scart" id="scartMenu" data-noajax data-turbo="false">
     <input type="hidden" name="csrf" value="{{ user.csrf }}"><input type="hidden" name="bought" id="ctSkip" value="">
     <button class="btn" type="submit">Замовити в «Сільпо»</button>
   </form>
+  {% include "_silpo_go.html" %}
   {% else %}<a class="btn" href="/silpo">Замовити в «Сільпо»</a>{% endif %}
   </div>
 </section>

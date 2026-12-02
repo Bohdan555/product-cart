@@ -2083,6 +2083,22 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
         analytics.track(conn, u["id"], "silpo_cart_cleared")
         return remember_cart(go("/silpo/cart?cleared=1"), 0, u["id"])
 
+    @app.get("/silpo/cart/peek")
+    async def silpo_cart_peek(request: Request):
+        """Перед «Замовити»: що вже лежить у кошику «Сільпо» (кількість і кілька назв) — для шторки «прибрати чи додати»."""
+        u = user_of(request)
+        tokens = silpo_tokens(u["id"]) if u and silpo_link(u["id"]) else None
+        if not tokens:
+            return JSONResponse({"n": None})
+        try:
+            async with lazy_silpo(tokens["access_token"]) as get_call:
+                cart = await silpo_cart.current_cart(await get_call())
+        except Exception as e:
+            log.warning("Сільпо: що в кошику: %s", str(root_error(e))[:300])
+            return JSONResponse({"n": None})
+        n = cart.count if cart else 0
+        return remember_cart(JSONResponse({"n": n, "sample": [x for x in (cart.names.values() if cart else []) if x][:3]}), n, u["id"])
+
     @app.get("/silpo/cart/count")
     async def silpo_cart_count(request: Request):
         """Для значка в шапці: скільки товарів у кошику «Сільпо». Кеш на хвилину, щоб не смикати «Сільпо» щоразу."""
@@ -2143,7 +2159,14 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
             async with lazy_silpo(tokens["access_token"]) as get_call:
                 call = await get_call()
                 cart, cart_known = None, False
-                if not form.get("confirm"):
+                mode = str(form.get("mode", ""))          # зі шторки: replace — прибрати старе й покласти лише список; add — додати
+                if mode == "replace":
+                    old = await silpo_cart.current_cart(call)
+                    if old is not None and old.count:
+                        await silpo_cart.clear(call, old)
+                        analytics.track(conn, u["id"], "silpo_cart_cleared", source="order", had=old.count)
+                    cart, cart_known = await silpo_cart.current_cart(call), True   # перечитали: уже порожній
+                elif not form.get("confirm") and not mode:
                     cart, cart_known = await silpo_cart.current_cart(call), True
                     if cart and cart.count:
                         # те, що вже лежить у кошику, вдруге не кладемо (повторне «Замовити» не подвоює кошик)
@@ -2192,7 +2215,9 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
                                [("Мої рецепти", f"{base_url}/cook?bought=1")])
         analytics.track(conn, u["id"], event, placed=len(res["placed"]), missing=len(res["missing"]),
                         had=res["had"], total=res["total"], checkout=bool(res["checkout"]), saving=round(saving, 2), **extra)
-        resp = remember_cart(render(request, "cart.html", u, res=res, **ctx), res["count"], u["id"])
+        resp = remember_cart(render(request, "cart.html", u, res=res, inapp=in_app_browser(request),
+                                    paycart={"checkout": res.get("checkout"), "checkout_mobile": res.get("checkout_mobile")}, **ctx),
+                             res["count"], u["id"])
         resp.background = later
         return resp
 

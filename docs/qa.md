@@ -22,7 +22,7 @@
 | Рецепт (екран, покроковий, оцінка, поділитися) | `cookmode rating share morph imgskel voice` |
 | «Рецепти» (рядки, пошук, улюблені) | `favorites imgskel morph journeys` |
 | Профіль, шторки, анкета смаків | `profile sheets bigtext` |
-| Кошик | `cart journeys` |
+| Кошик, «Замовити в Сільпо» | `cart journeys silpo_go` |
 | Тиждень | `swipe journeys` |
 | Підбір страв (menu.py, Taste) | `none` (лише pytest: test_personalization + test_web) |
 | Будь-які стилі, що діють на кілька екранів | рівень 2 |

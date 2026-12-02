@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Кошик «Сільпо» — Кошик з акцій{% endblock %}
 {% block body %}
-<section class="intro"><h1>Кошик у «Сільпо»</h1></section>
+<section class="intro"><h1>{% if res and not error %}Готово{% else %}Кошик у «Сільпо»{% endif %}</h1></section>
 
 {% if error %}
 <div class="card stack"><div class="err">{{ error }}</div>
@@ -18,8 +18,10 @@
   <h2>У вашому кошику вже {{ had }} {{ plural(had, 'товар', 'товари', 'товарів') }}</h2>
   {% if sample %}<p class="hint">{{ sample|join(', ') }}{% if had > sample|length %} та інші{% endif %}</p>{% endif %}
   {% if wanted %}
-  <p>Додамо ще {{ wanted }} {{ plural(wanted, 'позицію', 'позиції', 'позицій') }}, нічого не видаляючи.{% if dup %} {{ dup }} {{ plural(dup, 'товар', 'товари', 'товарів') }} зі списку вже в кошику — їх не дублюємо.{% endif %}</p>
-  <div class="row"><button class="btn" type="submit" id="go">Додати до кошика</button><a class="btn alt" href="/buy">Скасувати</a></div>
+  <p>Зі списку — {{ wanted }} {{ plural(wanted, 'позиція', 'позиції', 'позицій') }}.{% if dup %} {{ dup }} {{ plural(dup, 'товар', 'товари', 'товарів') }} зі списку вже в кошику — їх не дублюємо.{% endif %}</p>
+  <div class="row"><button class="btn" type="submit" name="mode" value="replace" id="go">Прибрати старе й покласти лише список</button>
+    <button class="btn alt" type="submit" name="mode" value="add">Залишити й додати</button><a class="btn alt" href="/buy">Скасувати</a></div>
+  <p class="hint">Прибране з кошика «Сільпо» не повернеться.</p>
   {% else %}
   <p>Усе зі списку вже в кошику — додавати нічого не треба.</p>
   <div class="row"><a class="btn" href="/silpo/cart">До кошика й оплати</a></div>
@@ -27,18 +29,15 @@
 </form>
 
 {% else %}
-<div class="card stack">
-  {% if res.created %}<div class="note">{{ res.created }}</div>{% endif %}
-  <div class="ok">Додано {{ res.placed|length }} {{ plural(res.placed|length, 'товар', 'товари', 'товарів') }}.{% if res.products_total is not none %} Товари в кошику: <b>{{ uah(res.products_total) }}</b>{% if res.delivery %} + доставка {{ uah(res.delivery) }}{% endif %}.{% elif res.total %} Разом: <b>{{ uah(res.total) }}</b>.{% endif %}</div>
-  {% if res.replaced %}<div class="note">Замінили, бо немає в наявності: {% for a, b in res.replaced %}{{ a }} → <b>{{ b }}</b>{% if not loop.last %}; {% endif %}{% endfor %}</div>{% endif %}
-  <ul class="clist">{% for pl in res.placed %}<li><span>{{ pl.name }}</span><b>{% if pl.weighted %}{{ '%.2f'|format(pl.quantity)|replace('.', ',') }} кг{% else %}× {{ pl.quantity|int }}{% endif %}</b></li>{% endfor %}</ul>
+{# Готово (варіант А): одна відповідь і одна дія — оплатити в «Сільпо». Повний вміст кошика — за посиланням «Переглянути кошик». #}
+<section class="card stack so-done">
+  <div class="so-ok">{{ ic("check") }}<div><b>У кошику «Сільпо» — {{ res.count }} {{ plural(res.count, 'товар', 'товари', 'товарів') }}</b>
+    {% if res.products_total %}<span>{{ uah(res.products_total) }}{% if res.delivery %} + доставка {{ uah(res.delivery) }}{% endif %}</span>{% elif res.total %}<span>{{ uah(res.total) }}</span>{% endif %}</div></div>
   {% if res.missing %}<div class="note warnbox">Немає в наявності: {{ res.missing|map(attribute='title')|join(', ') }}</div>{% endif %}
-  <p class="hint">🍳 Рецепти збережено в <a href="/cook">«Готую»</a> — після оплати повертайтесь.</p>
-  <div class="row">
-    <a class="btn" href="/silpo/cart">До кошика й оплати</a>
-    <a class="btn alt" href="/silpo/cart">Переглянути кошик</a>
-  </div>
-</div>
+  {% if res.replaced %}<div class="note">Замінили: {% for a, b in res.replaced %}{{ a }} → <b>{{ b }}</b>{% if not loop.last %}; {% endif %}{% endfor %}</div>{% endif %}
+</section>
+{% set cart = paycart %}{% include "_checkout.html" %}
+<p class="so-more"><a href="/silpo/cart">Переглянути кошик «Сільпо»</a></p>
 {% endif %}
 <script>
 document.querySelectorAll(".cconf, .cretry").forEach(function (f) { f.addEventListener('submit', function () { var b = document.getElementById('go'); b.disabled = true; b.textContent = 'Додаємо…'; }); });
