@@ -14,17 +14,17 @@ struct KoshykApp: App {
 
 /// Нативне нижнє меню: Рецепти · Готуємо · Профіль. Ще не переписані екрани — сайт усередині (WebScreen).
 struct RootView: View {
-    @State private var tab = 1
+    @State private var tab = UserDefaults.standard.object(forKey: "tab") as? Int ?? 1   // `-tab 0` — для знімків
 
     var body: some View {
         TabView(selection: $tab) {
-            Stack(root: "/recipes")
+            Stack(root: .recipes)
                 .tabItem { Label("Рецепти", systemImage: "book.closed") }
                 .tag(0)
-            Stack(root: "/", start: launchRoute())
+            Stack(root: .web("/"), start: launchRoute())
                 .tabItem { Label("Готуємо", systemImage: "frying.pan") }
                 .tag(1)
-            Stack(root: "/me")
+            Stack(root: .web("/me"))
                 .tabItem { Label("Профіль", systemImage: "person") }
                 .tag(2)
         }
@@ -66,15 +66,14 @@ enum Route: Hashable {
 
 /// Вкладка: сайт у корені, нативні екрани й інші сторінки — поверх (свайп від краю — назад).
 struct Stack: View {
-    let root: String
+    enum Root { case web(String), recipes }
+    let root: Root
     var start: Route? = nil
     @State private var routes: [Route] = []
 
     var body: some View {
         NavigationStack(path: $routes) {
-            WebScreen(url: Config.url(root), onRoute: push)
-                .background(Theme.bg.ignoresSafeArea())
-                .toolbar(.hidden, for: .navigationBar)
+            rootView
                 .navigationDestination(for: Route.self) { route in
                     switch route {
                     case .deck(let url):
@@ -89,6 +88,18 @@ struct Stack: View {
                 }
         }
         .onAppear { if routes.isEmpty, let start { routes = [start] } }
+    }
+
+    @ViewBuilder
+    private var rootView: some View {
+        switch root {
+        case .web(let path):
+            WebScreen(url: Config.url(path), onRoute: push)
+                .background(Theme.bg.ignoresSafeArea())
+                .toolbar(.hidden, for: .navigationBar)
+        case .recipes:
+            RecipesView(open: push)
+        }
     }
 
     private func push(_ r: Route) { routes.append(r) }
