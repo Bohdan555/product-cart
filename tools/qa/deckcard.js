@@ -19,8 +19,8 @@ const OUT = process.argv[3];
     qa.check(sch + ': кнопки не перекриті', !(await qa.covered(p, '#dkBtns .sw-seg.r')) && !(await qa.covered(p, '#dkBtns .sw-seg.l')));
     qa.check(sch + ': колода не «переливається» скелетоном після завантаження', !(await p.$eval('#swDeck', e => e.classList.contains('img-wait'))));
     if (r.photo) {
-      const g = await p.$eval('#swDeck .dk-glow', e => ({o: +getComputedStyle(e).opacity, h: e.hidden, src: e.currentSrc}));
-      qa.check(sch + ': сяйво під карткою — розмита копія фото', !g.h && g.o > .3 && /unsplash|http/.test(g.src), JSON.stringify(g));
+      const g = await p.$eval('#swDeck .dk-glow', e => ({o: +getComputedStyle(e).opacity, h: e.hidden, src: e.currentSrc, css: /blur/.test(getComputedStyle(e).filter)}));
+      qa.check(sch + ': сяйво під карткою — розмита копія фото', !g.h && g.o > .3 && /[?&]blur=\d+/.test(g.src) && !g.css, JSON.stringify(g));
     } else qa.note && qa.note('без фото — сяйво не перевіряємо');
     if (OUT) await p.screenshot({path: `${OUT}/deckcard-${sch}.png`});
     await p.context().close();
@@ -35,10 +35,10 @@ const OUT = process.argv[3];
     qa.check(dev + ': картка не змінює розмір після появи', hs.length === 1, JSON.stringify(hs));
     const bl = await p.evaluate(() => { const c = document.querySelector('.sw-card:not([hidden]):not(.next)'), b = c.querySelector('.td-blur'); if (!b) return null;
       const f = getComputedStyle(b).filter, cr = c.getBoundingClientRect(), btn = document.querySelector('#dkBtns .sw-seg').getBoundingClientRect(), sub = c.querySelector('.td-sub').getBoundingClientRect();
-      return {blur: parseFloat((f.match(/blur\(([\d.]+)px/) || [])[1] || 0), btnTop: btn.top - cr.top, subBottom: sub.bottom - cr.top, h: cr.height}; });
+      return {blur: +((b.currentSrc.match(/[?&]blur=(\d+)/) || [])[1] || 0), cssBlur: /blur/.test(f), btnTop: btn.top - cr.top, subBottom: sub.bottom - cr.top, h: cr.height}; });
     if (bl) {
-      qa.check(dev + ': під кнопками — сильне розмиття фото', bl.blur >= 20, JSON.stringify(bl));
-      qa.check(dev + ': розмиття починається під текстом, а не на ньому', bl.h - 92 >= bl.subBottom - 2 && bl.h - 76 <= bl.btnTop, JSON.stringify(bl));
+      qa.check(dev + ': під кнопками — сильне розмиття фото, готове з сервера (телефон не розмиває під час свайпу)', bl.blur >= 50 && !bl.cssBlur, JSON.stringify(bl));
+      qa.check(dev + ': розмиття починається під текстом, а не на ньому', bl.h - 96 >= bl.subBottom - 2 && bl.h - 68 <= bl.btnTop, JSON.stringify(bl));
     }
     await p.context().close();
   }

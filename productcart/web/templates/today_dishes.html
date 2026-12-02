@@ -15,7 +15,7 @@
 {% macro card(o, i) %}{% set d = o.dish %}{% set got = o.have|length %}
   <article class="td-dish sw-card{% if d.id not in photos %} nophoto{% endif %}" data-dish="{{ d.id }}" data-sim="{{ sim.get(d.id, [])|join(',') }}" data-href="/today/dish/{{ d.id }}?{{ qs }}&amp;meal={{ meal }}" style="--c:var(--{{ PAL[i % 6] }})"{% if i > 1 %} hidden{% endif %}>
     <div class="td-ph">
-      {% if d.id in photos %}<img src="{{ photos[d.id]|ph(700, 933) }}" srcset="{{ photos[d.id]|phset([(560, 747), (840, 1120), (1080, 1440)]) }}" sizes="(max-width:720px) 92vw, 640px" crossorigin="anonymous" alt="" {% if i > 1 %}loading="lazy"{% else %}fetchpriority="high"{% endif %} decoding="async" draggable="false"><img class="td-blur" src="{{ photos[d.id]|ph(140, 187) }}" crossorigin="anonymous" alt="" aria-hidden="true" {% if i > 1 %}loading="lazy" {% endif %}decoding="async" draggable="false">{% else %}<span class="e" aria-hidden="true">{{ d.emoji }}</span>{% endif %}
+      {% if d.id in photos %}<img src="{{ photos[d.id]|ph(700, 933) }}" srcset="{{ photos[d.id]|phset([(560, 747), (840, 1120), (1080, 1440)]) }}" sizes="(max-width:720px) 92vw, 640px" crossorigin="anonymous" alt="" {% if i > 1 %}loading="lazy"{% else %}fetchpriority="high"{% endif %} decoding="async" draggable="false">{% set u = photos[d.id]|ph(300, 400) %}{% if 'images.unsplash.com' in u %}<img class="td-blur" src="{{ u }}&amp;blur=70" data-glow="{{ photos[d.id]|ph(150, 200) }}&amp;blur=300" crossorigin="anonymous" alt="" aria-hidden="true" {% if i > 1 %}loading="lazy" {% endif %}decoding="async" draggable="false">{% endif %}{% else %}<span class="e" aria-hidden="true">{{ d.emoji }}</span>{% endif %}
     </div>
     <span class="sw-band" aria-hidden="true"></span>
     {{ rp.share_btn(d.recipe, "on-card") }}
@@ -45,9 +45,9 @@
     glow(cs[0]);
   }
   function glow(c) {             // сяйво під карткою — розмита копія її фото (як у макеті)
-    var g = deck.querySelector('.dk-glow'), im = c && c.querySelector('.td-ph img'); if (!g) return;
+    var g = deck.querySelector('.dk-glow'), im = c && c.querySelector('.td-blur'); if (!g) return;   // уже розмита сервером копія — телефон не розмиває сам
     if (!im) { g.hidden = true; return; }
-    var src = im.currentSrc || im.src; g.hidden = false;
+    var src = im.dataset.glow; g.hidden = false;
     if (g.getAttribute('src') !== src) { g.classList.remove('on'); g.onload = function () { g.classList.add('on'); }; g.src = src; }
   }
   function snooze(id, undo) {   // 🥲 — не назавжди: цю й схожі страви ховаємо на якийсь час

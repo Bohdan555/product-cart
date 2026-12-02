@@ -2975,7 +2975,7 @@ html.ts-big .hx-line{width:150px;height:105px}
 @container (max-height:300px){#swDeck.dk26 .td-sub{margin-bottom:76px}}
 /* сяйво: та сама світлина, сильно розмита, під карткою (замість кольорової тіні) */
 #swDeck .dk-glow{position:absolute;top:-50px;bottom:-50px;left:-32px;right:-32px;width:auto;height:auto;margin:0;max-width:none;
-  object-fit:cover;border-radius:99px;filter:blur(40px);opacity:0;z-index:-1;pointer-events:none;transition:opacity .45s ease}
+  object-fit:cover;border-radius:99px;opacity:0;z-index:-1;pointer-events:none;transition:opacity .45s ease;-webkit-mask-image:radial-gradient(closest-side,#000 35%,rgba(0,0,0,.55) 65%,rgba(0,0,0,.15) 85%,transparent);mask-image:radial-gradient(closest-side,#000 35%,rgba(0,0,0,.55) 65%,rgba(0,0,0,.15) 85%,transparent)}
 #swDeck .dk-glow.on{opacity:.45}
 @media (prefers-reduced-motion:reduce){#swDeck .dk-glow{transition:none}}
 @media (prefers-reduced-transparency:reduce){#swDeck .dk-glow{display:none}}
@@ -3001,11 +3001,13 @@ html.ts-big .hx-line{width:150px;height:105px}
 #swDeck.dk26 .sw-card.nophoto>.sw-band{background:rgba(255,255,255,.12)}
 #swDeck.dk26 .sw-card .td-ph::after{background:linear-gradient(180deg,rgba(0,0,0,0) 40%,rgba(0,0,0,.42) 62%,rgba(0,0,0,.55) 80%,rgba(0,0,0,.35))}
 #swDeck.dk26 .td-sub{margin-bottom:96px}
-@container (max-height:300px){#swDeck.dk26 .td-sub{margin-bottom:92px}}
+@container (max-height:300px){#swDeck.dk26 .td-sub{margin-bottom:96px}}
 /* сильне розмиття під кнопками — розмита копія фото, обрізана смугою (backdrop-filter у Chrome/Safari різався заокругленням) */
 #swDeck.dk26 .sw-card>.sw-band{display:none}
-#swDeck .td-ph>img.td-blur{position:absolute;inset:-70px;width:calc(100% + 140px);height:calc(100% + 140px);object-fit:cover;filter:blur(26px) saturate(1.15)!important;
-  clip-path:inset(calc(100% - 162px) 68px 66px 68px);-webkit-mask-image:linear-gradient(180deg,transparent calc(100% - 162px),#000 calc(100% - 146px));mask-image:linear-gradient(180deg,transparent calc(100% - 162px),#000 calc(100% - 146px));
-  z-index:1;pointer-events:none;border-radius:0}
+#swDeck .td-ph>img.td-blur{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:none!important;border-radius:inherit!important;z-index:1;pointer-events:none;
+  -webkit-mask-image:linear-gradient(180deg,transparent calc(100% - 96px),#000 calc(100% - 68px));mask-image:linear-gradient(180deg,transparent calc(100% - 96px),#000 calc(100% - 68px))}
 #swDeck .td-ph::after{z-index:2}
 @media (prefers-reduced-transparency:reduce){#swDeck .td-ph>img.td-blur{display:none}}
+/* кнопки лежать на вже розмитому фото — своє «скло» (backdrop-filter) не потрібне: свайп легший для телефона */
+.sw-cap.round .sw-seg,.sw-cap.round .sw-seg.mid{-webkit-backdrop-filter:none;backdrop-filter:none;background:color-mix(in srgb, #fff calc(var(--p) * 100%), rgba(255,255,255,.14))}
+.sw-cap.round.light .sw-seg{background:color-mix(in srgb, #fff calc(var(--p) * 100%), rgba(255,255,255,.6))}
