@@ -75,7 +75,7 @@ enum API {
         c.httpCookieStorage = .shared
         c.httpShouldSetCookies = true
         c.urlCache = .shared
-        c.timeoutIntervalForRequest = 25
+        c.timeoutIntervalForRequest = 60     // перший запит після паузи сервер «прокидається» (ціни «Сільпо»)
         return URLSession(configuration: c)
     }()
 

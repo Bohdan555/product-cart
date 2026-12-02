@@ -16,9 +16,11 @@ struct CardView: View {
                 Remote(url: card.photo, emoji: card.emoji)
                     .frame(width: w, height: h)
                     .clipped()
-                if let blur = card.photoBlur {
-                    Remote(url: blur, emoji: nil)
+                if card.photoBlur != nil || card.photo != nil {
+                    // готова розмита копія з сервера; для фото з самого сайту — розмиваємо тут (лише смужка під кнопками)
+                    Remote(url: card.photoBlur ?? card.photo, emoji: nil)
                         .frame(width: w, height: h)
+                        .blur(radius: card.photoBlur == nil ? 24 : 0, opaque: true)
                         .clipped()
                         .mask(
                             LinearGradient(stops: [

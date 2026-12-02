@@ -14,7 +14,7 @@ struct KoshykApp: App {
 
 /// Нативне нижнє меню: Рецепти · Готуємо · Профіль. Ще не переписані екрани — сайт усередині (WebScreen).
 struct RootView: View {
-    @State private var tab = UserDefaults.standard.object(forKey: "tab") as? Int ?? 1   // `-tab 0` — для знімків
+    @State private var tab = Int(UserDefaults.standard.string(forKey: "tab") ?? "") ?? 1   // `-tab 0` — для знімків
 
     var body: some View {
         TabView(selection: $tab) {

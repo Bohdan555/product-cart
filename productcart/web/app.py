@@ -2237,7 +2237,7 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
         def item(r):
             raw = photos.get(r.id)
             return {"id": r.id, "title": r.title, "emoji": r.emoji, "minutes": r.minutes,
-                    "photo": ph_size(raw, 456, 608) if raw else None, "liked": r.id in c["likes"],
+                    "photo": absu(ph_size(raw, 456, 608)) if raw else None, "liked": r.id in c["likes"],
                     "share_url": f"{base_url}/cook/{r.id}?s=share" if r.id in menu.RECIPE_BY_ID else None}
         return JSONResponse({
             "csrf": u["csrf"] if u else "", "guest": not u, "q": c["q"], "f": c["f"], "ftitle": c["ftitle"],
@@ -2669,6 +2669,10 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
                       shared=bool(stores and stores[0].get("shared")), photos=menu_photos())
 
     # ---------- API для застосунку iOS (SwiftUI): ті самі дані, що й сторінки, але JSON ----------
+    def absu(url: str | None) -> str | None:
+        """Застосунку — повна адреса фото (частина фото лежить на самому сайті: /static/dishes/…)."""
+        return f"{base_url}{url}" if url and url.startswith("/") else url
+
     @app.get("/api/v1/deck")
     async def api_deck(request: Request):
         """Колода «Що приготувати» для нативного застосунку: ті самі параметри й підбір, що й /today/dishes.
@@ -2691,7 +2695,7 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
             blur = (ph_size(raw, 300, 400) + "&blur=70") if raw and "images.unsplash.com" in raw else None
             glow = (ph_size(raw, 150, 200) + "&blur=300") if raw and "images.unsplash.com" in raw else None
             return {"id": d.id, "title": d.title, "emoji": d.emoji, "minutes": d.minutes,
-                    "photo": ph, "photo_blur": blur, "photo_glow": glow,
+                    "photo": absu(ph), "photo_blur": blur, "photo_glow": glow,
                     "buy_count": len(o.lines), "buy_cost": round(o.buy_cost), "buy_text": uah(round(o.buy_cost)),
                     "have_count": len(o.have), "hint": menu.cook_hint(d.recipe, p.kitchen) or None,
                     "href": f"/today/dish/{d.id}?{qs}&meal={meal}", "share_url": f"{base_url}/cook/{d.id}?s=share",
@@ -2753,7 +2757,7 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
         public = rid in menu.RECIPE_BY_ID
         return JSONResponse({
             "id": r.id, "title": r.title, "emoji": r.emoji, "minutes": r.minutes, "kcal": menu.kcal_per_portion(r) or None,
-            "people": people, "photo": ph_size(raw, 540, 720) if raw else None,
+            "people": people, "photo": absu(ph_size(raw, 540, 720)) if raw else None,
             "ingredients": [{"key": k, "name": menu.INGREDIENTS[k][0], "qty": menu.fmt_qty(q, menu.INGREDIENTS[k][1]),
                              "emoji": name_visual(menu.INGREDIENTS[k][0])["emoji"]} for k, q in d.ingredients.items()],
             "extras": list(r.extras), "steps": list(r.steps),

@@ -28,7 +28,8 @@ final class DeckModel {
         var q = query
         if !meal.isEmpty { q.append(URLQueryItem(name: "meal", value: meal)) }
         do {
-            let d = try await API.deck(query: q)
+            let d: DeckResponse
+            do { d = try await API.deck(query: q) } catch { d = try await API.deck(query: q) }   // одна повторна спроба
             cards = d.cards
             meals = d.meals
             meal = d.meal

@@ -1509,6 +1509,7 @@ def test_api_deck_for_ios_app(client):
     assert {"id", "title", "emoji", "minutes", "photo", "buy_count", "buy_text", "href", "share_url", "similar"} <= set(c0)
     assert c0["title"] in page and f'data-dish="{c0["id"]}"' in page              # ті самі страви, що й на сайті
     assert c0["href"].startswith(f"/today/dish/{c0['id']}?") and c0["share_url"].endswith(f"/cook/{c0['id']}?s=share")
+    assert all(c["photo"] is None or c["photo"].startswith("http") for c in d["cards"])
     token = register(client)
     d2 = client.get("/api/v1/deck", params=q).json()
     assert d2["guest"] is False and d2["csrf"] == token
@@ -1522,6 +1523,7 @@ def test_api_recipe_for_ios_app(client):
     d = client.get("/api/v1/recipe/borscht").json()
     assert d["title"] == "Борщ зі свининою" and d["steps"] and d["ingredients"] and d["minutes"] > 0
     assert d["share_url"].endswith("/cook/borscht?s=share") and d["rating"]["count"] == 0 and d["liked"] is False
+    assert d["photo"] is None or d["photo"].startswith("http")                 # застосунку — лише повні адреси фото
     q2 = {i["key"]: i["qty"] for i in client.get("/api/v1/recipe/borscht", params={"n": 2}).json()["ingredients"]}
     q4 = {i["key"]: i["qty"] for i in client.get("/api/v1/recipe/borscht", params={"n": 4}).json()["ingredients"]}
     assert q2 != q4                                                          # кількості — на скільки людей
