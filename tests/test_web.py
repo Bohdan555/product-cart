@@ -1573,3 +1573,4 @@ def test_parse_phrase_matches_browser():
     assert menu.parse_phrase("квасоля консервована і помідори") == (["beans", "tomato"], [])
     assert menu.parse_phrase("ще трохи бекону та сиру твердого")[0] == ["ham", "cheese"]
     assert menu.parse_phrase("") == ([], [])
+    assert menu.parse_phrase("курячі стегна та часник")[0] == ["chicken_thigh", "garlic"]     # не «філе + стегна»
