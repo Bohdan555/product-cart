@@ -1595,3 +1595,16 @@ def test_api_week_for_ios_app(client):
     first = d["days"][0]["id"]
     client.post("/menu/swap", data={"i": "0"})                                        # «Не хочу» з застосунку (гість — без csrf)
     assert client.get("/api/v1/week").json()["days"][0]["id"] != first
+
+
+def test_api_me_for_ios_app(client):
+    """Профіль для застосунку; зміни — тим самим POST /profile, що й шторки сайту."""
+    g = client.get("/api/v1/me").json()
+    assert g["guest"] is True and g["email"] is None and {d["key"] for d in g["diet_options"]} >= {"vegan", "no_pork"}
+    token = register(client)
+    me = client.get("/api/v1/me").json()
+    assert me["guest"] is False and me["csrf"] == token and "@" in me["email"] and me["silpo"]["linked"] is False
+    client.post("/profile", data={"csrf": token, "household": "4"})
+    client.post("/profile", data={"csrf": token, "_f": "kitchen", "kitchen": ["oven", "stove"]})
+    me = client.get("/api/v1/me").json()
+    assert me["household"] == 4 and set(me["kitchen"]) == {"oven", "stove"}

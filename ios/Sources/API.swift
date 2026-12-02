@@ -133,6 +133,26 @@ enum API {
             .joined(separator: "&").data(using: .utf8)
     }
 
+    /// Форма з повторюваними полями (kitchen=oven&kitchen=stove) — як чекбокси на сайті.
+    @discardableResult
+    static func postPairs(_ path: String, _ form: [String: String], list: [(String, String)]) async -> Bool {
+        await Cookies.pull()
+        var req = URLRequest(url: Config.url(path))
+        req.httpMethod = "POST"
+        req.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
+        let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-._~"))
+        let pairs = form.map { ($0.key, $0.value) } + list
+        req.httpBody = pairs.map { "\($0.0)=\($0.1.addingPercentEncoding(withAllowedCharacters: allowed) ?? "")" }
+            .joined(separator: "&").data(using: .utf8)
+        do {
+            let (_, resp) = try await session.data(for: req)
+            await Cookies.push()
+            return ((resp as? HTTPURLResponse)?.statusCode ?? 500) < 400
+        } catch {
+            return false
+        }
+    }
+
     /// Ті самі дії, що й на сайті (форма + csrf із відповіді колоди). Помилки не зупиняють людину — лише в журнал.
     @discardableResult
     static func post(_ path: String, _ form: [String: String]) async -> Bool {

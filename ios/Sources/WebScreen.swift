@@ -23,6 +23,7 @@ private let bridgeJS = #"""
 @MainActor
 final class WebBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate, WKUIDelegate {
     var onRoute: (Route) -> Void = { _ in }
+    var authObserver: NSObjectProtocol?
 
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
         guard let body = message.body as? [String: Any], let kind = body["kind"] as? String else { return }
@@ -95,6 +96,9 @@ struct WebScreen: UIViewRepresentable {
         refresh.addAction(UIAction { [weak web] _ in web?.reload(); refresh.endRefreshing() }, for: .valueChanged)
         web.scrollView.refreshControl = refresh
         context.coordinator.onRoute = onRoute
+        context.coordinator.authObserver = NotificationCenter.default.addObserver(forName: .koshykAuth, object: nil, queue: .main) { [weak web] _ in
+            MainActor.assumeIsolated { web?.reload() }      // увійшли чи вийшли в нативному профілі — сторінка з новими куками
+        }
         web.load(URLRequest(url: url))
         return web
     }

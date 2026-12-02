@@ -2755,6 +2755,27 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
             save_profile(u["id"], p, health)
         return keep_guest(resp, p) if (changed and not u) else resp
 
+    @app.get("/api/v1/me")
+    def api_me(request: Request):
+        """Профіль для застосунку. Зміни — POST /profile лише з потрібними полями (household, max_minutes,
+        kitchen + _f=kitchen, diets + health_consent), як шторки на сайті; вихід — POST /logout."""
+        u = user_of(request)
+        p, consent = load_profile(u["id"]) if u else (guest_profile(request), False)
+        tn = taste_counts(p)
+        chat = tg_chat(u["id"]) if u else None
+        push_n = len(push_subs(u["id"])) if u else 0
+        link = silpo_link(u["id"]) if u else None
+        return JSONResponse({
+            "guest": not u, "email": u["email"] if u else None, "csrf": u["csrf"] if u else "",
+            "household": p.household or 2, "max_minutes": p.max_minutes,
+            "diets": list(p.diets), "consent": bool(consent),
+            "diet_options": [{"key": k, "name": DIET_LABELS.get(k, k)} for k in DIETS],
+            "kitchen": list(p.kitchen), "kitchen_options": [{"key": k, "name": v} for k, v in menu.KITCHEN.items()],
+            "tastes": {"likes": tn[0], "dislikes": tn[1], "seen": bool(p.tastes_seen or p.food_likes or p.food_dislikes)},
+            "mine": len(menu.user_recipes(p)),
+            "silpo": {"linked": bool(link), "store": link["store_title"] if link else None},
+            "notify": " і ".join((["На телефон"] if push_n else []) + (["Telegram"] if chat else [])) or ("Вимкнено" if u else "")})
+
     @app.get("/api/v1/home")
     def api_home(request: Request):
         """Головна застосунку: скільки людей (для «щось новеньке»), куди ведуть перемикачі, чи гість."""

@@ -24,7 +24,7 @@ struct RootView: View {
             Stack(root: .home, start: launchRoute())
                 .tabItem { Label("Готуємо", systemImage: "frying.pan") }
                 .tag(1)
-            Stack(root: .web("/me"))
+            Stack(root: .profile)
                 .tabItem { Label("Профіль", systemImage: "person") }
                 .tag(2)
         }
@@ -74,7 +74,7 @@ enum Route: Hashable {
 
 /// Вкладка: сайт у корені, нативні екрани й інші сторінки — поверх (свайп від краю — назад).
 struct Stack: View {
-    enum Root { case web(String), recipes, home }
+    enum Root { case web(String), recipes, home, profile }
     let root: Root
     var start: Route? = nil
     @State private var routes: [Route] = []
@@ -114,6 +114,8 @@ struct Stack: View {
         case .home:
             HomeView(open: push)
                 .toolbar(.hidden, for: .navigationBar)
+        case .profile:
+            ProfileView(open: push)
         }
     }
 
