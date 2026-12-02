@@ -2225,6 +2225,29 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
     def recipes_page(request: Request, q: str = "", f: str = ""):
         """Рецепти (дизайн «КОШИК»): улюблені, «на черзі» (меню тижня по днях) і добірки рядками з «капсульними» фото;
         пошук і фільтри — сітка. Закладка = «смачно» (dish_likes, /menu/like)."""
+        u, ctx = recipes_ctx(request, q, f)
+        return render(request, "recipes.html", u, **ctx)
+
+    @app.get("/api/v1/recipes")
+    def api_recipes(request: Request, q: str = "", f: str = ""):
+        """«Рецепти» для застосунку: ті самі улюблені, «на черзі», добірки й пошук, що й на сайті."""
+        u, c = recipes_ctx(request, q, f)
+        photos = c["photos"]
+
+        def item(r):
+            raw = photos.get(r.id)
+            return {"id": r.id, "title": r.title, "emoji": r.emoji, "minutes": r.minutes,
+                    "photo": ph_size(raw, 456, 608) if raw else None, "liked": r.id in c["likes"],
+                    "share_url": f"{base_url}/cook/{r.id}?s=share" if r.id in menu.RECIPE_BY_ID else None}
+        return JSONResponse({
+            "csrf": u["csrf"] if u else "", "guest": not u, "q": c["q"], "f": c["f"], "ftitle": c["ftitle"],
+            "liked": [item(r) for r in c["liked"]],
+            "queue": [{"label": lab, **item(r)} for lab, r in c["queue"]],
+            "rows": [{"title": t, "f": k, "items": [item(r) for r in rs]} for t, k, rs in c["rows"]],
+            "mine": [item(r) for r in c["mine"]],
+            "results": [item(r) for r in c["results"]] if c["results"] is not None else None})
+
+    def recipes_ctx(request: Request, q: str = "", f: str = ""):
         u = user_of(request)
         p = load_profile(u["id"])[0] if u else guest_profile(request)
         photos = menu_photos()
@@ -2256,10 +2279,10 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
                 ("Сніданки", "breakfast", top([r for r in ok if "breakfast" in r.meals])),
                 ("Обід і вечеря", "dinner", top([r for r in ok if "dinner" in r.meals])),
                 ("Салати", "salad", top([r for r in ok if "salad" in r.meals]))]
-        return render(request, "recipes.html", u, p=p, photos=photos, liked=liked, queue=queue, rows=rows, mine=mine,
-                      results=results, q=q, f=f, likes=set(p.dish_likes),
-                      ftitle={"fast": "Швидко — до 20 хв", "breakfast": "Сніданки", "dinner": "Обід і вечеря", "salad": "Салати",
-                              "fav": "Улюблені", "mine": "Мої рецепти"}.get(f, "Усі рецепти"))
+        return u, dict(p=p, photos=photos, liked=liked, queue=queue, rows=rows, mine=mine,
+                       results=results, q=q, f=f, likes=set(p.dish_likes),
+                       ftitle={"fast": "Швидко — до 20 хв", "breakfast": "Сніданки", "dinner": "Обід і вечеря", "salad": "Салати",
+                               "fav": "Улюблені", "mine": "Мої рецепти"}.get(f, "Усі рецепти"))
 
     @app.get("/tts")
     def tts_audio(rid: str = "", t: str = "", v: str = "", m: str = "", a: str = ""):

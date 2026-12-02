@@ -1533,3 +1533,19 @@ def test_api_recipe_for_ios_app(client):
     assert client.get("/api/v1/recipe/borscht").json()["liked"] is True
     client.post("/recipe/rate", data={"csrf": token, "id": "borscht", "stars": "5"})
     assert client.get("/api/v1/recipe/borscht").json()["rating"] == {"avg": 5.0, "count": 1, "mine": 5}
+
+
+def test_api_recipes_for_ios_app(client):
+    """«Рецепти» для застосунку: ті самі добірки, пошук і улюблені, що й на сайті."""
+    d = client.get("/api/v1/recipes").json()
+    assert [r["f"] for r in d["rows"]] == ["fast", "breakfast", "dinner", "salad"] and all(r["items"] for r in d["rows"])
+    assert d["results"] is None and d["liked"] == []
+    page = client.get("/recipes").text
+    assert d["rows"][0]["items"][0]["title"] in page
+    s = client.get("/api/v1/recipes", params={"q": "борщ"}).json()
+    assert s["results"] and any("Борщ" in r["title"] for r in s["results"])
+    token = register(client)
+    client.post("/menu/like", data={"csrf": token, "id": "borscht"})
+    d = client.get("/api/v1/recipes").json()
+    assert [r["id"] for r in d["liked"]] == ["borscht"] and d["liked"][0]["liked"] is True
+    assert [r["id"] for r in client.get("/api/v1/recipes", params={"f": "fav"}).json()["results"]] == ["borscht"]
