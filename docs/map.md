@@ -64,5 +64,8 @@
 | Фото під екран і кеш | фільтри `ph`/`phset` (`app.py`), кеш `img-v1` у `static/sw.js` |
 | Колір страви | `window.dishTint` у `base.html` (`--dc`, `--dg`) |
 | Підбір страв (смак) | `menu.Taste` — одна логіка для колоди/тижня (`_Ctx.taste`), головної (`home_pick`) і «Рецептів» (`recipes_page.top`); жорсткі правила — `menu.allowed`; сигнали в `Profile`: `dish_likes` (закладка), `dish_ratings` (зірки), `dish_up` (свайп «Готую»/«Смачно»), `food_likes`/`food_dislikes`, `dish_snooze`, `cooking`; тести — `tests/test_personalization.py` |
+| «Поділитися» | кнопки `.rp-share` (екран рецепта) і `share_btn()` (картки) у `_rp.html`; обробник у `base.html`; Open Graph — `{% block og %}` у `base.html`, `rp.og()`; `/recipe/shared` в `app.py` |
+| Аудит рецептів | `tools/recipe_audit.py` (+ тест `test_all_recipes_pass_audit` у `tests/test_menu.py`) |
+| Перевірки за рівнем | `docs/qa.md`, `QA_ONLY` у `tools/qa/run_all.sh` |
 | Оцінка зірками | `/recipe/rate`, `rating_of`/`my_rating` (`app.py`), таблиця `recipe_ratings`; рядок `.rp-score` і шторка `rate_sheet()` у `_rp.html`; логіка зірок у `base.html`; кінець покрокового — `_cookmode.html` |
 | Перевірки | `tools/qa/`: profile, morph, sheets, bigtext, img_skeleton, favorites, rating (лише локально) (+ swipe, journeys …) |
