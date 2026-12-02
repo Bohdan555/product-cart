@@ -4,7 +4,7 @@ import WebKit
 /// Міст між сайтом і застосунком. Сайт уже вміє працювати з нативними «плагінами» (window.Capacitor.Plugins —
 /// так було в оболонці) — підставляємо ті самі імена: Share, Haptics, AppLauncher. Плюс: перехід на колоду
 /// екранів, уже переписаних на SwiftUI (колода, рецепт), перехоплюємо й показуємо нативні.
-private let bridgeJS = """
+private let bridgeJS = #"""
 (function () {
   var h = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.koshyk; if (!h) return;
   function call(kind, o) { h.postMessage({ kind: kind, o: o || {} }); return Promise.resolve({}); }
@@ -18,7 +18,7 @@ private let bridgeJS = """
       if (u.origin === location.origin && NATIVE.test(u.pathname)) { e.preventDefault(); call('route', { url: u.href }); } } catch (x) {}
   });
 })();
-"""
+"""#
 
 @MainActor
 final class WebBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate, WKUIDelegate {

@@ -21,7 +21,7 @@ workflows:
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath build/native CODE_SIGNING_ALLOWED=NO build > xcodebuild.log 2>&1 || true
           grep -E "error:|BUILD (SUCCEEDED|FAILED)" xcodebuild.log | sort -u || true
-          test -d build/native/Build/Products/Debug-iphonesimulator/Koshyk.app
+          grep -q "BUILD SUCCEEDED" xcodebuild.log || { echo "Збірка не вдалась — помилки вище"; exit 1; }
       - name: Запуск на симуляторі iPhone — головна, нативні колода й рецепт, знімки й відео
         script: |
           mkdir -p shots
