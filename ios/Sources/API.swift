@@ -133,6 +133,32 @@ enum API {
             .joined(separator: "&").data(using: .utf8)
     }
 
+    /// Фото → сервер (multipart): розпізнавання холодильника чи чека. Фото сервер не зберігає.
+    static func upload<T: Decodable>(_ path: String, form: [String: String], file: Data, field: String = "photo") async throws -> T {
+        await Cookies.pull()
+        let boundary = "koshyk-\(UUID().uuidString)"
+        var body = Data()
+        for (k, v) in form {
+            body.append("--\(boundary)\r\nContent-Disposition: form-data; name=\"\(k)\"\r\n\r\n\(v)\r\n".data(using: .utf8)!)
+        }
+        body.append("--\(boundary)\r\nContent-Disposition: form-data; name=\"\(field)\"; filename=\"photo.jpg\"\r\nContent-Type: image/jpeg\r\n\r\n".data(using: .utf8)!)
+        body.append(file)
+        body.append("\r\n--\(boundary)--\r\n".data(using: .utf8)!)
+        var req = URLRequest(url: Config.url(path))
+        req.httpMethod = "POST"
+        req.timeoutInterval = 90
+        req.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
+        req.httpBody = body
+        let (data, resp) = try await session.data(for: req)
+        let dec = JSONDecoder()
+        dec.keyDecodingStrategy = .convertFromSnakeCase
+        if let h = resp as? HTTPURLResponse, h.statusCode >= 400 {
+            if let m = try? dec.decode(APIMessage.self, from: data) { throw m }
+            throw APIError.http(h.statusCode)
+        }
+        return try dec.decode(T.self, from: data)
+    }
+
     /// Форма з повторюваними полями (kitchen=oven&kitchen=stove) — як чекбокси на сайті.
     @discardableResult
     static func postPairs(_ path: String, _ form: [String: String], list: [(String, String)]) async -> Bool {

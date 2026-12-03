@@ -120,7 +120,7 @@ struct SilpoView: View {
                 if i.guest {
                     Section {
                         Text("Увійдіть у «Кошик», щоб підключити свій «Сільпо»: ціни вашого магазину й кошик в один дотик.")
-                        Button("Увійти") { open(.web(Config.url("/register"))) }
+                        Button("Увійти") { open(.register) }
                     }
                 } else if !i.linked {
                     Section {

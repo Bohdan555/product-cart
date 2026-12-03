@@ -38,6 +38,7 @@ struct RootView: View {
         if let id = d.string(forKey: "recipe") { return .recipe(id: id, people: nil, buy: nil) }
         if d.bool(forKey: "today") { return .today }
         if d.bool(forKey: "tastes") { return .tastes }
+        if let path = d.string(forKey: "route") { return Route.from(Config.url(path)) }   // `-route /silpo` тощо
         if d.bool(forKey: "week") { return .week(cart: d.bool(forKey: "cart")) }
         return nil
     }
@@ -49,6 +50,9 @@ enum Route: Hashable {
     case tastes
     case silpo
     case dishes
+    case pantry
+    case register
+    case notify
     case week(cart: Bool)
     case deck(URL)
     case recipe(id: String, people: Int?, buy: URL?)
@@ -61,6 +65,9 @@ enum Route: Hashable {
         if url.path == "/today" { return .today }
         if url.path == "/tastes" { return .tastes }
         if url.path == "/dishes" { return .dishes }
+        if url.path == "/register" { return .register }
+        if url.path == "/notify" { return .notify }
+        if url.path == "/pantry" || url.path == "/fridge" { return .pantry }
         if url.path == "/silpo", !(url.query ?? "").contains("error=") { return .silpo }
         if url.path == "/menu" { return .week(cart: false) }
         if url.path == "/buy" { return .week(cart: true) }
@@ -99,6 +106,12 @@ struct Stack: View {
                         SilpoView(open: push)
                     case .dishes:
                         MyDishesView(open: push)
+                    case .pantry:
+                        PantryView(open: push)
+                    case .register:
+                        RegisterView()
+                    case .notify:
+                        NotifyView()
                     case .week(let cart):
                         WeekView(cart: cart, open: push)
                     case .deck(let url):

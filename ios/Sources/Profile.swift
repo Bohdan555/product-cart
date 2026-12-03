@@ -142,7 +142,7 @@ struct ProfileView: View {
                     open(.tastes)
                 }
                 if me.guest {
-                    row("person.2", "Нас", "\(me.household) \(plural(me.household, "людина", "людини", "людей"))") { open(.web(Config.url("/register"))) }
+                    row("person.2", "Нас", "\(me.household) \(plural(me.household, "людина", "людини", "людей"))") { open(.register) }
                 } else {
                     Stepper(value: Binding(get: { me.household }, set: { model.setPeople($0) }), in: 1...12) {
                         Label { HStack { Text("Нас"); Spacer(); Text("\(me.household)").foregroundStyle(.secondary).monospacedDigit() } }
@@ -156,11 +156,11 @@ struct ProfileView: View {
                 }
             }
             Section("Рецепти й покупки") {
-                row("book.closed", "Мої рецепти", me.mine > 0 ? "\(me.mine)" : "") { if me.guest { open(.web(Config.url("/register"))) } else { open(.dishes) } }
+                row("book.closed", "Мої рецепти", me.mine > 0 ? "\(me.mine)" : "") { if me.guest { open(.register) } else { open(.dishes) } }
                 row("storefront", "«Сільпо»", me.silpo.linked ? (me.silpo.store ?? "Підключено") : "Підключити") {
-                    if me.guest { open(.web(Config.url("/register"))) } else { open(.silpo) }
+                    if me.guest { open(.register) } else { open(.silpo) }
                 }
-                row("bell", "Сповіщення", me.notify) { open(.web(Config.url(me.guest ? "/register" : "/notify"))) }
+                row("bell", "Сповіщення", me.notify) { open(me.guest ? .register : .notify) }
             }
             Section {
                 row("lock", "Приватність і дані", "") { open(.web(Config.url("/privacy"))) }
@@ -194,7 +194,7 @@ struct ProfileView: View {
             }
             .buttonStyle(CapsuleStyle())
             .disabled(email.isEmpty || password.isEmpty || model.busy)
-            Button("Створити профіль") { open(.web(Config.url("/register"))) }
+            Button("Створити профіль") { open(.register) }
                 .frame(maxWidth: .infinity)
         }
         .padding(.vertical, 6)
@@ -305,5 +305,62 @@ struct DietsSheet: View {
         }
         .navigationTitle("Обмеження")
         .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+/// Реєстрація: ті самі правила, що й на сайті (POST /register); після — вхід у всіх вкладках.
+struct RegisterView: View {
+    @State private var email = ""
+    @State private var password = ""
+    @State private var agree = false
+    @State private var busy = false
+    @State private var error: String?
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        Form {
+            Section {
+                TextField("Email", text: $email)
+                    .textContentType(.username).keyboardType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled()
+                SecureField("Пароль — щонайменше 8 символів", text: $password).textContentType(.newPassword)
+            }
+            Section {
+                Toggle("Погоджуюсь з умовами й політикою приватності", isOn: $agree)
+                Link("Прочитати умови й політику приватності", destination: Config.url("/privacy")).font(.footnote)
+            }
+            if let error { Section { Text(error).foregroundStyle(.orange) } }
+            Section {
+                Button {
+                    Task { await submit() }
+                } label: {
+                    Group { if busy { ProgressView() } else { Text("Створити профіль").font(.headline) } }
+                        .frame(maxWidth: .infinity, minHeight: 50)
+                }
+                .buttonStyle(CapsuleStyle())
+                .disabled(busy)
+                .listRowBackground(Color.clear)
+            }
+        }
+        .scrollContentBackground(.hidden)
+        .background(Theme.bg.ignoresSafeArea())
+        .navigationTitle("Новий профіль")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func submit() async {
+        let e = email.trimmingCharacters(in: .whitespaces).lowercased()
+        if !e.contains("@") { error = "Вкажіть правильну адресу email."; return }
+        if password.count < 8 { error = "Пароль має бути щонайменше 8 символів."; return }
+        if !agree { error = "Щоб продовжити, погодьтеся з умовами й політикою приватності."; return }
+        busy = true
+        defer { busy = false }
+        let ok = await API.post("/register", ["email": e, "password": password, "agree": "1"])
+        let me: MeResponse? = try? await API.get("/api/v1/me", query: [])
+        if ok, me?.guest == false {
+            NotificationCenter.default.post(name: .koshykAuth, object: nil)
+            dismiss()
+        } else {
+            error = "Не вдалося створити профіль. Можливо, цей email уже зареєстровано — тоді увійдіть."
+        }
     }
 }

@@ -84,7 +84,7 @@ struct MyDishesView: View {
             if let d = model.data {
                 if d.guest {
                     Text("Увійдіть, щоб зберігати свої рецепти.")
-                    Button("Увійти") { open(.web(Config.url("/register"))) }
+                    Button("Увійти") { open(.register) }
                 } else {
                     Section {
                         Button { editing = blank(d) } label: { Label("Свій рецепт", systemImage: "plus") }

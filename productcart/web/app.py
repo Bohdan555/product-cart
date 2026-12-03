@@ -3008,6 +3008,21 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
         return render(request, "pantry.html", u, p=p, groups=pantry_groups(p), words=words,
                       cook_url=f"/today/dishes?{today_qs(p.fridge, 60, p.household or 2)}" if p.fridge else None)
 
+    @app.get("/api/v1/pantry")
+    def api_pantry(request: Request):
+        """«Що є вдома» для застосунку: продукти за терміном («використати скоро», «цього тижня», «довго») та «інше».
+        Дії — наявні JSON POST: /pantry/add (key…, other…), /pantry/remove, /fridge/expiry (key, date), /fridge/scan (фото)."""
+        u = user_of(request)
+        if u is None:
+            return JSONResponse({"guest": True, "groups": [], "other": []})
+        p, health = load_profile(u["id"])
+        if prune_fridge(p):
+            save_profile(u["id"], p, health)
+        return JSONResponse({"guest": False, "csrf": u["csrf"],
+                             "groups": [{"id": gid, "title": t, "items": items} for gid, t, items in pantry_groups(p)],
+                             "other": list(p.fridge_other),
+                             "cook": f"/today/dishes?{today_qs(p.fridge, 60, p.household or 2)}" if p.fridge else None})
+
     @app.post("/pantry/add")
     async def pantry_add(request: Request):
         """Додати продукти (з поля, голосу чи фото): ключі з довідника й решту — «інше»."""
@@ -3403,6 +3418,20 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
                       push_n=len(push_subs(u["id"])),
                       start_url=f"https://t.me/{tg.bot}?start={tgm.link_code(app_secret, u['id'])}",
                       silpo=silpo_link(u["id"]), saved=saved)
+
+    @app.get("/api/v1/notify")
+    def api_notify(request: Request):
+        """Сповіщення для застосунку: Telegram (підключення, акції, меню тижня, термін придатності) і слова, за акціями на які
+        стежимо. Зберегти — POST /notify (ті самі поля: tg_deals, tg_weekly, tg_expiry, watch_default, w+wmin повторювані)."""
+        u, bad = need_user(request)
+        if bad:
+            return JSONResponse({"guest": True}, status_code=200)
+        p, _ = load_profile(u["id"])
+        return JSONResponse({"guest": False, "csrf": u["csrf"], "tg_on": bool(tg.enabled), "linked": bool(tg_chat(u["id"])),
+                             "start_url": f"https://t.me/{tg.bot}?start={tgm.link_code(app_secret, u['id'])}" if tg.enabled else None,
+                             "tg_deals": bool(p.tg_deals), "tg_weekly": bool(p.tg_weekly), "tg_expiry": bool(p.tg_expiry),
+                             "expiry_on": PANTRY_ON, "watch_default": p.watch_default,
+                             "watch": [{"word": w, "min": (p.watch_min or {}).get(w)} for w in p.watch]})
 
     @app.post("/notify")
     async def notify_save(request: Request):

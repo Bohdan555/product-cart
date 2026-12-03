@@ -317,7 +317,7 @@ struct WeekView: View {
 
     private func orderButton(_ d: WeekResponse) -> some View {
         Button {
-            if d.guest { open(.web(Config.url("/register"))) }
+            if d.guest { open(.register) }
             else if !d.canOrder { open(.silpo) }
             else { model.order() }
         } label: {

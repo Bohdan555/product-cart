@@ -1644,3 +1644,27 @@ def test_api_dishes_for_ios_app(client):
     assert client.post("/api/v1/dishes/import", data={"csrf": "bad", "url": "https://x.ua"}).status_code == 401
     client.post("/dishes/delete", data={"csrf": token, "id": mine[0]["id"]})
     assert client.get("/api/v1/dishes").json()["mine"] == []
+
+
+def test_api_pantry_for_ios_app(client):
+    """«Що є вдома» для застосунку: додати / прибрати / термін — ті самі JSON POST, що й на сайті."""
+    assert client.get("/api/v1/pantry").json()["guest"] is True
+    token = register(client)
+    assert client.get("/api/v1/pantry").json()["groups"] == []
+    client.post("/pantry/add", data={"csrf": token, "key": ["eggs", "rice"], "other": ["каперси"]})
+    d = client.get("/api/v1/pantry").json()
+    keys = {i["key"] for g in d["groups"] for i in g["items"]}
+    assert keys == {"eggs", "rice"} and d["other"] == ["каперси"] and d["cook"].startswith("/today/dishes?")
+    client.post("/pantry/remove", data={"csrf": token, "key": "rice"})
+    assert {i["key"] for g in client.get("/api/v1/pantry").json()["groups"] for i in g["items"]} == {"eggs"}
+
+
+def test_api_notify_for_ios_app(client):
+    """Сповіщення для застосунку: збереження — той самий POST /notify."""
+    assert client.get("/api/v1/notify").json()["guest"] is True
+    token = register(client)
+    d = client.get("/api/v1/notify").json()
+    assert d["guest"] is False and d["watch"] == []
+    client.post("/notify", data={"csrf": token, "tg_deals": "1", "watch_default": "20", "w": ["кава", "сир"], "wmin": ["30", ""]})
+    d = client.get("/api/v1/notify").json()
+    assert d["tg_deals"] is True and [w["word"] for w in d["watch"]] == ["кава", "сир"]

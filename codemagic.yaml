@@ -79,6 +79,24 @@ workflows:
           xcrun simctl terminate "$DEV" ua.koshyk.app
           xcrun simctl launch "$DEV" ua.koshyk.app -tab 2; sleep 10
           xcrun simctl io "$DEV" screenshot shots/10-profile-light.png
+          xcrun simctl terminate "$DEV" ua.koshyk.app
+          xcrun simctl launch "$DEV" ua.koshyk.app -route /tastes; sleep 10
+          xcrun simctl io "$DEV" screenshot shots/11-tastes-light.png
+          xcrun simctl terminate "$DEV" ua.koshyk.app
+          xcrun simctl launch "$DEV" ua.koshyk.app -route /silpo; sleep 10
+          xcrun simctl io "$DEV" screenshot shots/12-silpo-light.png
+          xcrun simctl terminate "$DEV" ua.koshyk.app
+          xcrun simctl launch "$DEV" ua.koshyk.app -route /dishes; sleep 10
+          xcrun simctl io "$DEV" screenshot shots/13-dishes-light.png
+          xcrun simctl terminate "$DEV" ua.koshyk.app
+          xcrun simctl launch "$DEV" ua.koshyk.app -route /pantry; sleep 10
+          xcrun simctl io "$DEV" screenshot shots/14-pantry-light.png
+          xcrun simctl terminate "$DEV" ua.koshyk.app
+          xcrun simctl launch "$DEV" ua.koshyk.app -route /notify; sleep 10
+          xcrun simctl io "$DEV" screenshot shots/15-notify-light.png
+          xcrun simctl terminate "$DEV" ua.koshyk.app
+          xcrun simctl launch "$DEV" ua.koshyk.app -route /register; sleep 10
+          xcrun simctl io "$DEV" screenshot shots/16-register-light.png
           kill -INT $REC; sleep 3
           ls -la shots
           test -s shots/2-deck-light.png || { echo "Знімків немає"; exit 1; }
