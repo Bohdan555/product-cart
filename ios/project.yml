@@ -45,3 +45,4 @@ targets:
         NSSpeechRecognitionUsageDescription: Щоб розпізнати продукти й команди, які ви кажете голосом.
         NSCameraUsageDescription: Щоб сфотографувати холодильник чи чек і знайти продукти на фото.
         NSPhotoLibraryUsageDescription: Щоб вибрати фото холодильника, чека чи рецепта.
+        NSLocationWhenInUseUsageDescription: Щоб знайти найближчий магазин «Сільпо». Місце не зберігаємо.

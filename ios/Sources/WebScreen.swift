@@ -12,7 +12,7 @@ private let bridgeJS = #"""
     Share: { share: function (o) { return call('share', o); } },
     Haptics: { impact: function (o) { return call('haptic', o); } },
     AppLauncher: { openUrl: function (o) { return call('open', o); } } } };
-  var NATIVE = /^\/(today$|menu$|buy$|today\/dishes$|cook\/(?!done$)[\w-]+$|today\/dish\/[\w-]+$)/;   // екрани, вже переписані на SwiftUI
+  var NATIVE = /^\/(today$|tastes$|silpo$|menu$|buy$|today\/dishes$|cook\/(?!done$)[\w-]+$|today\/dish\/[\w-]+$)/;   // екрани, вже переписані на SwiftUI
   document.addEventListener('turbo:before-visit', function (e) {
     try { var u = new URL(e.detail.url, location.href);
       if (u.origin === location.origin && NATIVE.test(u.pathname)) { e.preventDefault(); call('route', { url: u.href }); } } catch (x) {}
@@ -24,6 +24,9 @@ private let bridgeJS = #"""
 final class WebBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate, WKUIDelegate {
     var onRoute: (Route) -> Void = { _ in }
     var authObserver: NSObjectProtocol?
+    /// сторінки, на яких вбудоване вікно має закритись (напр. вхід у «Сільпо» завершився й сайт веде на /silpo)
+    var stopAt: [String] = []
+    var onStop: (URL) -> Void = { _ in }
 
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
         guard let body = message.body as? [String: Any], let kind = body["kind"] as? String else { return }
@@ -46,6 +49,7 @@ final class WebBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate, W
         guard let url = navigationAction.request.url, let scheme = url.scheme else { return .allow }
         let main = navigationAction.targetFrame?.isMainFrame ?? true
         if url.host == Config.base.host {
+            if main, stopAt.contains(url.path) { onStop(url); return .cancel }
             if main, let r = Route.from(url) { onRoute(r); return .cancel }
             return .allow
         }
@@ -74,6 +78,8 @@ final class WebBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate, W
 struct WebScreen: UIViewRepresentable {
     let url: URL
     var onRoute: (Route) -> Void = { _ in }
+    var stopAt: [String] = []
+    var onStop: (URL) -> Void = { _ in }
 
     func makeCoordinator() -> WebBridge { WebBridge() }
 
@@ -96,6 +102,8 @@ struct WebScreen: UIViewRepresentable {
         refresh.addAction(UIAction { [weak web] _ in web?.reload(); refresh.endRefreshing() }, for: .valueChanged)
         web.scrollView.refreshControl = refresh
         context.coordinator.onRoute = onRoute
+        context.coordinator.stopAt = stopAt
+        context.coordinator.onStop = onStop
         context.coordinator.authObserver = NotificationCenter.default.addObserver(forName: .koshykAuth, object: nil, queue: .main) { [weak web] _ in
             MainActor.assumeIsolated { web?.reload() }      // увійшли чи вийшли в нативному профілі — сторінка з новими куками
         }
@@ -105,5 +113,7 @@ struct WebScreen: UIViewRepresentable {
 
     func updateUIView(_ web: WKWebView, context: Context) {
         context.coordinator.onRoute = onRoute
+        context.coordinator.stopAt = stopAt
+        context.coordinator.onStop = onStop
     }
 }

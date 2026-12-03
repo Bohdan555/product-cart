@@ -361,6 +361,11 @@ def test_menu_to_silpo_cart(tmp_path):
         c.get("/auth/silpo/callback", params={"code": "good-code", "state": state})
         c.post("/silpo/store", data={"csrf": token, "store_id": "b1", "store_title": "Франка"})
         assert 'action="/menu/silpo-cart"' in c.get("/buy").text
+        api = c.get("/api/v1/silpo").json()                                     # застосунок: стан «Сільпо»
+        assert api["linked"] is True and api["store_id"] == "b1" and api["store_title"] == "Франка" and api["stores"] == []
+        r = c.get("/silpo/connect/app", params={"csrf": token})                 # вхід із застосунку — те саме, що POST
+        assert r.status_code in (302, 303) and "state=" in r.headers["location"]
+        assert c.get("/silpo/connect/app", params={"csrf": "bad"}).status_code == 400
         r = c.post("/menu/silpo-cart", data={"csrf": token, "bought": ""})
         assert "вже 1 товар" in r.text and 'name="confirm"' in r.text   # попередження про наявний кошик
         assert shared.items == {"other": 1}                            # до підтвердження нічого не змінено
@@ -1608,3 +1613,17 @@ def test_api_me_for_ios_app(client):
     client.post("/profile", data={"csrf": token, "_f": "kitchen", "kitchen": ["oven", "stove"]})
     me = client.get("/api/v1/me").json()
     assert me["household"] == 4 and set(me["kitchen"]) == {"oven", "stove"}
+
+
+def test_api_tastes_for_ios_app(client):
+    """Анкета смаків для застосунку: ті самі картки; відповідь — той самий POST /tastes, що й свайп на сайті."""
+    d = client.get("/api/v1/tastes").json()
+    assert len(d["cards"]) >= 10 and all(c["state"] == "" for c in d["cards"])
+    c0, c1 = d["cards"][0]["id"], d["cards"][1]["id"]
+    client.post("/tastes", data={"like": c0})
+    client.post("/tastes", data={"no": c1})
+    d = client.get("/api/v1/tastes").json()
+    st = {c["id"]: c["state"] for c in d["cards"]}
+    assert st[c0] == "like" and st[c1] == "no" and d["likes"] == 1 and d["dislikes"] == 1
+    client.post("/tastes", data={"undo": c1})
+    assert {c["id"]: c["state"] for c in client.get("/api/v1/tastes").json()["cards"]}[c1] == ""

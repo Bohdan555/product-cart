@@ -139,7 +139,7 @@ struct ProfileView: View {
             }
             Section("Харчування") {
                 row("heart", "Смаки", me.tastes.seen ? "Смакує \(me.tastes.likes) · Не їм \(me.tastes.dislikes)" : "Свайпнути продукти") {
-                    open(.web(Config.url("/tastes?next=/me")))
+                    open(.tastes)
                 }
                 if me.guest {
                     row("person.2", "Нас", "\(me.household) \(plural(me.household, "людина", "людини", "людей"))") { open(.web(Config.url("/register"))) }
@@ -158,7 +158,7 @@ struct ProfileView: View {
             Section("Рецепти й покупки") {
                 row("book.closed", "Мої рецепти", me.mine > 0 ? "\(me.mine)" : "") { open(.web(Config.url(me.guest ? "/register" : "/dishes"))) }
                 row("storefront", "«Сільпо»", me.silpo.linked ? (me.silpo.store ?? "Підключено") : "Підключити") {
-                    open(.web(Config.url(me.guest ? "/register" : "/silpo")))
+                    if me.guest { open(.web(Config.url("/register"))) } else { open(.silpo) }
                 }
                 row("bell", "Сповіщення", me.notify) { open(.web(Config.url(me.guest ? "/register" : "/notify"))) }
             }

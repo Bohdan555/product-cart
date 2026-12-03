@@ -1047,6 +1047,41 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
         return remember_origin(request, render(request, "silpo.html", u, link=link, stores=stores, city=city or (p.city or ""), q=q, error=err,
                       near_mode=near_mode, ip_city=ip_city))
 
+    @app.get("/api/v1/silpo")
+    async def api_silpo(request: Request, city: str = "", q: str = "", lat: float | None = None, lon: float | None = None):
+        """«Сільпо» для застосунку: чи підключено, обраний магазин і пошук магазинів (найближчі за lat/lon або за містом
+        чи адресою). Дії — наявні POST /silpo/store, /silpo/disconnect; вхід — GET /silpo/connect/app у вбудованому вікні."""
+        u = user_of(request)
+        if not u:
+            return JSONResponse({"guest": True, "linked": False, "stores": []})
+        link = silpo_link(u["id"])
+        stores, err = [], None
+        if link and ((lat is not None and lon is not None) or city or q):
+            tokens = silpo_tokens(u["id"])
+            if not tokens:
+                err = "Вхід у «Сільпо» застарів. Підключіть ще раз."
+            else:
+                try:
+                    async with lazy_silpo(tokens["access_token"]) as get_call:
+                        if lat is not None and lon is not None:
+                            stores = silpo.nearest(await silpo_branches(get_call), lat, lon, n=8)
+                        else:
+                            stores = (await silpo.list_branches(await get_call(), city or None, q or None))[:40]
+                except Exception as e:
+                    err = f"«Сільпо» не відповіло: {str(e)[:120]}"
+                if not stores and not err:
+                    err = "Магазинів не знайдено. Перевірте місто або частину адреси."
+        return JSONResponse({"guest": False, "csrf": u["csrf"], "linked": bool(link),
+                             "store_id": link["store_id"] if link else None, "store_title": link["store_title"] if link else None,
+                             "stores": [{"id": str(b["id"]), "title": b.get("title") or "", "address": b.get("address") or "",
+                                         "km": round(b["km"], 1) if isinstance(b.get("km"), (int, float)) else None} for b in stores],
+                             "error": err})
+
+    @app.get("/silpo/connect/app")
+    def silpo_connect_app(request: Request, csrf: str = ""):
+        """Вхід у «Сільпо» з застосунку: те саме, що POST /silpo/connect (у вбудованому вікні застосунку з тими ж куками)."""
+        return silpo_connect(request, csrf)
+
     @app.post("/silpo/connect")
     def silpo_connect(request: Request, csrf: str = Form("")):
         u, bad = need_user(request, csrf)
@@ -2775,6 +2810,22 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
             "mine": len(menu.user_recipes(p)),
             "silpo": {"linked": bool(link), "store": link["store_title"] if link else None},
             "notify": " і ".join((["На телефон"] if push_n else []) + (["Telegram"] if chat else [])) or ("Вимкнено" if u else "")})
+
+    @app.get("/api/v1/tastes")
+    def api_tastes(request: Request):
+        """Анкета смаків для застосунку: картки продуктів і що людина вже відповіла. Відповіді — POST /tastes
+        (like=<id>, no=<id>, skip=<id>, undo=<id>), як свайпи на сайті."""
+        u = user_of(request)
+        p = load_profile(u["id"])[0] if u else guest_profile(request)
+        photos = menu_photos()
+        tn = taste_counts(p)
+        return JSONResponse({
+            "csrf": u["csrf"] if u else "", "guest": not u, "likes": tn[0], "dislikes": tn[1],
+            "cards": [{"id": cid, "title": t, "emoji": e,
+                       "photo": absu(ph_size(photos[tastes.photo_key(cid)], 560, 747)) if photos.get(tastes.photo_key(cid)) else None,
+                       "state": ("like" if set(keys) & set(p.food_likes) else "no" if set(keys) & set(p.food_dislikes) else
+                                 "skip" if cid in p.tastes_seen else "")}
+                      for cid, t, e, keys, _ in tastes.CARDS]})
 
     @app.get("/api/v1/home")
     def api_home(request: Request):
