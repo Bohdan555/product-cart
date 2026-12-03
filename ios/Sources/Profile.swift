@@ -156,7 +156,7 @@ struct ProfileView: View {
                 }
             }
             Section("Рецепти й покупки") {
-                row("book.closed", "Мої рецепти", me.mine > 0 ? "\(me.mine)" : "") { open(.web(Config.url(me.guest ? "/register" : "/dishes"))) }
+                row("book.closed", "Мої рецепти", me.mine > 0 ? "\(me.mine)" : "") { if me.guest { open(.web(Config.url("/register"))) } else { open(.dishes) } }
                 row("storefront", "«Сільпо»", me.silpo.linked ? (me.silpo.store ?? "Підключено") : "Підключити") {
                     if me.guest { open(.web(Config.url("/register"))) } else { open(.silpo) }
                 }

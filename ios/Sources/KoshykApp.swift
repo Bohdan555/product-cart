@@ -48,6 +48,7 @@ enum Route: Hashable {
     case today
     case tastes
     case silpo
+    case dishes
     case week(cart: Bool)
     case deck(URL)
     case recipe(id: String, people: Int?, buy: URL?)
@@ -59,6 +60,7 @@ enum Route: Hashable {
         let n = URLComponents(url: url, resolvingAgainstBaseURL: true)?.queryItems?.first(where: { $0.name == "n" })?.value.flatMap(Int.init)
         if url.path == "/today" { return .today }
         if url.path == "/tastes" { return .tastes }
+        if url.path == "/dishes" { return .dishes }
         if url.path == "/silpo", !(url.query ?? "").contains("error=") { return .silpo }
         if url.path == "/menu" { return .week(cart: false) }
         if url.path == "/buy" { return .week(cart: true) }
@@ -95,6 +97,8 @@ struct Stack: View {
                         TastesView()
                     case .silpo:
                         SilpoView(open: push)
+                    case .dishes:
+                        MyDishesView(open: push)
                     case .week(let cart):
                         WeekView(cart: cart, open: push)
                     case .deck(let url):

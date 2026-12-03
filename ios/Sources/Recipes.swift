@@ -123,8 +123,8 @@ struct RecipesView: View {
 
     private var actions: some View {
         HStack(spacing: 10) {
-            pill("Свій рецепт", symbol: "plus") { open(.web(Config.url("/dishes#dform"))) }
-            pill("З інтернету", symbol: "link") { open(.web(Config.url("/dishes#imp"))) }
+            pill("Свій рецепт", symbol: "plus") { open(.dishes) }
+            pill("З інтернету", symbol: "link") { open(.dishes) }
         }
     }
 

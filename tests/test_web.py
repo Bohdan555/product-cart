@@ -1627,3 +1627,20 @@ def test_api_tastes_for_ios_app(client):
     assert st[c0] == "like" and st[c1] == "no" and d["likes"] == 1 and d["dislikes"] == 1
     client.post("/tastes", data={"undo": c1})
     assert {c["id"]: c["state"] for c in client.get("/api/v1/tastes").json()["cards"]}[c1] == ""
+
+
+def test_api_dishes_for_ios_app(client):
+    """«Мої рецепти» для застосунку: збереження — той самий POST /dishes; кількості — на вказані порції."""
+    assert client.get("/api/v1/dishes").json()["guest"] is True
+    token = register(client)
+    d = client.get("/api/v1/dishes").json()
+    assert d["mine"] == [] and any(c["key"] == "eggs" for c in d["choices"]) and d["emojis"]
+    r = client.post("/dishes", data={"csrf": token, "title": "Мій омлет", "emoji": d["emojis"][0], "minutes": "15",
+                                     "servings": "2", "ing": ["eggs", "milk"], "qty": ["4", "100"], "steps": "Збити\\nСмажити"})
+    assert r.status_code in (200, 303)
+    mine = client.get("/api/v1/dishes").json()["mine"]
+    assert len(mine) == 1 and mine[0]["title"] == "Мій омлет" and mine[0]["servings"] == 2
+    assert {i["key"]: i["qty"] for i in mine[0]["ing"]} == {"eggs": 4.0, "milk": 100.0}     # як ввели — на 2 порції
+    assert client.post("/api/v1/dishes/import", data={"csrf": "bad", "url": "https://x.ua"}).status_code == 401
+    client.post("/dishes/delete", data={"csrf": token, "id": mine[0]["id"]})
+    assert client.get("/api/v1/dishes").json()["mine"] == []

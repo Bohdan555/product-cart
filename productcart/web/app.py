@@ -3245,6 +3245,51 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
             draft["emoji"] = menu.MY_EMOJI[0]
         return render(request, "dishes.html", u, cur=draft, imported=draft["host"], **ctx)
 
+    def dish_json(d: dict) -> dict:
+        """Своя страва для застосунку: кількості — на вказану кількість порцій (як у формі на сайті)."""
+        sv = int(d.get("servings") or 4)
+        unit = {"g": "г", "ml": "мл", "pcs": "шт"}
+        return {"id": d.get("id"), "title": d.get("title") or "", "emoji": d.get("emoji") or "🍲",
+                "minutes": int(d.get("minutes") or 45), "servings": sv,
+                "ing": [{"key": k, "name": menu.INGREDIENTS[k][0], "unit": unit[menu.INGREDIENTS[k][1]],
+                         "qty": round(float(q) * sv / 4, 1)} for k, q in (d.get("ing") or {}).items() if k in menu.INGREDIENTS],
+                "extra": list(d.get("extra") or []), "steps": d.get("steps") or "", "src": d.get("src") or None}
+
+    @app.get("/api/v1/dishes")
+    def api_dishes(request: Request):
+        """«Мої рецепти» для застосунку: свої страви, довідник продуктів і емодзі. Зберегти — POST /dishes (ті самі поля,
+        що й форма: title, emoji, minutes, servings, ing+qty повторювані, extra, steps, src, id), видалити — /dishes/delete."""
+        u = user_of(request)
+        if u is None:
+            return JSONResponse({"guest": True, "mine": [], "choices": [], "emojis": list(menu.MY_EMOJI)})
+        p, _ = load_profile(u["id"])
+        return JSONResponse({"guest": False, "csrf": u["csrf"], "mine": [dish_json(d) for d in p.my_dishes if menu.user_recipe(d)],
+                             "in_menu": [x for x in p.menu if x.startswith(menu.MY_PREFIX)],
+                             "choices": [{"key": k, "name": n, "unit": un} for k, n, un in ing_choices()],
+                             "emojis": list(menu.MY_EMOJI)})
+
+    @app.post("/api/v1/dishes/import")
+    async def api_dishes_import(request: Request):
+        """Посилання на рецепт → чернетка для перевірки в застосунку (нічого не зберігає)."""
+        form = await request.form()
+        u, bad = need_user(request, str(form.get("csrf", "")))
+        if bad:
+            return JSONResponse({"error": "Увійдіть, щоб імпортувати рецепти"}, status_code=401)
+        url = str(form.get("url", ""))[:500]
+        try:
+            draft = await asyncio.to_thread(recipe_import.import_recipe, url, request.headers.get("x-vercel-oidc-token"))
+        except recipe_import.ImportError_ as e:
+            analytics.track(conn, u["id"], "recipe_import", ok=False, client="ios")
+            return JSONResponse({"error": str(e)}, status_code=422)
+        except Exception as e:
+            log.warning("Рецепт: імпорт не вдався: %s: %s", type(e).__name__, str(e)[:300])
+            analytics.track(conn, u["id"], "recipe_import", ok=False, client="ios")
+            return JSONResponse({"error": "Не вдалося розібрати сторінку. Спробуйте інше посилання або заповніть вручну."}, status_code=502)
+        analytics.track(conn, u["id"], "recipe_import", ok=True, ingredients=len(draft["ing"]), extras=len(draft["extra"]), client="ios")
+        if draft["emoji"] not in menu.MY_EMOJI:
+            draft["emoji"] = menu.MY_EMOJI[0]
+        return JSONResponse({**dish_json(draft), "id": None, "host": draft.get("host")})
+
     @app.post("/dishes/delete")
     async def dishes_delete(request: Request):
         form = await request.form()
