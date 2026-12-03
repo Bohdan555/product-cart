@@ -48,7 +48,7 @@ final class PantryModel {
     var scanned: [ScanItem] = []
 
     func load() async {
-        do { data = try await API.get("/api/v1/pantry", query: []) } catch { error = "Не вдалося завантажити. Перевірте інтернет." }
+        do { data = try await API.get("/api/v1/pantry", query: []) } catch { self.error = "Не вдалося завантажити. Перевірте інтернет." }
     }
 
     func add(text: String) async {

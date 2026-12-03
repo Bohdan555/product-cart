@@ -44,7 +44,7 @@ final class DishesModel {
     var error: String?
 
     func load() async {
-        do { data = try await API.get("/api/v1/dishes", query: []) } catch { error = "Не вдалося завантажити. Перевірте інтернет." }
+        do { data = try await API.get("/api/v1/dishes", query: []) } catch { self.error = "Не вдалося завантажити. Перевірте інтернет." }
     }
 
     func save(_ d: MyDish, toMenu: Bool) async -> Bool {
