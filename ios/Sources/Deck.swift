@@ -80,6 +80,8 @@ struct DeckView: View {
     @State private var drag: CGSize = .zero
     @State private var flying = false
     @State private var decisions = 0
+    /// -1 / 1 — картку відтягли досить далеко, щоб відпустити й зарахувати «не моє» / «готую» (тоді — «клац»)
+    @State private var armed = 0
     @State private var mealPick = ""
 
     init(url: URL, openRecipe: @escaping (URL) -> Void) {
@@ -126,6 +128,9 @@ struct DeckView: View {
         .background(Theme.bg.ignoresSafeArea())
         .navigationBarTitleDisplayMode(.inline)
         .sensoryFeedback(.impact(weight: .light), trigger: decisions)
+        .sensoryFeedback(trigger: armed) { _, now in     // поріг свайпу: «клац» — відпустите й зарахується; назад — тихіше
+            now != 0 ? .impact(weight: .medium, intensity: 0.9) : (flying ? nil : .impact(weight: .light, intensity: 0.4))
+        }
         .task {
             if model.cards.isEmpty { await model.load() }
             mealPick = model.meal
@@ -160,8 +165,12 @@ struct DeckView: View {
         DragGesture(minimumDistance: 8)
             .onChanged { v in
                 drag = CGSize(width: v.translation.width, height: v.translation.height * 0.3)
+                let far = min(110, width * 0.28)
+                let now = v.translation.width > far ? 1 : (v.translation.width < -far ? -1 : 0)
+                if now != armed { armed = now }
             }
             .onEnded { v in
+                armed = 0
                 let far = min(110, width * 0.28)
                 let projected = v.predictedEndTranslation.width
                 if projected < -far || v.translation.width < -far {

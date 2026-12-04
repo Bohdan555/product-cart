@@ -73,6 +73,8 @@ struct TastesView: View {
     @State private var drag: CGSize = .zero
     @State private var flying = false
     @State private var decisions = 0
+    /// поріг свайпу: -1 «не їм», 1 «смакує», 2 «пропустити» — відпустите й зарахується (тоді — «клац»)
+    @State private var armed = 0
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -103,6 +105,9 @@ struct TastesView: View {
         .background(Theme.bg.ignoresSafeArea())
         .navigationBarTitleDisplayMode(.inline)
         .sensoryFeedback(.impact(weight: .light), trigger: decisions)
+        .sensoryFeedback(trigger: armed) { _, now in
+            now != 0 ? .impact(weight: .medium, intensity: 0.9) : (flying ? nil : .impact(weight: .light, intensity: 0.4))
+        }
         .task { if model.total == 0 { await model.load() } }
     }
 
@@ -133,13 +138,20 @@ struct TastesView: View {
                     .zIndex(top ? 1 : 0)
                     .allowsHitTesting(top && !flying)
                     .gesture(DragGesture(minimumDistance: 8)
-                        .onChanged { v in drag = v.translation }
+                        .onChanged { v in
+                            drag = v.translation
+                            let far = min(110, size.width * 0.28), t = v.translation
+                            let now = (t.height < -140 && abs(t.width) < far) ? 2 : (t.width > far ? 1 : (t.width < -far ? -1 : 0))
+                            if now != armed { armed = now }
+                        }
                         .onEnded { v in
+                            armed = 0
                             let far = min(110, size.width * 0.28)
                             let px = v.predictedEndTranslation.width, py = v.predictedEndTranslation.height
-                            if py < -160 && abs(px) < far { fly(c, "skip") }
-                            else if px < -far { fly(c, "no") }
-                            else if px > far { fly(c, "like") }
+                            let tx = v.translation.width, ty = v.translation.height
+                            if (py < -160 || ty < -140) && abs(px) < far { fly(c, "skip") }
+                            else if px < -far || tx < -far { fly(c, "no") }
+                            else if px > far || tx > far { fly(c, "like") }
                             else { withAnimation(.spring(response: 0.42, dampingFraction: 0.72)) { drag = .zero } }
                         })
             }
