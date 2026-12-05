@@ -27,6 +27,7 @@ struct HomeView: View {
 
     var body: some View {
         VStack(spacing: 18) {
+            KoshykHeader(open: open)
             Spacer(minLength: 20)
             Text(part.title)
                 .font(.system(size: 36, weight: .light))

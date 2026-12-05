@@ -85,6 +85,7 @@ struct RecipesView: View {
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 22) {
+                KoshykHeader(open: open)
                 actions
                 if let d = model.data {
                     if let results = d.results {

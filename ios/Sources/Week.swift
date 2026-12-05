@@ -186,6 +186,7 @@ struct WeekView: View {
             }
         }
         .background(Theme.bg.ignoresSafeArea())
+        .onChange(of: model.count) { _, n in if model.data != nil { CartBadge.shared.setList(n) } }   // число на кошику-персонажі
         .navigationTitle("Тиждень")
         .navigationBarTitleDisplayMode(.inline)
         .task {
