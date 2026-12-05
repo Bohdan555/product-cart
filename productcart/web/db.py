@@ -67,6 +67,19 @@ CREATE TABLE IF NOT EXISTS push_subs (
   auth TEXT NOT NULL,
   created_at TEXT NOT NULL
 );
+-- «Увійти з Apple»: постійний ідентифікатор людини від Apple (sub) → наш користувач
+CREATE TABLE IF NOT EXISTS apple_ids (
+  sub TEXT PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at TEXT NOT NULL
+);
+-- Нативні push iPhone (APNs): токен пристрою; sandbox=1 — збірки з Xcode (тестове середовище Apple)
+CREATE TABLE IF NOT EXISTS apns_tokens (
+  token TEXT PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  sandbox INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL
+);
 -- Оцінки рецептів: 1 — подобається, -1 — не подобається. voter = "u:<id>" або "g:<анонімна мітка гостя>"
 CREATE TABLE IF NOT EXISTS recipe_votes (
   voter TEXT NOT NULL,

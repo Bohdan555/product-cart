@@ -18,14 +18,18 @@ struct NotifyInfo: Decodable {
     let expiryOn: Bool?
     var watchDefault: Int?
     var watch: [WatchWord]?
+    let phoneReady: Bool?
+    var phoneOn: Bool?
 }
 
 /// Сповіщення: Telegram (акції, меню тижня, термін придатності) і слова для стеження за акціями.
-/// Зберігається одразу — POST /notify з усіма полями, як форма на сайті. Push на телефон — з наступною версією (APNs).
+/// Зберігається одразу — POST /notify з усіма полями, як форма на сайті. «На телефон» — нативні сповіщення (Push.swift).
 @Observable
 @MainActor
 final class NotifyModel {
     var info: NotifyInfo?
+    /// iPhone не дозволив сповіщення — підказуємо, де ввімкнути
+    var denied = false
 
     func load() async { info = try? await API.get("/api/v1/notify", query: []) }
 
@@ -38,6 +42,23 @@ final class NotifyModel {
         let pairs = (i.watch ?? []).flatMap { [("w", $0.word), ("wmin", $0.min.map(String.init) ?? "")] }
         Task {
             await API.postPairs("/notify", f, list: pairs)
+            await load()
+        }
+    }
+
+    func setPhone(_ on: Bool) {
+        info?.phoneOn = on
+        denied = false
+        Task {
+            if on {
+                if await Push.shared.enable() {
+                    try? await Task.sleep(for: .seconds(2))     // токен від Apple приходить за мить — тоді сервер його знає
+                } else {
+                    denied = true
+                }
+            } else {
+                await Push.shared.disable()
+            }
             await load()
         }
     }
@@ -58,6 +79,16 @@ struct NotifyView: View {
     var body: some View {
         Form {
             if let i = model.info {
+                if i.phoneReady == true {
+                    Section {
+                        Toggle("На телефон", isOn: Binding(get: { i.phoneOn ?? false }, set: { model.setPhone($0) }))
+                        if model.denied, let u = URL(string: UIApplication.openSettingsURLString) {
+                            Link("Дозволити в Параметрах iPhone", destination: u)
+                        }
+                    } footer: {
+                        Text("Знижки на ваші продукти, меню щопонеділка й що скоро зіпсується.")
+                    }
+                }
                 if i.tgOn == true {
                     Section {
                         if i.linked == true {
@@ -91,9 +122,6 @@ struct NotifyView: View {
                     }
                 } header: { Text("Стежити за акціями") } footer: {
                     Text("Повідомимо, коли в «Сільпо» з'явиться знижка на ці продукти.")
-                }
-                Section {
-                    Text("Сповіщення прямо на телефон з'являться в наступній версії застосунку.").foregroundStyle(.secondary)
                 }
             } else {
                 ProgressView()

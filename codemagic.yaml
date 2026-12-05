@@ -202,3 +202,35 @@ workflows:
       app_store_connect:
         auth: integration
         submit_to_testflight: true
+  ios-native-testflight:
+    name: iOS SwiftUI → TestFlight
+    instance_type: mac_mini_m2
+    max_build_duration: 45
+    integrations:
+      app_store_connect: Koshyk ASC
+    environment:
+      ios_signing:
+        distribution_type: app_store         # в App ID мають бути ввімкнені «Sign In with Apple» і «Push Notifications» (docs/ios.md)
+        bundle_identifier: ua.koshyk.app
+      vars:
+        APP_STORE_APPLE_ID: 0                # те саме число, що й вище
+      xcode: latest
+    scripts:
+      - name: Проєкт Xcode з ios/project.yml (XcodeGen)
+        script: |
+          brew install xcodegen >/dev/null
+          cd ios && xcodegen generate
+      - name: Підпис (сертифікат і профіль)
+        script: xcode-project use-profiles
+      - name: Збірка .ipa (номер — наступний після останнього в TestFlight)
+        script: |
+          LATEST=$(app-store-connect get-latest-testflight-build-number "$APP_STORE_APPLE_ID" 2>/dev/null || echo 0)
+          xcode-project build-ipa --project ios/Koshyk.xcodeproj --scheme Koshyk \
+            --archive-xcargs "CURRENT_PROJECT_VERSION=$((LATEST + 1))"
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true

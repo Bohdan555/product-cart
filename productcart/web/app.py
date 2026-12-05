@@ -37,6 +37,9 @@ from starlette.background import BackgroundTask, BackgroundTasks
 
 from . import ai_recipes, analytics, db, fridge, icons, logs, posthog, recipe_import, security, silpo_identity, taste_text, tts, unsplash, webpush
 from .analytics import verify_click
+from . import apns
+from .apns import APNs
+from .apple_auth import AppleAuth, AppleError
 from .google_oauth import GoogleAuth
 from .telegram import Telegram
 from . import telegram as tgm
@@ -116,7 +119,8 @@ def ph_set(url: str, sizes: list) -> str:
 
 def create_app(db_path: str | None = None, app_secret: str | None = None, base_url: str | None = None, push_sender=None,
                gateway: SilpoGateway | None = None, secure_cookies: bool | None = None,
-               google: GoogleAuth | None = None, telegram: Telegram | None = None, vision=None, recipe_ai=None) -> FastAPI:
+               google: GoogleAuth | None = None, telegram: Telegram | None = None, vision=None, recipe_ai=None,
+               apple: AppleAuth | None = None, apns_client: APNs | None = None) -> FastAPI:
     logs.setup()
     app_secret = app_secret or os.environ.get("APP_SECRET", "")
     vercel_url = os.environ.get("VERCEL_PROJECT_PRODUCTION_URL")  # Vercel задає сам, без https://
@@ -130,6 +134,8 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
     tg = telegram or Telegram()
     vapid = webpush.Vapid.from_secret(app_secret, base_url)     # ключ push-сповіщень — з APP_SECRET, без нового секрету
     push_send = push_sender or webpush.send                    # у тестах — підробка
+    apple = apple or AppleAuth()                               # «Увійти з Apple» (застосунок iOS)
+    apns_c = apns_client or APNs()                             # нативні push iPhone; без ключів — вимкнено
     vision = vision or fridge.recognize     # фото холодильника → продукти (у тестах — підробка)
     recipe_ai = recipe_ai or ai_recipes.generate   # нові рецепти від ШІ (у тестах — підробка)
     conn.execute(ai_recipes.TABLE)
@@ -726,6 +732,43 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
         resp.delete_cookie(GOOGLE_COOKIE)
         return resp
 
+    # ---------- «Увійти з Apple» (застосунок iOS) ----------
+    @app.post("/api/v1/auth/apple")
+    async def apple_login(request: Request):
+        """Застосунок надсилає identity token від Apple і «сирий» nonce. Перевіряємо підпис Apple; знайомий sub —
+        вхід, нова людина з підтвердженою адресою, що вже є в нас, — прив'язуємо до неї, інакше — новий акаунт.
+        Відповідь — JSON {ok, new} і кука сесії (як після входу на сайті)."""
+        form = await request.form()
+        try:
+            info = await asyncio.to_thread(apple.verify, str(form.get("identity_token", "")), str(form.get("nonce", "")))
+        except AppleError as e:
+            logs.event(log, "auth.apple_failed", logging.WARNING, reason=str(e)[:120])
+            return JSONResponse({"error": "Apple не підтвердила вхід. Спробуйте ще раз."}, status_code=400)
+        except Exception as e:
+            log.warning("Apple: ключі недоступні: %s", str(e)[:200])
+            return JSONResponse({"error": "Apple не відповіла. Спробуйте ще раз за хвилину."}, status_code=502)
+        now = security.iso(security.now())
+        new = False
+        r = conn.execute("SELECT user_id FROM apple_ids WHERE sub=?", (info["sub"],)).fetchone()
+        uid = r["user_id"] if r else None
+        if uid is None and info["email"] and info["email_verified"]:
+            e = conn.execute("SELECT id FROM users WHERE email=?", (info["email"],)).fetchone()
+            uid = e["id"] if e else None
+        if uid is None:
+            email = info["email"] or f"apple-{hashlib.sha256(info['sub'].encode()).hexdigest()[:16]}@apple.koshyk"
+            uid = new_user(request, email, "apple", "apple")
+            new = True
+        if not r:
+            conn.execute("INSERT INTO apple_ids (sub, user_id, created_at) VALUES (?, ?, ?) ON CONFLICT(sub) DO NOTHING",
+                         (info["sub"], uid, now))
+        if not new:
+            analytics.track(conn, uid, "login", method="apple")
+        token, _ = security.new_session(conn, uid)
+        resp = JSONResponse({"ok": True, "new": new})
+        resp.delete_cookie(GUEST_COOKIE)
+        resp.set_cookie(COOKIE, token, max_age=security.SESSION_DAYS * 86400, httponly=True, samesite="lax", secure=secure)
+        return resp
+
     @app.get("/login", response_class=HTMLResponse)
     def login_form(request: Request):
         return remember_origin(request, render(request, "auth.html", mode="login"))
@@ -753,6 +796,24 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
             return bad
         security.drop_session(conn, u["token"])
         resp = go("/")
+        resp.delete_cookie(COOKIE)
+        resp.delete_cookie(CART_COOKIE)
+        return resp
+
+    @app.post("/account/delete")
+    async def account_delete(request: Request):
+        """Видалити акаунт і всі дані (вимога App Store для застосунків з реєстрацією): профіль, сесії, «Сільпо»,
+        Telegram, push, «Увійти з Apple» — каскадом; журнал подій лишається знеособленим. confirm=1 — обов'язково."""
+        form = await request.form()
+        u, bad = need_user(request, str(form.get("csrf", "")))
+        if bad:
+            return JSONResponse({"error": "Сторінка застаріла. Оновіть її й спробуйте ще раз."}, status_code=400)
+        if form.get("confirm") != "1":
+            return JSONResponse({"error": "Підтвердіть видалення"}, status_code=400)
+        conn.execute("UPDATE events SET user_id=NULL WHERE user_id=?", (u["id"],))
+        conn.execute("DELETE FROM users WHERE id=?", (u["id"],))
+        logs.event(log, "account.deleted", logging.INFO)
+        resp = JSONResponse({"ok": True})
         resp.delete_cookie(COOKIE)
         resp.delete_cookie(CART_COOKIE)
         return resp
@@ -2798,7 +2859,7 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
         p, consent = load_profile(u["id"]) if u else (guest_profile(request), False)
         tn = taste_counts(p)
         chat = tg_chat(u["id"]) if u else None
-        push_n = len(push_subs(u["id"])) if u else 0
+        push_n = (len(push_subs(u["id"])) + len(apns_tokens(u["id"]))) if u else 0
         link = silpo_link(u["id"]) if u else None
         return JSONResponse({
             "guest": not u, "email": u["email"] if u else None, "csrf": u["csrf"] if u else "",
@@ -3374,7 +3435,50 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
                 conn.execute("DELETE FROM push_subs WHERE endpoint=?", (r["endpoint"],))
             except Exception as e:
                 log.warning("Push: не надіслали: %s", str(e)[:200])
+        for r in apns_tokens(user_id) if apns_c.enabled else []:      # застосунок iPhone
+            try:
+                if apns_c.send(r["token"], bool(r["sandbox"]), title, body, url, tag, badge):
+                    ok += 1
+            except apns.Gone:
+                conn.execute("DELETE FROM apns_tokens WHERE token=?", (r["token"],))
+            except Exception as e:
+                log.warning("APNs: не надіслали: %s", str(e)[:200])
         return ok
+
+    def apns_tokens(user_id: int) -> list:
+        return conn.execute("SELECT token, sandbox FROM apns_tokens WHERE user_id=?", (user_id,)).fetchall()
+
+    def has_device_push(user_id: int) -> bool:
+        """Є куди надіслати push: браузер/PWA або застосунок iPhone."""
+        return bool(push_subs(user_id)) or bool(apns_c.enabled and apns_tokens(user_id))
+
+    @app.post("/api/v1/push/apns")
+    async def apns_register(request: Request):
+        """Застосунок iPhone: токен пристрою для сповіщень (після дозволу людини). remove=1 — вимкнути на цьому телефоні."""
+        form = await request.form()
+        u, bad = need_user(request, str(form.get("csrf", "")))
+        if bad:
+            return JSONResponse({"error": "Увійдіть, щоб отримувати сповіщення"}, status_code=401)
+        token = str(form.get("token", "")).strip().lower()
+        if not apns.valid_token(token):
+            return JSONResponse({"error": "неправильний токен"}, status_code=400)
+        if form.get("remove") == "1":
+            conn.execute("DELETE FROM apns_tokens WHERE token=? AND user_id=?", (token, u["id"]))
+            return {"ok": True, "on": False}
+        known = conn.execute("SELECT user_id FROM apns_tokens WHERE token=?", (token,)).fetchone()
+        conn.execute("""INSERT INTO apns_tokens (token, user_id, sandbox, created_at) VALUES (?, ?, ?, ?)
+                        ON CONFLICT(token) DO UPDATE SET user_id=excluded.user_id, sandbox=excluded.sandbox""",
+                     (token, u["id"], 1 if form.get("sandbox") == "1" else 0, security.iso(security.now())))
+        if known and known["user_id"] == u["id"]:
+            return {"ok": True, "on": True, "sent": 0}       # той самий телефон знову надіслав токен — без «привіт»
+        p, health = load_profile(u["id"])
+        if not (p.tg_deals or p.tg_weekly):          # щойно ввімкнули — нехай сповіщення одразу щось означають
+            p.tg_deals = p.tg_weekly = True
+            save_profile(u["id"], p, health)
+        analytics.track(conn, u["id"], "push_subscribed", host="apns", app=True)
+        sent = await asyncio.to_thread(push_user, u["id"], "Сповіщення ввімкнено ✓",
+                                       "Повідомимо про знижки на ваші товари й нове меню щопонеділка.", "/notify", "hello")
+        return {"ok": True, "on": True, "sent": sent, "enabled": apns_c.enabled}
 
     @app.get("/push/key")
     def push_key():
@@ -3466,6 +3570,7 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
                              "start_url": f"https://t.me/{tg.bot}?start={tgm.link_code(app_secret, u['id'])}" if tg.enabled else None,
                              "tg_deals": bool(p.tg_deals), "tg_weekly": bool(p.tg_weekly), "tg_expiry": bool(p.tg_expiry),
                              "expiry_on": PANTRY_ON, "watch_default": p.watch_default,
+                             "phone_ready": apns_c.enabled, "phone_on": bool(apns_tokens(u["id"])),
                              "watch": [{"word": w, "min": (p.watch_min or {}).get(w)} for w in p.watch]})
 
     @app.post("/notify")
@@ -3551,7 +3656,7 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
 
     async def notify_user(uid: int, chat: str | None, menu_day: bool, st: dict) -> None:
         """Акції й меню тижня — у Telegram (якщо прив'язаний) і push на пристрої (якщо ввімкнені)."""
-        has_push = bool(push_subs(uid))
+        has_push = has_device_push(uid)
 
         async def deliver(tg_text: str, tg_btn: tuple[str, str], title: str, body: str, url: str, tag: str,
                           telegram: bool = True, badge: int | None = None) -> bool:
@@ -3660,6 +3765,8 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
         chats = {r["user_id"]: r["chat_id"] for r in conn.execute("SELECT user_id, chat_id FROM tg_links").fetchall()} \
             if tg.enabled else {}
         uids = set(chats) | {r["user_id"] for r in conn.execute("SELECT DISTINCT user_id FROM push_subs").fetchall()}
+        if apns_c.enabled:
+            uids |= {r["user_id"] for r in conn.execute("SELECT DISTINCT user_id FROM apns_tokens").fetchall()}
         for uid in sorted(uids):
             st["users"] += 1
             try:

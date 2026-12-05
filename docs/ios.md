@@ -59,11 +59,25 @@
    - App Store Connect → TestFlight → Internal Testing → «+» → додайте себе.
    - На iPhone встановіть застосунок TestFlight і прийміть запрошення.
 
+## Нативний застосунок (SwiftUI, `ios/`): вхід з Apple, сповіщення, видалення акаунта
+Код уже є; щоб запрацювало на справжньому iPhone, власнику треба один раз:
+1. **App ID** `ua.koshyk.app` (developer.apple.com → Identifiers) → увімкнути **Sign In with Apple** і **Push Notifications** → Save. Без цього збірка TestFlight не підпишеться.
+2. **Ключ для сповіщень:** Certificates, IDs & Profiles → Keys → «+» → назва `Koshyk APNs` → позначити **Apple Push Notifications service (APNs)** → Continue → Register → завантажити `.p8` (дають **один раз**). Запишіть Key ID і Team ID (вгорі праворуч на сторінці акаунта).
+3. **Vercel** → проєкт → Settings → Environment Variables (Production), **не в чат**:
+   - `APNS_KEY` — увесь вміст файла `.p8` (разом з рядками BEGIN/END);
+   - `APNS_KEY_ID` — Key ID;
+   - `APNS_TEAM_ID` — Team ID.
+   Після цього — новий деплой. Поки змінних немає, перемикач «На телефон» у застосунку просто не показується.
+4. **Збірка:** Codemagic → workflow **«iOS SwiftUI → TestFlight»** (`ios-native-testflight`). `APP_STORE_APPLE_ID` у `codemagic.yaml` — те саме число, що й для оболонки.
+
+«Увійти з Apple» окремих ключів на сервері не потребує: сервер перевіряє підпис Apple її публічними ключами (`web/apple_auth.py`, адресат — `APPLE_AUDIENCE`, типово `ua.koshyk.app`).
+«Видалити акаунт» — у «Профілі» застосунку (вимога App Store 5.1.1(v)).
+
 ## Перед публікацією в App Store (наступний етап)
-- **«Увійти з Apple»** — обов'язково, бо є вхід через Google (правило 4.8).
+- **«Увійти з Apple»** — зроблено в нативному застосунку (кроки вище).
 - **Більше нативного**, щоб Apple не відхилила застосунок як «просто сайт» (правило 4.2):
-  - нативні push-сповіщення (APNs);
-  - нативне нижнє меню;
+  - нативні push-сповіщення (APNs) — зроблено, потрібен ключ (кроки вище);
+  - нативне нижнє меню — зроблено (SwiftUI);
   - віджет або Live Activity таймера готування.
 - **Знімки екрана, опис, анкета приватності** (App Privacy). Політика приватності — https://my-product-cart-ua.vercel.app/privacy.
 

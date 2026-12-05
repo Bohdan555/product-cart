@@ -2,6 +2,8 @@ import SwiftUI
 
 @main
 struct KoshykApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate     // сповіщення (APNs)
+
     init() {
         // фото страв — у кеші телефона: колода й рецепти відкриваються одразу
         URLCache.shared = URLCache(memoryCapacity: 64 << 20, diskCapacity: 512 << 20)
@@ -21,7 +23,7 @@ struct RootView: View {
             Stack(root: .recipes)
                 .tabItem { Label("Рецепти", systemImage: "book.closed") }
                 .tag(0)
-            Stack(root: .home, start: launchRoute())
+            Stack(root: .home, start: launchRoute(), takesPush: true)
                 .tabItem { Label("Готуємо", systemImage: "frying.pan") }
                 .tag(1)
             Stack(root: .profile)
@@ -29,6 +31,7 @@ struct RootView: View {
                 .tag(2)
         }
         .tint(.primary)
+        .onChange(of: Push.shared.pending) { _, r in if r != nil { tab = 1 } }   // торкнули сповіщення — у «Готуємо»
     }
 
     /// Для знімків у Codemagic: `-deck "have=…"` — одразу колода, `-recipe borscht` — одразу рецепт.
@@ -83,6 +86,8 @@ struct Stack: View {
     enum Root { case web(String), recipes, home, profile }
     let root: Root
     var start: Route? = nil
+    /// сюди відкриваються екрани зі сповіщень
+    var takesPush = false
     @State private var routes: [Route] = []
 
     var body: some View {
@@ -117,7 +122,11 @@ struct Stack: View {
                     }
                 }
         }
-        .onAppear { if routes.isEmpty, let start { routes = [start] } }
+        .onAppear {
+            if routes.isEmpty, let start { routes = [start] }
+            takePush()
+        }
+        .onChange(of: Push.shared.pending) { _, _ in takePush() }
     }
 
     @ViewBuilder
@@ -138,4 +147,10 @@ struct Stack: View {
     }
 
     private func push(_ r: Route) { routes.append(r) }
+
+    private func takePush() {
+        guard takesPush, let r = Push.shared.pending else { return }
+        Push.shared.pending = nil
+        routes.append(r)
+    }
 }

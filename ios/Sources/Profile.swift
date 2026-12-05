@@ -25,6 +25,8 @@ struct MeResponse: Decodable {
     let notify: String
 }
 
+struct DeleteResult: Decodable { let ok: Bool }
+
 extension Notification.Name {
     /// вхід чи вихід — вебвкладки перезавантажуються з новими куками
     static let koshykAuth = Notification.Name("koshykAuth")
@@ -92,6 +94,16 @@ final class ProfileModel {
         }
     }
 
+    /// Видалити акаунт і всі дані (POST /account/delete) — потім застосунок як для гостя.
+    func deleteAccount() {
+        guard let m = me else { return }
+        Task {
+            let _: DeleteResult? = try? await API.postJSON("/account/delete", ["csrf": m.csrf, "confirm": "1"])
+            await load()
+            NotificationCenter.default.post(name: .koshykAuth, object: nil)
+        }
+    }
+
     func logout() {
         guard let m = me else { return }
         Task {
@@ -108,6 +120,7 @@ struct ProfileView: View {
     @State private var email = ""
     @State private var password = ""
     @State private var sheet: String?
+    @State private var confirmDelete = false
 
     var body: some View {
         Group {
@@ -127,6 +140,11 @@ struct ProfileView: View {
         .background(Theme.bg.ignoresSafeArea())
         .navigationTitle("Профіль")
         .task { if model.me == nil { await model.load() } }
+        .confirmationDialog("Видалити акаунт?", isPresented: $confirmDelete, titleVisibility: .visible) {
+            Button("Видалити акаунт і всі дані", role: .destructive) { model.deleteAccount() }
+        } message: {
+            Text("Профіль, смаки, «Мої рецепти», підключення «Сільпо» й сповіщення зникнуть назавжди.")
+        }
         .sheet(isPresented: Binding(get: { sheet != nil }, set: { if !$0 { sheet = nil } })) {
             if let me = model.me { sheetView(me) }
         }
@@ -166,6 +184,7 @@ struct ProfileView: View {
                 row("lock", "Приватність і дані", "") { open(.web(Config.url("/privacy"))) }
                 if !me.guest {
                     Button("Вийти", role: .destructive) { model.logout() }
+                    Button("Видалити акаунт", role: .destructive) { confirmDelete = true }
                 }
             }
         }
@@ -182,6 +201,10 @@ struct ProfileView: View {
                     Text("Увійдіть — і ціни будуть з вашого «Сільпо»").font(.footnote).foregroundStyle(.secondary)
                 }
             }
+            AppleSignInButton { Task { await model.load() } }
+            Text("Продовжуючи, ви погоджуєтесь з умовами й політикою приватності")
+                .font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center).frame(maxWidth: .infinity)
+            Text("або з email").font(.footnote).foregroundStyle(.secondary).frame(maxWidth: .infinity)
             TextField("Email", text: $email)
                 .textContentType(.username).keyboardType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled()
             SecureField("Пароль", text: $password).textContentType(.password)
@@ -320,6 +343,13 @@ struct RegisterView: View {
     var body: some View {
         Form {
             Section {
+                AppleSignInButton { dismiss() }
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets())
+            } footer: {
+                Text("Продовжуючи з Apple, ви погоджуєтесь з умовами й політикою приватності.")
+            }
+            Section("Або з email") {
                 TextField("Email", text: $email)
                     .textContentType(.username).keyboardType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled()
                 SecureField("Пароль — щонайменше 8 символів", text: $password).textContentType(.newPassword)
