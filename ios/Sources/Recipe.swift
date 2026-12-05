@@ -52,18 +52,19 @@ final class RecipeModel {
 
 struct RecipeView: View {
     @State private var model: RecipeModel
-    /// адреса сайту для «Купити в «Сільпо»» (сторінка страви з колоди), поки кошик не переписано
+    /// страва з колоди (адреса з have, t, n, need): «Купити продукти в «Сільпо»» — нативна шторка докупки
     var buyURL: URL?
-    var openWeb: (URL) -> Void = { _ in }
+    var open: (Route) -> Void = { _ in }
 
     @State private var tab = 0
     @State private var cooking = false
     @State private var rating = false
+    @State private var buying = false
 
-    init(id: String, people: Int? = nil, buyURL: URL? = nil, openWeb: @escaping (URL) -> Void = { _ in }) {
+    init(id: String, people: Int? = nil, buyURL: URL? = nil, open: @escaping (Route) -> Void = { _ in }) {
         _model = State(initialValue: RecipeModel(id: id, people: people))
         self.buyURL = buyURL
-        self.openWeb = openWeb
+        self.open = open
     }
 
     var body: some View {
@@ -100,6 +101,13 @@ struct RecipeView: View {
             }
             .presentationDetents([.height(300)])
             .presentationCornerRadius(28)
+        }
+        .sheet(isPresented: $buying) {
+            if let buy = buyURL {
+                TodayBuySheet(id: model.id, url: buy, people: model.people, open: open)
+                    .presentationDetents([.medium, .large])
+                    .presentationCornerRadius(28)
+            }
         }
     }
 
@@ -236,8 +244,8 @@ struct RecipeView: View {
                 }
                 .buttonStyle(CapsuleStyle())
             }
-            if let buy = buyURL {
-                Button("Купити продукти в «Сільпо»") { openWeb(buy) }
+            if buyURL != nil {
+                Button("Купити продукти в «Сільпо»") { buying = true }
                     .font(.subheadline.weight(.semibold))
                     .frame(minHeight: 44)
             }

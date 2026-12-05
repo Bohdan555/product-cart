@@ -2907,6 +2907,38 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
                       t=t, n=n, have=have, need=need, toggle=toggle,
                       meal=request.query_params.get("meal") if request.query_params.get("meal") in MEALS else None)
 
+    @app.get("/api/v1/today/dish/{rid}")
+    async def api_today_dish(request: Request, rid: str):
+        """Що докупити для страви з колоди (для застосунку) — той самий розрахунок, що й сторінка /today/dish/{rid}.
+        need — «мабуть, є», яких насправді немає (перемикач у застосунку). Замовлення — POST /today/cart з json=1
+        і mode=add|replace; що вже лежить у «Сільпо» — /silpo/cart/peek."""
+        u = user_of(request)
+        have, t, n = today_args(request)
+        need = today_need(request.query_params)
+        p, link, stores, is_demo, offers = await today_offers(request, u, n)
+        opts = [o for o in menu.today(offers, p, have, max_minutes=180, n=999, need=need, meal=None) if o.dish.id == rid]
+        if not opts:
+            return JSONResponse({"error": "Страву вже не знайдено — оновіть добірку"}, status_code=404)
+        o = opts[0]
+        buy = {l.key for l in o.lines}
+
+        def line(l):
+            disc = l.regular > l.cost
+            return {"key": l.key, "name": l.name, "cost": round(l.cost, 2), "cost_text": uah(round(l.cost)),
+                    "regular_text": uah(round(l.regular)) if disc else None, "promo": bool(disc),
+                    "emoji": name_visual(l.name)["emoji"], "assumed": l.key in menu.ASSUMED}
+        return JSONResponse({
+            "id": rid, "title": o.dish.title, "people": n, "guest": not u, "csrf": u["csrf"] if u else "",
+            "demo": is_demo, "can_order": bool(u and link and not is_demo),
+            "store": (stores[0].get("address") or stores[0]["title"]) if stores else None,
+            "have": have, "need": need,
+            "lines": [line(l) for l in o.lines],
+            "total": o.buy_cost, "total_text": uah(round(o.buy_cost)),
+            "saving_text": uah(round(o.buy_saving)) if o.buy_saving >= 1 else None,
+            "home": [{"key": k, "name": menu.INGREDIENTS[k][0]} for k in o.dish.recipe.ingredients if k in have and k not in buy],
+            "assumed": [{"key": k, "name": menu.INGREDIENTS[k][0]} for k in o.dish.recipe.ingredients
+                        if k in menu.ASSUMED and k not in buy and k not in have]})
+
     @app.post("/today/cooked", response_class=HTMLResponse)
     async def today_cooked(request: Request):
         form = await request.form()
@@ -2939,17 +2971,20 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
             n = max(1, min(12, int(form.get("n") or 2)))
         except ValueError:
             n = 2
+        as_json = form.get("json") == "1"        # застосунок: замість переадресації — JSON з текстом для людини
         tokens = silpo_tokens(u["id"]) if silpo_link(u["id"]) else None
         if not tokens:
-            return go("/silpo")
+            return JSONResponse({"error": "Спершу підключіть «Сільпо»"}, status_code=409) if as_json else go("/silpo")
         p, _ = load_profile(u["id"])
         p.household = n
         _, stores, offers, notice, is_demo = await current_offers(u["id"], p, False)
         if is_demo:
-            return go("/silpo")
+            return JSONResponse({"error": "Спершу підключіть «Сільпо»"}, status_code=409) if as_json else go("/silpo")
         need = today_need(form)
         opts = [o for o in menu.today(offers, p, have, max_minutes=180, n=999, need=need, meal=None) if o.dish.id == rid]
         if not opts or not opts[0].lines:
+            if as_json:
+                return JSONResponse({"error": "Докуповувати нічого — усе є вдома"}, status_code=409)
             return go("/today")
         o = opts[0]
         p2, health2 = load_profile(u["id"])

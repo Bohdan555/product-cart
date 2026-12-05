@@ -1668,3 +1668,22 @@ def test_api_notify_for_ios_app(client):
     client.post("/notify", data={"csrf": token, "tg_deals": "1", "watch_default": "20", "w": ["кава", "сир"], "wmin": ["30", ""]})
     d = client.get("/api/v1/notify").json()
     assert d["tg_deals"] is True and [w["word"] for w in d["watch"]] == ["кава", "сир"]
+
+
+def test_api_today_dish_buy_for_ios_app(client):
+    """Застосунок: що докупити для страви з колоди — той самий розрахунок, що й сторінка /today/dish; «мабуть, є» → «немає»."""
+    q = {"have": "", "t": "60", "n": "2"}
+    d = client.get("/api/v1/today/dish/flotski", params=q).json()
+    assert d["id"] == "flotski" and d["guest"] is True and d["can_order"] is False and d["people"] == 2
+    assert d["lines"] and all(l["cost_text"] and l["emoji"] for l in d["lines"])
+    assert abs(d["total"] - sum(l["cost"] for l in d["lines"])) < 0.05
+    if d["assumed"]:                                 # «немає» → продукт іде в покупки й позначений як «мабуть, є»
+        k = d["assumed"][0]["key"]
+        d2 = client.get("/api/v1/today/dish/flotski", params={**q, "need": k}).json()
+        assert k in [l["key"] for l in d2["lines"] if l["assumed"]] and k not in [a["key"] for a in d2["assumed"]]
+    h = client.get("/api/v1/today/dish/omelette", params={"have": "eggs,cheese,pepper,onion", "t": "15", "n": "2"}).json()
+    assert "eggs" in [x["key"] for x in h["home"]] and "eggs" not in [l["key"] for l in h["lines"]]
+    assert client.get("/api/v1/today/dish/nope", params=q).status_code == 404
+    token = register(client)                         # без «Сільпо» — JSON з текстом, а не переадресація
+    r = client.post("/today/cart", data={"csrf": token, "id": "flotski", "n": "2", "have": "", "json": "1"})
+    assert r.status_code == 409 and "Сільпо" in r.json()["error"]

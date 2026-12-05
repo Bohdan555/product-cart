@@ -76,14 +76,6 @@ enum Route: Hashable {
         if parts.count == 3, parts[0] == "today", parts[1] == "dish" { return .recipe(id: parts[2], people: n, buy: url) }
         return nil
     }
-
-    /// Сторінка сайту, яку треба показати саме сайтом (напр. страва з кнопкою «Сільпо»), — без перехоплення.
-    static func webOnly(_ url: URL) -> URL {
-        guard var c = URLComponents(url: url, resolvingAgainstBaseURL: true) else { return url }
-        let items = c.queryItems ?? []
-        c.queryItems = items + [URLQueryItem(name: "native", value: "0")]
-        return c.url ?? url
-    }
 }
 
 /// Вкладка: сайт у корені, нативні екрани й інші сторінки — поверх (свайп від краю — назад).
@@ -117,7 +109,7 @@ struct Stack: View {
                     case .deck(let url):
                         DeckView(url: url, openRecipe: { u in push(Route.from(u) ?? .web(u)) })
                     case .recipe(let id, let people, let buy):
-                        RecipeView(id: id, people: people, buyURL: buy, openWeb: { push(.web(Route.webOnly($0))) })
+                        RecipeView(id: id, people: people, buyURL: buy, open: push)
                     case .web(let url):
                         WebScreen(url: url, onRoute: push)
                             .background(Theme.bg.ignoresSafeArea())
