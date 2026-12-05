@@ -229,7 +229,7 @@ struct TodayView: View {
                 }
                 Circle().strokeBorder(warm, lineWidth: 5)
                 Image(systemName: dictation.listening ? "waveform" : "mic")
-                    .font(.system(size: 76, weight: .ultraLight))
+                    .font(.system(size: 76, weight: .light))
                     .foregroundStyle(warm)
                     .symbolEffect(.variableColor.iterative, isActive: dictation.listening && !reduceMotion)
             }
