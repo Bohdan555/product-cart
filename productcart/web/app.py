@@ -2850,7 +2850,8 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
         kit = cur_kit.get()
         if kit is None:
             kit = p.kitchen
-        return JSONResponse({"words": [{"key": k, "name": v[0], "emoji": v[1]} for k, v in menu.PANTRY_WORDS.items()],
+        return JSONResponse({"csrf": u["csrf"] if u else "", "guest": not u,
+                             "words": [{"key": k, "name": v[0], "emoji": v[1]} for k, v in menu.PANTRY_WORDS.items()],
                              "have": have, "t": t if request.query_params.get("t") else 60, "n": n, "kit": list(kit or []),
                              "kitchen": [{"key": k, "name": v} for k, v in menu.KITCHEN.items()]})
 
