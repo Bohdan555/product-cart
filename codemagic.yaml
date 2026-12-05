@@ -108,6 +108,8 @@ workflows:
           xcrun simctl launch "$DEV" com.apple.Preferences; sleep 6
           xcrun simctl io "$DEV" screenshot shots/19-dynamic-island.png
           xcrun simctl list devices booted | grep -i iphone || true
+          echo "--- розширення в застосунку:"; ls build/native/Build/Products/Debug-iphonesimulator/Koshyk.app/PlugIns || echo "немає PlugIns"
+          echo "--- журнал таймерів:"; xcrun simctl spawn "$DEV" log show --last 3m --style compact --predicate 'subsystem == "ua.koshyk.app" OR (process == "Koshyk" AND eventMessage CONTAINS "ctivit")' | tail -30 | tee shots/timer-log.txt || true
           kill -INT $REC; sleep 3
           ls -la shots
           test -s shots/2-deck-light.png || { echo "Знімків немає"; exit 1; }

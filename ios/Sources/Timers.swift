@@ -1,6 +1,9 @@
 import ActivityKit
 import SwiftUI
 import UserNotifications
+import os
+
+private let log = Logger(subsystem: "ua.koshyk.app", category: "timers")
 
 /// Час у тексті кроку → хвилини: «20 хв», «5–7 хвилин» (беремо менше — краще перевірити раніше), «1,5 год», «годину»,
 /// «півгодини», «хвилину». Немає часу — nil.
@@ -44,11 +47,19 @@ final class Timers {
         let id = UUID()
         let ends = Date().addingTimeInterval(TimeInterval(minutes * 60))
         running.append(RunningTimer(id: id, dish: dish, label: label, step: step, ends: ends))
-        if ActivityAuthorizationInfo().areActivitiesEnabled {
+        let enabled = ActivityAuthorizationInfo().areActivitiesEnabled
+        log.notice("Таймер: Live Activities дозволені=\(enabled, privacy: .public)")
+        if enabled {
             let attrs = CookTimerAttributes(dish: dish, label: label, emoji: emoji)
-            activities[id] = try? Activity.request(attributes: attrs,
-                                                   content: .init(state: .init(ends: ends), staleDate: ends.addingTimeInterval(120)),
-                                                   pushType: nil)
+            do {
+                let a = try Activity.request(attributes: attrs,
+                                             content: .init(state: .init(ends: ends), staleDate: ends.addingTimeInterval(120)),
+                                             pushType: nil)
+                activities[id] = a
+                log.notice("Таймер: Live Activity запущено \(a.id, privacy: .public)")
+            } catch {
+                log.error("Таймер: Live Activity не запустилась: \(String(describing: error), privacy: .public)")
+            }
         }
         let center = UNUserNotificationCenter.current()
         if ask { center.requestAuthorization(options: [.alert, .sound]) { _, _ in } }
