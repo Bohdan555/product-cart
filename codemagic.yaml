@@ -103,10 +103,11 @@ workflows:
           xcrun simctl launch "$DEV" ua.koshyk.app -recipe borscht -cook YES; sleep 12
           xcrun simctl io "$DEV" screenshot shots/17-cookmode-light.png
           xcrun simctl terminate "$DEV" ua.koshyk.app
-          xcrun simctl launch "$DEV" ua.koshyk.app -demoTimer 12 -recipe borscht -cook YES; sleep 10
+          xcrun simctl launch "$DEV" ua.koshyk.app -demoTimer 12; sleep 10
           xcrun simctl io "$DEV" screenshot shots/18-timer-in-app.png
-          xcrun simctl launch "$DEV" com.apple.Preferences; sleep 5
+          xcrun simctl launch "$DEV" com.apple.Preferences; sleep 6
           xcrun simctl io "$DEV" screenshot shots/19-dynamic-island.png
+          xcrun simctl list devices booted | grep -i iphone || true
           kill -INT $REC; sleep 3
           ls -la shots
           test -s shots/2-deck-light.png || { echo "Знімків немає"; exit 1; }

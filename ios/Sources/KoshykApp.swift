@@ -10,7 +10,7 @@ struct KoshykApp: App {
         Timers.shared.cleanUp()
         // для знімків у Codemagic: `-demoTimer 12` — запустити таймер на 12 хв (Dynamic Island)
         if let m = Int(UserDefaults.standard.string(forKey: "demoTimer") ?? "") {
-            Timers.shared.start(dish: "Борщ зі свининою", emoji: "🍲", label: "Крок 2 · Варіть до м'якості", step: 1, minutes: m)
+            Timers.shared.start(dish: "Борщ зі свининою", emoji: "🍲", label: "Крок 2 · Варіть до м'якості", step: 1, minutes: m, ask: false)
         }
     }
 

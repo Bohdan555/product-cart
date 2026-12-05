@@ -39,7 +39,8 @@ final class Timers {
     var finished = 0
     private var activities: [UUID: Activity<CookTimerAttributes>] = [:]
 
-    func start(dish: String, emoji: String, label: String, step: Int, minutes: Int) {
+    /// ask — спитати дозвіл на сповіщення (iOS питає один раз, саме коли людина вперше запускає таймер)
+    func start(dish: String, emoji: String, label: String, step: Int, minutes: Int, ask: Bool = true) {
         let id = UUID()
         let ends = Date().addingTimeInterval(TimeInterval(minutes * 60))
         running.append(RunningTimer(id: id, dish: dish, label: label, step: step, ends: ends))
@@ -50,7 +51,7 @@ final class Timers {
                                                    pushType: nil)
         }
         let center = UNUserNotificationCenter.current()
-        center.requestAuthorization(options: [.alert, .sound]) { _, _ in }
+        if ask { center.requestAuthorization(options: [.alert, .sound]) { _, _ in } }
         let note = UNMutableNotificationContent()
         note.title = "⏱ \(dish)"
         note.body = "Час вийшов: \(label)"
