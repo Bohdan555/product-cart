@@ -17,7 +17,10 @@ targets:
     platform: iOS
     sources:
       - Sources
+      - Shared
       - Resources
+    dependencies:
+      - target: KoshykWidgets
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: ua.koshyk.app
@@ -46,3 +49,26 @@ targets:
         NSCameraUsageDescription: Щоб сфотографувати холодильник чи чек і знайти продукти на фото.
         NSPhotoLibraryUsageDescription: Щоб вибрати фото холодильника, чека чи рецепта.
         NSLocationWhenInUseUsageDescription: Щоб знайти найближчий магазин «Сільпо». Місце не зберігаємо.
+        NSSupportsLiveActivities: true
+  # Таймери готування в Dynamic Island і на заблокованому екрані (Live Activities)
+  KoshykWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - Widgets
+      - Shared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: ua.koshyk.app.widgets
+        PRODUCT_NAME: KoshykWidgets
+        TARGETED_DEVICE_FAMILY: "1"
+        CODE_SIGN_STYLE: Automatic
+        SKIP_INSTALL: YES
+    info:
+      path: Widgets/Info.plist
+      properties:
+        CFBundleDisplayName: Кошик
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension

@@ -1,10 +1,17 @@
 import SwiftUI
+import UserNotifications
 
 @main
 struct KoshykApp: App {
     init() {
         // фото страв — у кеші телефона: колода й рецепти відкриваються одразу
         URLCache.shared = URLCache(memoryCapacity: 64 << 20, diskCapacity: 512 << 20)
+        UNUserNotificationCenter.current().delegate = NotificationDelegate.shared   // сповіщення таймера й при відкритому застосунку
+        Timers.shared.cleanUp()
+        // для знімків у Codemagic: `-demoTimer 12` — запустити таймер на 12 хв (Dynamic Island)
+        if let m = Int(UserDefaults.standard.string(forKey: "demoTimer") ?? "") {
+            Timers.shared.start(dish: "Борщ зі свининою", emoji: "🍲", label: "Крок 2 · Варіть до м'якості", step: 1, minutes: m)
+        }
     }
 
     var body: some Scene {

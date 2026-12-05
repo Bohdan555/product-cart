@@ -84,7 +84,10 @@ struct RecipeView: View {
         .background(Theme.bg.ignoresSafeArea())
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { toolbar }
-        .task { if model.recipe == nil { await model.load() } }
+        .task {
+            if model.recipe == nil { await model.load() }
+            if UserDefaults.standard.bool(forKey: "cook"), model.recipe?.steps.isEmpty == false { cooking = true }   // для знімків: `-cook YES`
+        }
         .fullScreenCover(isPresented: $cooking) {
             if let r = model.recipe {
                 CookMode(recipe: r) { finished in
@@ -265,6 +268,35 @@ struct CookMode: View {
     let recipe: RecipeDetail
     var done: (Bool) -> Void
     @State private var step = 0
+    @State private var timers = Timers.shared
+
+    /// «Таймер · 20 хв» під кроком, де є час; запущений — показує відлік (він же в Dynamic Island).
+    @ViewBuilder
+    private func timerButton(step i: Int, text: String, minutes m: Int) -> some View {
+        if let t = timers.timer(forStep: i, dish: recipe.title) {
+            let now = Date()
+            HStack(spacing: 10) {
+                Image(systemName: "timer")
+                Text(timerInterval: now...max(now, t.ends), countsDown: true).monospacedDigit()
+                Spacer()
+                Button("Зупинити") { timers.cancel(t) }.font(.subheadline)
+            }
+            .font(.title3.weight(.semibold))
+            .padding(.horizontal, 18).frame(minHeight: 54)
+            .background(Capsule().fill(Color.orange.opacity(0.15)))
+        } else {
+            Button {
+                let short = text.split(separator: " ").prefix(4).joined(separator: " ")
+                timers.start(dish: recipe.title, emoji: recipe.emoji, label: "Крок \(i + 1) · \(short)", step: i, minutes: m)
+            } label: {
+                Label(m >= 60 && m % 60 == 0 ? "Таймер · \(m / 60) год" : "Таймер · \(m) хв", systemImage: "timer")
+                    .font(.headline).padding(.horizontal, 20).frame(minHeight: 54)
+                    .background(Capsule().strokeBorder(Color.orange, lineWidth: 2))
+            }
+            .buttonStyle(PressStyle())
+            .sensoryFeedback(.start, trigger: timers.running.count)
+        }
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -280,13 +312,17 @@ struct CookMode: View {
             ProgressView(value: Double(step + 1), total: Double(max(1, recipe.steps.count)))
                 .tint(.orange)
                 .padding(.horizontal, 20)
+            TimersBar().padding(.top, 10)
             TabView(selection: $step) {
                 ForEach(Array(recipe.steps.enumerated()), id: \.offset) { i, s in
                     ScrollView {
-                        Text(s)
-                            .font(.system(size: 28, weight: .regular))
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(24)
+                        VStack(alignment: .leading, spacing: 20) {
+                            Text(s)
+                                .font(.system(size: 28, weight: .regular))
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            if let m = stepMinutes(s) { timerButton(step: i, text: s, minutes: m) }
+                        }
+                        .padding(24)
                     }
                     .tag(i)
                 }
@@ -309,6 +345,7 @@ struct CookMode: View {
             .padding(.bottom, 12)
         }
         .background(Theme.bg.ignoresSafeArea())
+        .sensoryFeedback(.warning, trigger: timers.finished)
         .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
         .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
     }
