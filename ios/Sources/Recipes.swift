@@ -85,7 +85,6 @@ struct RecipesView: View {
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 22) {
-                KoshykHeader(open: open)
                 actions
                 if let d = model.data {
                     if let results = d.results {
@@ -117,6 +116,14 @@ struct RecipesView: View {
         }
         .background(Theme.bg.ignoresSafeArea())
         .navigationTitle("Рецепти")
+        .toolbar {          // шапка «КОШИК» із кошиком-персонажем — над великим заголовком, як на сайті
+            ToolbarItem(placement: .topBarLeading) { Text("КОШИК").font(.system(size: 20)).tracking(2) }
+            ToolbarItem(placement: .topBarTrailing) {
+                Button { open(.week(cart: true)) } label: { BasketMascot(count: CartBadge.shared.n) }
+                    .buttonStyle(PressStyle())
+            }
+        }
+        .task { await CartBadge.shared.refresh() }
         .searchable(text: Binding(get: { model.query }, set: { model.search($0) }), prompt: "Назва або інгредієнт")
         .refreshable { await model.load() }
         .task { if model.data == nil { await model.load() } }
