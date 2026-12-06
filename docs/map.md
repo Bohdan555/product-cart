@@ -11,12 +11,13 @@
 | Колода страв | `/today/dishes` | `today_dishes.html` | свайп ← не моє (`/dish/snooze`) / → готую |
 | Рецепт | `/today/dish/{id}`, `/cook/{id}` | `today_dish.html`, `cook_recipe.html`, макроси `_rp.html`, `_cookmode.html` | дизайн «КОШИК»: шапка `rp.head` (закладка, «+ порція» → `n+1`), `rp.tabs` «Продукти / Рецепт», `rp.steps` 01…, липка `.rp-act` «Готувати», `rp.rate` оцінка кошиками; `/today/cart` → «Сільпо» (`.rp-cart`) |
 | Тиждень | `/menu` (`/week` → сюди) | `menu.html` (view=week) | дні, свайп по страві → `/menu/swap` |
-| Кошик (наш список) | `/buy` | `menu.html` (view=buy) | галочки, «Очистити» (`skip:` у localStorage), «Замовити» → `/menu/silpo-cart` |
+| Кошик (наш список) | `/buy` | `menu.html` (view=buy) | галочки (увійшли — на сервері `/list/check`, опитування 4 с; гість — `skip:` у localStorage), «Очистити», «Замовити» → `/menu/silpo-cart` |
 | Кошик «Сільпо» | `/silpo/cart` | `silpo_cart.html`, `cart.html` | перегляд/зміна/очищення; `cart.html` — підтвердження й результат замовлення |
 | Акції | `/list` | `list.html` | «+» у кошик «Сільпо» → `/silpo/cart/add` |
 | Профіль | `/me`, `/profile` (харчування: сім'я, час, смаки, кухня), `/profile/diets` (обмеження), `/notify`, `/dishes` | `me.html`, `profile.html`, `diets.html`, макроси `_pf.html` (`row`, `sw`, `gh`) | варіант А «Кошик 2026»: групи рядків як в iPhone; автозбереження POST `/profile` з `_f` (лише свої поля); `taste_counts()` — смаки картками анкети |
 | Смаки | `/tastes`, `/tastes/voice` | `tastes.html`, `tastes_voice.html` | анкета свайпом; «своїми словами» голосом |
 | Холодильник/запаси | `/fridge`, `/pantry` | `fridge.html`, `pantry.html` | фото холодильника → продукти (`web/fridge.py`) |
+| Сім'я | `/family`, `/f/{код}` | `family.html`, `family_join.html` | `web/family.py` (таблиці `families`, `family_members`, `list_checks`; `kitchen()` — чиє меню); в `app.py`: `kitchen_user()`, `menu_form(kitchen=True)` для дій над меню, `/family/invite|join|leave`, `/api/v1/family`, `/api/v1/list` + `/list/check` (галочки) |
 | Підключення «Сільпо» | `/silpo`, `/auth/silpo/callback` | `silpo.html` | OAuth (`web/silpo_oauth.py`), вибір магазину |
 
 ## Спільне для всіх сторінок
