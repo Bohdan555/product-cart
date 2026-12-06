@@ -170,7 +170,7 @@ struct FamilyView: View {
                 .background(Circle().fill(Color.primary))
             Text(p.name).font(.body)
             Spacer()
-            if p.owner == true { Text(p.me == true ? "ви · організатор" : "організатор").font(.subheadline).foregroundStyle(.secondary) }
+            if p.owner == true { Text("організатор").font(.subheadline).foregroundStyle(.secondary) }
             else if p.me == true { Text("ви").font(.subheadline).foregroundStyle(.secondary) }
             if removable {
                 Button { confirm = p } label: { Image(systemName: "xmark").frame(width: 44, height: 44) }
