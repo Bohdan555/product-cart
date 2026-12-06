@@ -12,7 +12,7 @@ private let bridgeJS = #"""
     Share: { share: function (o) { return call('share', o); } },
     Haptics: { impact: function (o) { return call('haptic', o); } },
     AppLauncher: { openUrl: function (o) { return call('open', o); } } } };
-  var NATIVE = /^\/(register$|notify$|today$|tastes$|silpo$|dishes$|pantry$|fridge$|menu$|buy$|today\/dishes$|cook\/(?!done$)[\w-]+$|today\/dish\/[\w-]+$)/;   // екрани, вже переписані на SwiftUI
+  var NATIVE = /^\/(register$|notify$|family$|today$|tastes$|silpo$|dishes$|pantry$|fridge$|menu$|buy$|today\/dishes$|cook\/(?!done$)[\w-]+$|today\/dish\/[\w-]+$)/;   // екрани, вже переписані на SwiftUI
   document.addEventListener('turbo:before-visit', function (e) {
     try { var u = new URL(e.detail.url, location.href);
       if (u.origin === location.origin && NATIVE.test(u.pathname)) { e.preventDefault(); call('route', { url: u.href }); } } catch (x) {}

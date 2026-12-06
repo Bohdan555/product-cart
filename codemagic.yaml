@@ -97,6 +97,9 @@ workflows:
           xcrun simctl terminate "$DEV" ua.koshyk.app
           xcrun simctl launch "$DEV" ua.koshyk.app -route /register; sleep 10
           xcrun simctl io "$DEV" screenshot shots/16-register-light.png
+          xcrun simctl terminate "$DEV" ua.koshyk.app || true
+          xcrun simctl launch "$DEV" ua.koshyk.app -route /family -demoFamily YES; sleep 10
+          xcrun simctl io "$DEV" screenshot shots/20-family-light.png
           # таймери: покроковий режим борщу (крок із часом) → таймер → застосунок згорнули — Dynamic Island
           xcrun simctl terminate "$DEV" ua.koshyk.app
           xcrun simctl privacy "$DEV" grant notifications ua.koshyk.app || true

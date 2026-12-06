@@ -51,6 +51,15 @@ struct WeekResponse: Decodable {
     let extras: [String]
     let pantry: [KeyName]
     let home: [KeyName]
+    var checks: ListChecks? = nil
+    var family: Bool? = nil
+}
+
+/// Галочки списку на сервері (увійшли): спільні для сім'ї й усіх пристроїв.
+struct ListChecks: Decodable {
+    let key: String
+    let skip: [String]
+    let cleared: Bool
 }
 
 struct Peek: Decodable {
@@ -88,7 +97,7 @@ final class WeekModel {
         do {
             let d: WeekResponse = try await API.get("/api/v1/week", query: [])
             data = d
-            skip = Set(UserDefaults.standard.stringArray(forKey: d.key) ?? [])
+            skip = d.checks.map { Set($0.skip) } ?? Set(UserDefaults.standard.stringArray(forKey: d.key) ?? [])
             error = nil
         } catch {
             if data == nil { self.error = "Не вдалося завантажити меню. Перевірте інтернет." }
@@ -105,9 +114,28 @@ final class WeekModel {
         }
     }
 
+    private var pending = 0
+
     func toggle(_ key: String) {
-        if skip.contains(key) { skip.remove(key) } else { skip.insert(key) }
-        if let d = data { UserDefaults.standard.set(Array(skip), forKey: d.key) }
+        let on = skip.contains(key)            // було знято → знову купуємо
+        if on { skip.remove(key) } else { skip.insert(key) }
+        guard let d = data else { return }
+        UserDefaults.standard.set(Array(skip), forKey: d.key)
+        guard !d.guest else { return }
+        pending += 1
+        Task {
+            await API.post("/list/check", ["csrf": d.csrf, "key": d.key, "items": key, "on": on ? "1" : "0"])
+            pending -= 1
+        }
+    }
+
+    /// Що відмітили інші в сім'ї (чи на іншому пристрої) — підтягуємо, поки відкритий список.
+    func refreshChecks() async {
+        guard let d = data, !d.guest, pending == 0 else { return }
+        guard let c: ListChecks = try? await API.get("/api/v1/list", query: [URLQueryItem(name: "key", value: d.key)]),
+              pending == 0, c.key == data?.key else { return }
+        let nx = Set(c.skip)
+        if nx != skip { skip = nx }
     }
 
     var total: Double {
@@ -256,7 +284,11 @@ struct WeekView: View {
                         Text(d.demo ? "демо-ціни" : (d.store.map { "«Сільпо» · \($0)" } ?? "")).font(.caption).foregroundStyle(.secondary)
                     }
                 }
-                Text("Зніміть галочку з того, що вже є вдома").font(.footnote).foregroundStyle(.secondary)
+                if d.family == true {
+                    Label("Спільний кошик сім'ї: галочки бачать усі", systemImage: "person.2").font(.footnote).foregroundStyle(.secondary)
+                } else {
+                    Text("Зніміть галочку з того, що вже є вдома").font(.footnote).foregroundStyle(.secondary)
+                }
             }
             ForEach(d.aisles) { aisle in
                 Section(aisle.title) {
@@ -281,6 +313,12 @@ struct WeekView: View {
         .scrollContentBackground(.hidden)
         .refreshable { await model.load() }
         .safeAreaInset(edge: .bottom) { orderButton(d) }
+        .task(id: d.key) {                     // живі галочки: кожні 4 с, поки список на екрані
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(4))
+                await model.refreshChecks()
+            }
+        }
     }
 
     private func checkRow(key: String, title: String, price: String?, old: String?) -> some View {

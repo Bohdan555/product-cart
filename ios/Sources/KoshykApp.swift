@@ -60,6 +60,7 @@ enum Route: Hashable {
     case pantry
     case register
     case notify
+    case family
     case week(cart: Bool)
     case deck(URL)
     case recipe(id: String, people: Int?, buy: URL?)
@@ -74,6 +75,7 @@ enum Route: Hashable {
         if url.path == "/dishes" { return .dishes }
         if url.path == "/register" { return .register }
         if url.path == "/notify" { return .notify }
+        if url.path == "/family" { return .family }
         if url.path == "/pantry" || url.path == "/fridge" { return .pantry }
         if url.path == "/silpo", !(url.query ?? "").contains("error=") { return .silpo }
         if url.path == "/menu" { return .week(cart: false) }
@@ -119,6 +121,8 @@ struct Stack: View {
                         RegisterView()
                     case .notify:
                         NotifyView()
+                    case .family:
+                        FamilyView(open: push)
                     case .week(let cart):
                         WeekView(cart: cart, open: push)
                     case .deck(let url):

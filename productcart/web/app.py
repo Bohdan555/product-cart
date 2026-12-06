@@ -2843,6 +2843,11 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
             return remember_origin(request, bad)
         return render(request, "family.html", u, fam=family_body(u))
 
+    def family_size(uid: int) -> int:
+        """Скільки людей у сім'ї разом із самою людиною (0 — сім'ї немає)."""
+        st = family.state(conn, uid)
+        return 0 if st["role"] == "alone" else len(st["people"]) + (1 if st["role"] == "owner" else 0)
+
     @app.get("/api/v1/family")
     def api_family(request: Request):
         u = user_of(request)
@@ -2944,7 +2949,8 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
             "tastes": {"likes": tn[0], "dislikes": tn[1], "seen": bool(p.tastes_seen or p.food_likes or p.food_dislikes)},
             "mine": len(menu.user_recipes(p)),
             "silpo": {"linked": bool(link), "store": link["store_title"] if link else None},
-            "notify": " і ".join((["На телефон"] if push_n else []) + (["Telegram"] if chat else [])) or ("Вимкнено" if u else "")})
+            "notify": " і ".join((["На телефон"] if push_n else []) + (["Telegram"] if chat else [])) or ("Вимкнено" if u else ""),
+            "family_n": family_size(u["id"]) if u else 0})
 
     @app.get("/api/v1/tastes")
     def api_tastes(request: Request):

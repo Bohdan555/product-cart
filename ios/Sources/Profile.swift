@@ -23,6 +23,7 @@ struct MeResponse: Decodable {
     let mine: Int
     let silpo: Silpo
     let notify: String
+    var familyN: Int? = nil
 }
 
 extension Notification.Name {
@@ -159,6 +160,9 @@ struct ProfileView: View {
                 row("book.closed", "Мої рецепти", me.mine > 0 ? "\(me.mine)" : "") { if me.guest { open(.register) } else { open(.dishes) } }
                 row("storefront", "«Сільпо»", me.silpo.linked ? (me.silpo.store ?? "Підключено") : "Підключити") {
                     if me.guest { open(.register) } else { open(.silpo) }
+                }
+                row("person.2.circle", "Сім'я", (me.familyN ?? 0) > 0 ? "\(me.familyN!) \(plural(me.familyN!, "людина", "людини", "людей"))" : "Запросити") {
+                    open(me.guest ? .register : .family)
                 }
                 row("bell", "Сповіщення", me.notify) { open(me.guest ? .register : .notify) }
             }
