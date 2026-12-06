@@ -1668,3 +1668,74 @@ def test_api_notify_for_ios_app(client):
     client.post("/notify", data={"csrf": token, "tg_deals": "1", "watch_default": "20", "w": ["кава", "сир"], "wmin": ["30", ""]})
     d = client.get("/api/v1/notify").json()
     assert d["tg_deals"] is True and [w["word"] for w in d["watch"]] == ["кава", "сир"]
+
+
+def test_family_shared_menu_and_list(client):
+    """Сім'я: запрошення посиланням → учасник бачить те саме меню й ті самі галочки; вийти — знову своє меню."""
+    from fastapi.testclient import TestClient
+    owner = register(client, "mama@b.ua")
+    assert client.get("/api/v1/family").json()["role"] == "alone"
+    assert "Запросити" in client.get("/me").text
+    d = client.post("/family/invite?json=1", data={"csrf": owner}).json()
+    code = d["link"].rsplit("/", 1)[1]
+    assert d["link"].startswith("http://test/f/") and d["role"] == "alone"
+    week_o = client.get("/api/v1/week").json()
+
+    other = TestClient(client.app, follow_redirects=False)
+    page = other.get(f"/f/{code}")                                   # гість: спершу акаунт, потім назад до запрошення
+    assert "mama кличе вас у сім'ю" in page.text and "Створити акаунт" in page.text
+    r = other.post("/register", data={"email": "tato@b.ua", "password": "password123", "agree": "1"})
+    assert r.headers["location"] == f"/f/{code}"
+    tok = csrf(other.get(f"/f/{code}").text)
+    assert other.post("/family/join", data={"csrf": tok, "code": code}).headers["location"] == "/buy"
+
+    st = other.get("/api/v1/family").json()
+    assert st["role"] == "member" and [p["name"] for p in st["people"]] == ["mama", "tato"]
+    assert client.get("/api/v1/family").json()["role"] == "owner"
+    week_m = other.get("/api/v1/week").json()
+    assert [x["id"] for x in week_m["days"]] == [x["id"] for x in week_o["days"]] and week_m["family"] is True
+    key = week_m["key"]
+    assert key == week_o["key"]
+
+    item = week_m["aisles"][0]["lines"][0]["key"]                    # учасник зняв галочку — власник бачить
+    assert other.post("/list/check", data={"csrf": tok, "key": key, "items": item, "on": "0"}).json()["skip"] == [item]
+    assert client.get("/api/v1/list", params={"key": key}).json()["skip"] == [item]
+    assert client.get("/api/v1/week").json()["checks"]["skip"] == [item]
+    assert "data-sync" in client.get("/buy").text and "Спільний кошик" in client.get("/buy").text
+    client.post("/list/check", data={"csrf": owner, "key": key, "items": item, "on": "1"})
+    assert other.get("/api/v1/list", params={"key": key}).json()["skip"] == []
+    other.post("/list/check", data={"csrf": tok, "key": key, "items": item, "on": "0", "all": "0"})
+    assert client.get("/api/v1/list", params={"key": key}).json()["cleared"] is True
+    assert client.get("/api/v1/list", params={"key": "skip:інше:2"}).json()["skip"] == []     # нове меню — чистий список
+
+    other.post("/menu/swap", data={"csrf": tok, "i": "0"})            # заміна страви учасником — у спільному меню
+    assert client.get("/api/v1/week").json()["days"][0]["id"] != week_o["days"][0]["id"]
+
+    tato = st["people"][1]["id"]                                       # власник прибирає учасника
+    client.post("/family/leave", data={"csrf": owner, "id": str(tato)})
+    assert other.get("/api/v1/family").json()["role"] == "alone"
+    assert other.get("/api/v1/week").json()["family"] is False
+
+
+def test_family_rules(client):
+    """Чуже запрошення, своє запрошення, оновлене посилання, вихід учасника, без входу."""
+    from fastapi.testclient import TestClient
+    assert client.get("/family").headers["location"] == "/login"
+    assert client.post("/list/check", data={"csrf": "x", "key": "skip:a:2"}).status_code == 400
+    owner = register(client, "a1@b.ua")
+    code = client.post("/family/invite?json=1", data={"csrf": owner}).json()["link"].rsplit("/", 1)[1]
+    assert "Це ваше запрошення" in client.get(f"/f/{code}").text
+    assert client.post("/family/join?json=1", data={"csrf": owner, "code": code}).status_code == 400
+    new = client.post("/family/invite?json=1", data={"csrf": owner, "renew": "1"}).json()["link"].rsplit("/", 1)[1]
+    assert new != code
+    o2 = TestClient(client.app, follow_redirects=False)
+    t2 = register(o2, "a2@b.ua")
+    assert "застаріло" in o2.get(f"/f/{code}").text
+    r = o2.post("/family/join?json=1", data={"csrf": t2, "code": code})
+    assert r.status_code == 400 and "застаріло" in r.json()["error"]
+    assert o2.post("/family/join?json=1", data={"csrf": t2, "code": new}).json()["role"] == "member"
+    assert "Ви вже в сім'ї" in o2.get(f"/f/{new}").text
+    assert o2.post("/family/invite?json=1", data={"csrf": t2}).status_code == 400       # запрошує лише організатор
+    o2.post("/family/leave", data={"csrf": t2})
+    assert o2.get("/api/v1/family").json()["role"] == "alone"
+    assert "Сім'я" in client.get("/family").text

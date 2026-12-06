@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block turbocache %}no-cache{% endblock %}
+{% block title %}Запрошення в сім'ю — Кошик з акцій{% endblock %}
+{% block body %}
+<div class="pf fm fm-join">
+{% if not owner %}
+  <h1 class="pf-h">Запрошення застаріло</h1>
+  <p class="fm-lead">Попросіть у рідних нове посилання.</p>
+  <div class="fm-go"><a class="btn" href="/">На головну</a></div>
+{% elif mine %}
+  <h1 class="pf-h">Це ваше запрошення</h1>
+  <p class="fm-lead">Надішліть це посилання рідним — і в вас буде одне меню й один кошик.</p>
+  <div class="fm-go"><a class="btn" href="/family">До сім'ї</a></div>
+{% elif inside %}
+  <h1 class="pf-h">Ви вже в сім'ї</h1>
+  <p class="fm-lead">Меню й кошик — спільні з {{ owner }}.</p>
+  <div class="fm-go"><a class="btn" href="/buy">Відкрити кошик</a></div>
+{% else %}
+  <span class="fm-big" aria-hidden="true">{{ owner[:1]|upper }}</span>
+  <h1 class="pf-h">{{ owner }} кличе вас у сім'ю</h1>
+  <p class="fm-lead">Одне меню тижня й один список покупок на всіх. Хтось купив — галочка знімається в усіх.</p>
+  <div class="fm-go">
+  {% if user %}
+    <form method="post" action="/family/join" data-turbo="false"><input type="hidden" name="csrf" value="{{ user.csrf }}"><input type="hidden" name="code" value="{{ code }}">
+      <button type="submit" class="btn">Приєднатися</button></form>
+  {% else %}
+    <a class="btn" href="/register">Створити акаунт і приєднатися</a>
+    <a class="btn alt" href="/login">У мене вже є акаунт</a>
+  {% endif %}
+  </div>
+{% endif %}
+</div>
+{% endblock %}

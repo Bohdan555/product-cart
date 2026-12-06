@@ -35,6 +35,8 @@
   {{ pf.row("/dishes" if user else "/register", "book", "Мої рецепти", mine|length if mine else "") }}
   {% if user and link %}{{ pf.row("/silpo", "store", "«Сільпо»", link.store_title or "Підключено") }}
   {% else %}{{ pf.row("/silpo" if user else "/register", "store", "«Сільпо»", "Підключити", "deal") }}{% endif %}
+  {% set fam_n = (fam.people|length + (0 if fam.role == "member" else 1)) if fam and fam.role != "alone" else 0 %}
+  {{ pf.row("/family" if user else "/register", "user", "Сім'я", (fam_n ~ " " ~ plural(fam_n, 'людина', 'людини', 'людей')) if fam_n else "Запросити", "" if fam_n else "deal") }}
   {{ pf.row("/notify" if user else "/register", "bell", "Сповіщення", ((["На телефон"] if push_n else []) + (["Telegram"] if chat else []))|join(" і ") or ("Вимкнено" if user else "")) }}
 </div>
 

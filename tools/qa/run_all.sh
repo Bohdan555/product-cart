@@ -46,6 +46,7 @@ if [ -z "$URL" ]; then
   run silpo_go   node tools/qa/silpo_go.js "$URL"
   run inapp      node tools/qa/inapp.js "$URL"
   run rating     node tools/qa/rating.js "$URL"
+  run family     node tools/qa/family.js "$URL"
   run layout     node tools/qa/layout.js "$URL" "$OUT/layout"
   grep -E '"lvl": "(ERROR|CRITICAL)"|Traceback' "$OUT/server.log" | head -5 > "$OUT/server-errors.log"
   if [ -s "$OUT/server-errors.log" ]; then RES+=("✗ помилки сервера — $OUT/server-errors.log"); FAIL=1; fi

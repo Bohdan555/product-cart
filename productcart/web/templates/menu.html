@@ -75,7 +75,7 @@
 </ol>
 {% from "_swcap.html" import swcap with context %}{{ swcap("wkBtns", "Не хочу", "Смачно", "Не хочу — інша страва на цей день", "Смачно — запам'ятати") }}
 {% set nbuy = m.promo_lines|length + m.other_lines|length + m.extras|length %}
-<a class="wk-bar" href="/buy" data-n="{{ nbuy }}" data-key="skip:{{ m.ids|join(',') }}:{{ m.people }}"><span><b>Що купити · {{ nbuy }}</b><small>≈ {{ uah(m.total|round) }}{% if m.saving >= 1 %} · економія {{ uah(m.saving|round) }}{% endif %}{% if is_demo %} · демо{% endif %}</small></span><em aria-hidden="true">›</em></a>
+<a class="wk-bar" href="/buy" data-n="{{ nbuy }}" data-key="skip:{{ m.ids|join(',') }}:{{ m.people }}"{% if checks %} data-left="{{ 0 if checks.cleared else [nbuy - checks.skip|length, 0]|max }}"{% endif %}><span><b>Що купити · {{ nbuy }}</b><small>≈ {{ uah(m.total|round) }}{% if m.saving >= 1 %} · економія {{ uah(m.saving|round) }}{% endif %}{% if is_demo %} · демо{% endif %}</small></span><em aria-hidden="true">›</em></a>
 <script>
 (function () {
   var nav = document.getElementById('wkDays'), reel = document.getElementById('wkReel'); if (!nav || nav._bound) return; nav._bound = true;
@@ -83,7 +83,7 @@
   (function () {        // значок «Кошика»: продукти тижня мінус зняті галочки
     var bar = document.querySelector('.wk-bar'); if (!bar) return;
     var skip = {}; try { skip = JSON.parse(localStorage.getItem(bar.dataset.key) || '{}'); } catch (e) {}
-    var n = Math.max(0, +bar.dataset.n - Object.keys(skip).length);
+    var n = bar.dataset.left != null ? +bar.dataset.left : Math.max(0, +bar.dataset.n - Object.keys(skip).length);
     try { localStorage.setItem('list-n', n); } catch (e) {} if (window.setCartCount) setCartCount(n);
   })();
   function pick(i, save) {
@@ -151,8 +151,9 @@
   <div class="ct-top"><h1 class="ct-h">Кошик</h1><button type="button" class="ct-clear" id="ctClear">Очистити</button></div>
   <div class="ct-sum"><span class="ct-sl"><b id="ctTot" data-v="{{ m.total|round(2) }}">≈ {{ uah(m.total|round) }}</b><span id="ctN" data-all="{{ nbuy }}">{{ nbuy }} {{ plural(nbuy, 'продукт', 'продукти', 'продуктів') }}</span></span>
     <span class="ct-sr">{% if m.saving >= 1 %}<em id="ctSave" data-v="{{ m.saving|round(2) }}">−{{ uah(m.saving|round) }}</em><small>економія на акціях</small>{% endif %}{% if is_demo %}<a class="demo" href="{{ '/register' if guest else '/silpo' }}">демо-ціни</a>{% endif %}</span></div>
-  <p class="ct-hint">Зніміть галочку з того, що вже є вдома</p>
-  <div class="ct-list" data-key="skip:{{ m.ids|join(',') }}:{{ m.people }}">
+  <p class="ct-hint">{% if fam %}{{ ic("user", "ii") }}Спільний кошик сім'ї: галочки бачать усі{% else %}Зніміть галочку з того, що вже є вдома{% endif %}</p>
+  {% set sk = {} %}{% if checks %}{% for k in checks.skip %}{% set _ = sk.update({k: 1}) %}{% endfor %}{% if checks.cleared %}{% set _ = sk.update({"__cleared": 1}) %}{% endif %}{% endif %}
+  <div class="ct-list" data-key="skip:{{ m.ids|join(',') }}:{{ m.people }}"{% if checks %} data-sync="{{ user.csrf }}" data-skip="{{ sk|tojson|forceescape }}"{% endif %}>
   {% for cat, rows in aisles %}{% for l, promo in rows %}{% set disc = promo and l.regular > l.cost %}
     <label class="ct-r"><input type="checkbox" checked autocomplete="off" data-buy="{{ l.key }}" data-cost="{{ l.cost|round(2) }}" data-save="{{ (l.regular - l.cost)|round(2) if disc else 0 }}">
       <span class="ct-c" aria-hidden="true"></span><span class="ct-n">{{ l.name }}</span>
@@ -185,7 +186,17 @@
 (function () {   // галочка = купуємо; зняли — «вже є», сума одразу менша. Пам'ятаємо для цього меню.
   var box = document.querySelector('.ct-list'); if (!box || box._bound) return; box._bound = true;
   var KEY = box.dataset.key, skip = {};          // ключ — на самому списку (menudata ще не в DOM, коли скрипт виконується)
-  try { skip = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) {}
+  var SYNC = box.dataset.sync;                    // увійшли — галочки на сервері: спільні для сім'ї й усіх пристроїв
+  try { skip = SYNC ? JSON.parse(box.dataset.skip || '{}') : JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) {}
+  var pending = 0;
+  function send(items, on, all) {
+    if (!SYNC) return;
+    var fd = new FormData(); fd.append('csrf', SYNC); fd.append('key', KEY); fd.append('items', items.join(',')); fd.append('on', on ? '1' : '0');
+    if (all != null) fd.append('all', all ? '1' : '0');
+    pending++;
+    fetch('/list/check', { method: 'POST', body: fd, credentials: 'same-origin' }).catch(function () {})
+      .then(function () { pending--; });
+  }
   var boxes = [].slice.call(box.querySelectorAll('input[data-buy]')), tot = document.getElementById('ctTot'), sv = document.getElementById('ctSave'), n = document.getElementById('ctN');
   function plural(k) { var a = k % 10, b = k % 100; return a === 1 && b !== 11 ? 'продукт' : (a >= 2 && a <= 4 && (b < 10 || b >= 20) ? 'продукти' : 'продуктів'); }
   function sync() {
@@ -208,6 +219,7 @@
     boxes.forEach(function (b) { b.checked = on; if (on) delete skip[b.dataset.buy]; else skip[b.dataset.buy] = 1; });
     if (on) delete skip.__cleared; else skip.__cleared = 1;
     try { localStorage.setItem(KEY, JSON.stringify(skip)); } catch (e) {}
+    send(boxes.map(function (b) { return b.dataset.buy; }), on, on);
     sync(); clrLabel(); showEmpty();
   }
   function showEmpty() { var e = !!skip.__cleared; sec.classList.toggle('is-empty', e); empty.hidden = !e; if (clr) clr.hidden = e; }
@@ -227,9 +239,24 @@
   boxes.forEach(function (b) {
     if (skip[b.dataset.buy]) b.checked = false;
     b.addEventListener('change', function () { if (b.checked) delete skip[b.dataset.buy]; else skip[b.dataset.buy] = 1;
-      try { localStorage.setItem(KEY, JSON.stringify(skip)); } catch (e) {} if (window.haptic) haptic(8); sync(); clrLabel(); });
+      try { localStorage.setItem(KEY, JSON.stringify(skip)); } catch (e) {} send([b.dataset.buy], b.checked);
+      if (window.haptic) haptic(8); sync(); clrLabel(); });
   });
   sync(); clrLabel(); showEmpty();
+  if (SYNC) {           // що відмітили інші — підтягуємо кожні 4 с, поки сторінка відкрита
+    var poll = setInterval(function () {
+      if (!document.body.contains(box)) return clearInterval(poll);
+      if (document.hidden || pending) return;
+      fetch('/api/v1/list?key=' + encodeURIComponent(KEY), { credentials: 'same-origin', cache: 'no-store' })
+        .then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+          if (!d || pending || !document.body.contains(box)) return;
+          var nx = {}; d.skip.forEach(function (k) { nx[k] = 1; }); if (d.cleared) nx.__cleared = 1;
+          if (JSON.stringify(Object.keys(nx).sort()) === JSON.stringify(Object.keys(skip).sort())) return;
+          skip = nx; boxes.forEach(function (b) { b.checked = !skip[b.dataset.buy]; });
+          sync(); clrLabel(); showEmpty();
+        }).catch(function () {});
+    }, 4000);
+  }
 })();
 </script>
 

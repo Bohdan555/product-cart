@@ -35,7 +35,7 @@ from ..render import CHAIN_NAMES, uah
 from ..sources import demo, silpo, silpo_cart
 from starlette.background import BackgroundTask, BackgroundTasks
 
-from . import ai_recipes, analytics, db, fridge, icons, logs, posthog, recipe_import, security, silpo_identity, taste_text, tts, unsplash, webpush
+from . import ai_recipes, analytics, db, family, fridge, icons, logs, posthog, recipe_import, security, silpo_identity, taste_text, tts, unsplash, webpush
 from .analytics import verify_click
 from .google_oauth import GoogleAuth
 from .telegram import Telegram
@@ -49,7 +49,7 @@ GOOGLE_COOKIE = "pc_google"  # state і PKCE verifier незавершеного
 CART_COOKIE = "pc_cart_n"  # скільки товарів у кошику «Сільпо» (лише для значка)
 GUEST_COOKIE = "pc_guest"  # налаштування меню гостя (без реєстрації), зашифровані
 # Кнопка «←» на внутрішніх сторінках: куди повертатись (вкладки й сторінки зі своєю «←» тут не перелічені)
-BACK = {"/fridge": "/", "/pantry": "/", "/menu": "/", "/buy": "/", "/cook": "/", "/profile": "/me", "/notify": "/me",
+BACK = {"/family": "/me", "/fridge": "/", "/pantry": "/", "/menu": "/", "/buy": "/", "/cook": "/", "/profile": "/me", "/notify": "/me",
         "/silpo": "/me", "/privacy": "/me", "/photos": "/me", "/admin/stats": "/me", "/login": "/", "/register": "/"}
 cur_kit: contextvars.ContextVar = contextvars.ContextVar("cur_kit", default=None)   # прилади з поточного запиту
 warm_soon: contextvars.ContextVar = contextvars.ContextVar("warm_soon", default=None)  # магазин, який варто оновити
@@ -136,6 +136,7 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
     conn.execute("""CREATE TABLE IF NOT EXISTS recipe_ratings (voter TEXT NOT NULL, recipe_id TEXT NOT NULL, stars INTEGER NOT NULL,
                     at TEXT NOT NULL, PRIMARY KEY (voter, recipe_id))""")
     ai_recipes.load_approved(conn, 0)
+    family.setup(conn)
 
     app = FastAPI(title="Кошик з акцій", docs_url=None, redoc_url=None)
     app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
@@ -618,7 +619,8 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
                    link=silpo_link(u["id"]) if u else None, chat=tg_chat(u["id"]) if u else None,
                    push_n=len(push_subs(u["id"])) if u else 0,
                    likes=[TAG_LABELS.get(t, t) for t in p.likes][:4], hides=[TAG_LABELS.get(t, t) for t in p.dislikes][:3],
-                   fridge_n=len(p.fridge) + len(p.fridge_other), cook_n=len(cooking_items(p)), kitchen=menu.KITCHEN)
+                   fridge_n=len(p.fridge) + len(p.fridge_other), cook_n=len(cooking_items(p)), kitchen=menu.KITCHEN,
+                   fam=family.state(conn, u["id"]) if u else None)
         return render(request, "me.html", u, **ctx)
 
     @app.post("/client-log")
@@ -658,7 +660,7 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
         if err:
             return render(request, "auth.html", mode="register", error=err, email=email, status=400)
         uid = new_user(request, email, security.hash_password(password), "password")
-        return signed_in(uid, after_signup(uid))
+        return signed_in(uid, after_signup(uid, request))
 
     def new_user(request: Request, email: str, pw_hash: str, method: str) -> int:
         uid = conn.execute("INSERT INTO users (email, pw_hash, created_at) VALUES (?, ?, ?) RETURNING id",
@@ -669,9 +671,11 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
             save_profile(uid, Profile(name="Мій профіль", **{k: getattr(g, k) for k in GUEST_KEYS}), False)
         return uid
 
-    def after_signup(uid: int) -> str:
-        """Новий акаунт: спершу смаки (якщо гостем ще не розповів), потім «Сільпо»."""
-        return "/start"
+    def after_signup(uid: int, request: Request | None = None) -> str:
+        """Новий акаунт: спершу смаки (якщо гостем ще не розповів), потім «Сільпо».
+        Прийшов за запрошенням у сім'ю — назад до запрошення."""
+        nxt = request.cookies.get(NEXT_COOKIE) or "" if request else ""
+        return nxt if re.fullmatch(r"/f/[\w-]{4,40}", nxt) else "/start"
 
     def signed_in(uid: int, url: str):
         token, _ = security.new_session(conn, uid)
@@ -722,7 +726,7 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
             resp.delete_cookie(NEXT_COOKIE)
         else:
             uid = new_user(request, email, "google", "google")
-            resp = signed_in(uid, after_signup(uid))
+            resp = signed_in(uid, after_signup(uid, request))
         resp.delete_cookie(GOOGLE_COOKIE)
         return resp
 
@@ -1594,11 +1598,15 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
     @app.get("/menu", response_class=HTMLResponse)
     async def menu_page(request: Request, refresh: int = 0, view: str = "eat"):
         u = user_of(request)
-        p, health = load_profile(u["id"]) if u else (guest_profile(request), False)
-        link, stores, offers, notice, is_demo = await menu_offers(u, p, bool(refresh))
+        ku = kitchen_user(u)                    # у сім'ї — меню й список власника
+        p, health = load_profile(ku["id"]) if u else (guest_profile(request), False)
+        link, stores, offers, notice, is_demo = await menu_offers(ku, p, bool(refresh))
+        if u and ku is not u:
+            link = silpo_link(u["id"])          # замовляє кожен у свій «Сільпо»
         m, changed = week_menu(p, offers)
         if changed and u:
-            save_profile(u["id"], p, health)
+            save_profile(ku["id"], p, health)
+        checks = family.checks(conn, ku["id"], list_key(m)) if u else None
         analytics.track(conn, u["id"] if u else None, "menu_viewed", source="demo" if is_demo else "silpo",
                         stores=len(stores), dishes=len(m.dishes), promo_lines=len(m.promo_lines), total=m.total,
                         saving=m.saving, guest=not u)
@@ -1609,23 +1617,37 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
                       photos=menu_photos(), swapped=request.query_params.get("swapped"),
                       fresh=bool(request.query_params.get("fresh")),
                       view="buy" if view == "buy" else "eat", day_names=menu.DAYS,
-                      sel_days=p.menu_days or list(range(p.dinners)), aisles=aisles_of(m))
+                      sel_days=p.menu_days or list(range(p.dinners)), aisles=aisles_of(m), checks=checks,
+                      fam=bool(u) and family.state(conn, u["id"])["role"] != "alone")
         return keep_guest(resp, p) if (changed and not u) else resp
 
-    async def menu_form(request: Request):
-        """(form, user | None, profile, health, bad). Гість не має CSRF-токена: його захищає SameSite=Lax cookie."""
+    def kitchen_user(u):
+        """Користувач, чиє меню тижня показуємо: власник сім'ї для учасника, інакше сама людина."""
+        if not u:
+            return u
+        k = family.kitchen(conn, u["id"])
+        return u if k == u["id"] else dict(dict(u), id=k)
+
+    def list_key(m) -> str:
+        return f"skip:{','.join(m.ids)}:{m.people}"
+
+    async def menu_form(request: Request, kitchen: bool = False):
+        """(form, user | None, profile, health, bad). Гість не має CSRF-токена: його захищає SameSite=Lax cookie.
+        kitchen=True — дія над меню тижня: у сім'ї це меню власника (u з його id, профіль його)."""
         form = await request.form()
         u = user_of(request)
         if u is None:
             return form, None, guest_profile(request), False, None
         if not secrets.compare_digest(str(form.get("csrf", "")), u["csrf"]):
             return form, u, None, False, HTMLResponse("Сторінка застаріла. Оновіть її й спробуйте ще раз.", status_code=400)
+        if kitchen:
+            u = kitchen_user(u)
         p, health = load_profile(u["id"])
         return form, u, p, health, None
 
     @app.post("/menu/settings")
     async def menu_settings(request: Request):
-        form, u, p, health, bad = await menu_form(request)
+        form, u, p, health, bad = await menu_form(request, kitchen=True)
         if bad:
             return bad
         try:
@@ -1728,7 +1750,7 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
 
     @app.post("/menu/setup")
     async def menu_setup_save(request: Request):
-        form, u, p, health, bad = await menu_form(request)
+        form, u, p, health, bad = await menu_form(request, kitchen=True)
         if bad:
             return bad
         p = setup_apply(p, form)
@@ -1740,7 +1762,7 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
 
     @app.post("/menu/swap")
     async def menu_swap(request: Request):
-        form, u, p, health, bad = await menu_form(request)
+        form, u, p, health, bad = await menu_form(request, kitchen=True)
         if bad:
             return bad
         try:
@@ -1953,7 +1975,7 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
 
     @app.post("/menu/pantry")
     async def menu_pantry(request: Request):
-        form, u, p, health, bad = await menu_form(request)
+        form, u, p, health, bad = await menu_form(request, kitchen=True)
         if bad:
             return bad
         key = str(form.get("key", ""))
@@ -1965,7 +1987,7 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
     @app.post("/menu/have")
     async def menu_have(request: Request):
         """«Немає» біля продукту з «Є вдома» (op=remove) і «Повернути» (op=add) — без перезавантаження сторінки."""
-        form, u, p, health, bad = await menu_form(request)
+        form, u, p, health, bad = await menu_form(request, kitchen=True)
         if bad:
             return bad
         key = str(form.get("key", ""))
@@ -2166,7 +2188,7 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
         u, bad = need_user(request, str(form.get("csrf", "")))
         if bad:
             return bad
-        p, _ = load_profile(u["id"])
+        p, _ = load_profile(family.kitchen(conn, u["id"]))      # у сім'ї — спільне меню
         link = silpo_link(u["id"])
         tokens = silpo_tokens(u["id"]) if link else None
         if not tokens:
@@ -2760,11 +2782,15 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
         Дії — наявні POST: /menu/swap (i — «інша страва», back=1 — повернути), /menu/pantry, /menu/have,
         /menu/silpo-cart з json=1 і mode=add|replace (замовлення), /silpo/cart/peek — що вже лежить у «Сільпо»."""
         u = user_of(request)
-        p, health = load_profile(u["id"]) if u else (guest_profile(request), False)
-        link, stores, offers, notice, is_demo = await menu_offers(u, p, False)
+        ku = kitchen_user(u)
+        p, health = load_profile(ku["id"]) if u else (guest_profile(request), False)
+        link, stores, offers, notice, is_demo = await menu_offers(ku, p, False)
+        if u and ku is not u:
+            link = silpo_link(u["id"])
         m, changed = week_menu(p, offers)
         days = day_labels(p)
         photos = menu_photos()
+        ck = family.checks(conn, ku["id"], list_key(m)) if u else None
 
         def line(l, promo):
             disc = promo and l.regular > l.cost
@@ -2774,7 +2800,8 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
         body = {
             "guest": not u, "csrf": u["csrf"] if u else "", "people": m.people, "demo": is_demo,
             "store": (stores[0].get("address") or stores[0]["title"]) if stores else None,
-            "can_order": bool(u and link and not is_demo), "key": f"skip:{','.join(m.ids)}:{m.people}",
+            "can_order": bool(u and link and not is_demo), "key": list_key(m), "checks": ck,
+            "family": bool(u) and family.state(conn, u["id"])["role"] != "alone",
             "total": round(m.total, 2), "total_text": uah(round(m.total)), "saving": round(m.saving, 2),
             "saving_text": uah(round(m.saving)) if m.saving >= 1 else None,
             "days": [{"i": i, "label": days[i] if i < len(days) else "", "full": DAY_FULL.get(days[i], days[i]) if i < len(days) else "",
@@ -2787,8 +2814,116 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
             "home": [{"key": l.key, "name": l.name} for l in m.home_lines]}
         resp = JSONResponse(body)
         if changed and u:
-            save_profile(u["id"], p, health)
+            save_profile(ku["id"], p, health)
         return keep_guest(resp, p) if (changed and not u) else resp
+
+    # ---------- сім'я: спільне меню тижня й один список покупок ----------
+    def family_body(u) -> dict:
+        st = family.state(conn, u["id"])
+        st["link"] = f"{base_url}/f/{st['code']}" if st.get("code") else None
+        st["max"] = family.MAX_MEMBERS + 1
+        st["csrf"] = u["csrf"]
+        return st
+
+    def family_reply(request: Request, u, err: str | None = None, url: str = "/family"):
+        """Дії сім'ї: застосунок (json=1 або Accept: json) — стан JSON, сайт — назад на сторінку."""
+        if request.query_params.get("json") or "application/json" in (request.headers.get("accept") or ""):
+            body = family_body(u)
+            if err:
+                body["error"] = err
+            return JSONResponse(body, status_code=400 if err else 200)
+        if err:
+            return render(request, "family.html", u, fam=family_body(u), error=err, status=400)
+        return go(url)
+
+    @app.get("/family", response_class=HTMLResponse)
+    def family_page(request: Request):
+        u, bad = need_user(request)
+        if bad:
+            return remember_origin(request, bad)
+        return render(request, "family.html", u, fam=family_body(u))
+
+    @app.get("/api/v1/family")
+    def api_family(request: Request):
+        u = user_of(request)
+        if u is None:
+            return JSONResponse({"error": "Увійдіть", "go": "/register"}, status_code=401)
+        return JSONResponse(family_body(u))
+
+    @app.post("/family/invite")
+    async def family_invite(request: Request):
+        """Створити (renew=1 — оновити: старе посилання перестане діяти) посилання-запрошення."""
+        form = await request.form()
+        u, bad = need_user(request, str(form.get("csrf", "")))
+        if bad:
+            return bad
+        if family.kitchen(conn, u["id"]) != u["id"]:
+            return family_reply(request, u, "Запрошувати може той, хто створив сім'ю.")
+        family.code_of(conn, u["id"], renew=bool(form.get("renew")))
+        analytics.track(conn, u["id"], "family_invite", renew=bool(form.get("renew")))
+        return family_reply(request, u)
+
+    @app.get("/f/{code}", response_class=HTMLResponse)
+    def family_join_page(request: Request, code: str):
+        o = family.owner_by_code(conn, code)
+        u = user_of(request)
+        resp = render(request, "family_join.html", u, code=code, owner=family.name_of(o["email"]) if o else None,
+                      mine=bool(u and o and int(o["owner_id"]) == u["id"]),
+                      inside=bool(u and o and family.kitchen(conn, u["id"]) == int(o["owner_id"])))
+        if u is None and o:          # після реєстрації чи входу — назад сюди
+            resp.set_cookie(NEXT_COOKIE, f"/f/{code}", max_age=1800, httponly=True, samesite="lax", secure=secure)
+        return resp
+
+    @app.post("/family/join")
+    async def family_join(request: Request):
+        form = await request.form()
+        u, bad = need_user(request, str(form.get("csrf", "")))
+        if bad:
+            return bad
+        err = family.join(conn, u["id"], str(form.get("code", ""))[:40])
+        if not err:
+            analytics.track(conn, u["id"], "family_join")
+        return family_reply(request, u, err, "/buy")
+
+    @app.post("/family/leave")
+    async def family_leave(request: Request):
+        """Учасник виходить (id не треба) або власник прибирає учасника (id=…)."""
+        form = await request.form()
+        u, bad = need_user(request, str(form.get("csrf", "")))
+        if bad:
+            return bad
+        mid = str(form.get("id", ""))
+        if mid.isdigit() and int(mid) != u["id"]:
+            family.remove(conn, u["id"], int(mid))
+        else:
+            family.leave(conn, u["id"])
+        analytics.track(conn, u["id"], "family_leave", removed=mid.isdigit())
+        return family_reply(request, u)
+
+    # ---------- галочки списку покупок на сервері: бачать усі в сім'ї й на всіх пристроях ----------
+    @app.get("/api/v1/list")
+    def api_list(request: Request, key: str = ""):
+        u = user_of(request)
+        if u is None:
+            return JSONResponse({"error": "Увійдіть"}, status_code=401)
+        return JSONResponse(family.checks(conn, family.kitchen(conn, u["id"]), key[:2000]),
+                            headers={"Cache-Control": "no-store"})
+
+    @app.post("/list/check")
+    async def list_check(request: Request):
+        """items — ключі продуктів через кому; on=1 — купуємо, 0 — зняли; all=1/0 — «Вибрати все»/«Очистити»."""
+        form = await request.form()
+        u, bad = need_user(request, str(form.get("csrf", "")))
+        if bad:
+            return JSONResponse({"error": "Оновіть сторінку"}, status_code=400)
+        key = str(form.get("key", ""))[:2000]
+        if not key.startswith("skip:"):
+            return JSONResponse({"error": "Невідомий список"}, status_code=400)
+        items = [x for x in str(form.get("items", "")).split(",") if x]
+        al = form.get("all")
+        return JSONResponse(family.set_checks(conn, family.kitchen(conn, u["id"]), key, items,
+                                              on=form.get("on") == "1",
+                                              clear=None if al is None else al == "0"))
 
     @app.get("/api/v1/me")
     def api_me(request: Request):

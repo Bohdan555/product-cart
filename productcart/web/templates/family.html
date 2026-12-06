@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block turbocache %}no-cache{% endblock %}
+{% block title %}Сім'я — Кошик з акцій{% endblock %}
+{% block body %}
+{# Сім'я: одне меню тижня й один список покупок. Головна дія — «Запросити» (власник) або «Вийти» (учасник). #}
+<div class="pf fm" id="fam" data-csrf="{{ user.csrf }}">
+<h1 class="pf-h">Сім'я</h1>
+{% if error %}<p class="fm-err" role="alert">{{ error }}</p>{% endif %}
+
+{% if fam.role == "alone" %}
+  <p class="fm-lead">Одне меню й один список покупок на всіх. Хтось купив — галочка знімається в усіх одразу.</p>
+  <ul class="fm-how">
+    <li>{{ ic("calendar", "ii") }}<span>Спільне меню тижня — заміни страв бачать усі</span></li>
+    <li>{{ ic("cart", "ii") }}<span>Один кошик: хто в магазині, той відмічає куплене</span></li>
+    <li>{{ ic("store", "ii") }}<span>Замовити в «Сільпо» може будь-хто зі свого акаунта</span></li>
+  </ul>
+{% else %}
+  <div class="pf-grp fm-people">
+    {% if fam.role == "owner" %}
+    <div class="pf-row"><span class="pf-av fm-av" aria-hidden="true">{{ user.email[:1]|upper }}</span><span class="pf-rt">{{ user.email.split('@')[0] }}</span><span class="pf-rv">ви · організатор</span></div>
+    {% endif %}
+    {% for x in fam.people %}
+    <div class="pf-row"><span class="pf-av fm-av" aria-hidden="true">{{ x.name[:1]|upper }}</span><span class="pf-rt">{{ x.name }}</span>
+      {% if x.owner %}<span class="pf-rv">організатор</span>{% elif x.me %}<span class="pf-rv">ви</span>{% endif %}
+      {% if fam.role == "owner" %}<form method="post" action="/family/leave" data-turbo="false" class="fm-x" data-confirm="Прибрати {{ x.name }} із сім'ї?">
+        <input type="hidden" name="csrf" value="{{ user.csrf }}"><input type="hidden" name="id" value="{{ x.id }}">
+        <button type="submit" aria-label="Прибрати {{ x.name }}">{{ ic("x", "sm") }}</button></form>{% endif %}
+    </div>
+    {% endfor %}
+  </div>
+  <p class="fm-note">{% if fam.role == "member" %}Меню тижня й кошик — спільні з сім'єю. Смаки й закладки лишаються вашими.{% else %}Усі бачать ваше меню тижня й один кошик. Смаки й закладки в кожного свої.{% endif %}</p>
+{% endif %}
+
+<div class="fm-go">
+{% if fam.role == "member" %}
+  <a class="btn" href="/buy">Відкрити кошик</a>
+  <form method="post" action="/family/leave" data-turbo="false" data-confirm="Вийти з сім'ї? Ви знову бачитимете своє меню.">
+    <input type="hidden" name="csrf" value="{{ user.csrf }}"><button type="submit" class="btn alt">Вийти з сім'ї</button></form>
+{% else %}
+  <button type="button" class="btn" id="fmInvite" data-link="{{ fam.link or '' }}"{% if fam.people|length + 1 >= fam.max %} disabled{% endif %}>{{ "Запросити ще" if fam.role == "owner" else "Запросити" }}</button>
+  {% if fam.link %}<form method="post" action="/family/invite" data-turbo="false" data-confirm="Старе посилання перестане працювати. Оновити?">
+    <input type="hidden" name="csrf" value="{{ user.csrf }}"><input type="hidden" name="renew" value="1">
+    <button type="submit" class="fm-renew">Нове посилання</button></form>{% endif %}
+{% endif %}
+</div>
+</div>
+<script>
+(function () {
+  var root = document.getElementById('fam'); if (!root || root._bound) return; root._bound = true;
+  root.querySelectorAll('form[data-confirm]').forEach(function (f) {
+    f.addEventListener('submit', function (e) { if (!confirm(f.dataset.confirm)) e.preventDefault(); });
+  });
+  var b = document.getElementById('fmInvite'); if (!b) return;
+  function share(url) {
+    var text = 'Давай складати меню й список покупок разом у Кошику';
+    if (navigator.share) { navigator.share({ title: 'Кошик — сім\'я', text: text, url: url }).catch(function () {}); return; }
+    (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(function () {
+      if (window.toast) toast('Посилання скопійовано — надішліть його рідним');
+    }, function () { prompt('Скопіюйте посилання', url); });
+  }
+  b.addEventListener('click', function () {
+    if (b.dataset.link) return share(b.dataset.link);
+    var fd = new FormData(); fd.append('csrf', root.dataset.csrf);
+    b.disabled = true;
+    fetch('/family/invite?json=1', { method: 'POST', body: fd, credentials: 'same-origin' }).then(function (r) { return r.json(); })
+      .then(function (d) { b.disabled = false; if (d.link) { b.dataset.link = d.link; share(d.link); } else if (window.toast) toast(d.error || 'Не вдалося'); })
+      .catch(function () { b.disabled = false; if (window.toast) toast('Немає зв\'язку. Спробуйте ще'); });
+  });
+})();
+</script>
+{% endblock %}
