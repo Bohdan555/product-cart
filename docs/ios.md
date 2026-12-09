@@ -33,7 +33,8 @@
 2. **Ідентифікатор застосунку.** https://developer.apple.com/account/resources/identifiers → «+» → App IDs → App.
    - Description: `Koshyk`.
    - Bundle ID: Explicit, `ua.koshyk.app`.
-   - Можливості не обирати → Register.
+   - Capabilities: позначте **Associated Domains** (для посилань, що відкривають застосунок) → Register.
+   - Запишіть **Team ID** (10 символів, угорі справа або Membership details).
 3. **Застосунок в App Store Connect.** https://appstoreconnect.apple.com → Apps → «+» → New App.
    - Платформа: iOS.
    - Назва: «Кошик з акцій». Назва має бути унікальною в App Store.
@@ -58,6 +59,20 @@
 7. **На iPhone.**
    - App Store Connect → TestFlight → Internal Testing → «+» → додайте себе.
    - На iPhone встановіть застосунок TestFlight і прийміть запрошення.
+
+## Посилання відкривають застосунок (Universal Links)
+Запрошення в сім'ю (`/f/…`), рецепт (`/cook/…`, `/today/dish/…`), меню (`/menu`), список (`/buy`), «Сьогодні» (`/today`) і «Сім'я» (`/family`):
+- є застосунок — посилання з Telegram, Viber чи iMessage відкривається одразу в ньому, на потрібній сторінці;
+- немає застосунку — відкривається сайт у Safari, як раніше. Список і приєднання до сім'ї працюють без встановлення.
+
+Що потрібно від власника (один раз, після Apple Developer Program):
+1. App ID `ua.koshyk.app` → увімкнена можливість **Associated Domains** (крок 2 вище; якщо App ID уже створено — Edit → позначити → Save).
+2. Vercel → проєкт → Settings → Environment Variables → `APPLE_TEAM_ID` = ваш Team ID (Production) → Redeploy.
+3. Перевірка: https://my-product-cart-ua.vercel.app/.well-known/apple-app-site-association показує JSON з вашим Team ID.
+4. Нова збірка в Codemagic → TestFlight. iPhone підтягує дозвіл під час встановлення застосунку (кеш Apple — до доби).
+
+Як влаштовано: сервер віддає файл `apple-app-site-association` (`web/app.py`, лише з `APPLE_TEAM_ID`, інакше 404), обидва застосунки мають `applinks:my-product-cart-ua.vercel.app` (`mobile/ios/App/App/App.entitlements`, `ios/Koshyk.entitlements`). Оболонка Capacitor ловить посилання в `base.html` (`appUrlOpen`, `getLaunchUrl`) і переходить на сторінку; застосунок SwiftUI — `DeepLinks` у `KoshykApp.swift` (нативний екран, якщо є, інакше сайт на вкладці «Готуємо»).
+Вхід, «Сільпо» і `/api` у список не входять: вони мають лишатися в браузері.
 
 ## Перед публікацією в App Store (наступний етап)
 - **«Увійти з Apple»** — обов'язково, бо є вхід через Google (правило 4.8).

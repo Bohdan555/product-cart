@@ -159,3 +159,22 @@ def test_healthz_and_fast_open_sw(tmp_path):
         assert r.json() == {"ok": True} and r.headers["cache-control"] == "no-store"
         sw = c.get("/sw.js").text
         assert "FAST" in sw and "'fresh'" in sw and "pages-v2" in sw
+
+
+def test_apple_universal_links(tmp_path, monkeypatch):
+    """Universal Links: без Team ID — 404 (Safari, як раніше); з ним — JSON для iOS без переадресацій."""
+    app = create_app(db_path=str(tmp_path / "u.db"), app_secret=SECRET, base_url="http://test", gateway=FakeGateway())
+    with TestClient(app, follow_redirects=False) as c:
+        monkeypatch.delenv("APPLE_TEAM_ID", raising=False)
+        assert c.get("/.well-known/apple-app-site-association").status_code == 404
+        monkeypatch.setenv("APPLE_TEAM_ID", "bad id")
+        assert c.get("/.well-known/apple-app-site-association").status_code == 404
+        monkeypatch.setenv("APPLE_TEAM_ID", "AB12CD34EF")
+        for path in ("/.well-known/apple-app-site-association", "/apple-app-site-association"):
+            r = c.get(path)
+            assert r.status_code == 200 and r.headers["content-type"].startswith("application/json")
+            d = r.json()["applinks"]["details"][0]
+            assert d["appIDs"] == ["AB12CD34EF.ua.koshyk.app"]
+            paths = [x["/"] for x in d["components"]]
+            assert "/f/*" in paths and "/cook/*" in paths
+            assert not any(p.startswith(("/auth", "/silpo", "/api", "/static")) for p in paths)   # вхід і оплата — у браузері

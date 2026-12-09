@@ -16,6 +16,22 @@
     navigator.canShare = function () { return true; };
   }
   share(); document.addEventListener('DOMContentLoaded', share);
+  // Universal Links: посилання на сайт (запрошення в сім'ю /f/…, рецепт, меню) відкрило застосунок — переходимо на ту сторінку.
+  // Холодний старт: застосунок спершу відкриває головну, тому беремо й getLaunchUrl (лише раз — не після кожного перезавантаження).
+  function deepLink(raw, once) {
+    var u; try { u = new URL(raw); } catch (x) { return; }
+    if (u.host !== location.host || u.pathname + u.search === location.pathname + location.search) return;
+    if (once) try { if (sessionStorage.getItem('dl') === u.href) return; sessionStorage.setItem('dl', u.href); } catch (x) {}
+    if (window._dlLast === u.href && Date.now() - window._dlAt < 3000) return;   // подія й getLaunchUrl про одне посилання
+    window._dlLast = u.href; window._dlAt = Date.now();
+    var path = u.pathname + u.search + u.hash;
+    if (window.Turbo && Turbo.visit) Turbo.visit(path); else location.href = path;
+  }
+  (function links() {
+    var A = nativePlug('App'); if (!A || window._dlBound) return; window._dlBound = true;
+    try { A.addListener('appUrlOpen', function (e) { if (e && e.url) deepLink(e.url); }); } catch (x) {}
+    try { A.getLaunchUrl().then(function (r) { if (r && r.url) deepLink(r.url, true); }).catch(function () {}); } catch (x) {}
+  })();
   document.addEventListener('click', function (e) {
     var a = e.target.closest && e.target.closest('a[href]'); if (!a || e.defaultPrevented) return;
     var u; try { u = new URL(a.href, location.href); } catch (x) { return; }

@@ -235,6 +235,22 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
         return JSONResponse(manifest, media_type="application/manifest+json",
                             headers={"Cache-Control": "public, max-age=3600"})
 
+    # Universal Links: посилання на ці сторінки (запрошення в сім'ю, рецепт, меню, список) на iPhone з встановленим
+    # застосунком відкриваються в застосунку, а не в Safari. Без APPLE_TEAM_ID (Apple Developer → Membership) — 404:
+    # Apple тоді просто відкриває Safari, як раніше.
+    DEEP_LINK_PATHS = ["/f/*", "/cook/*", "/today/dish/*", "/menu", "/buy", "/family", "/today"]
+
+    @app.get("/.well-known/apple-app-site-association")
+    @app.get("/apple-app-site-association")
+    def apple_app_site_association():
+        team = os.environ.get("APPLE_TEAM_ID", "").strip()
+        if not re.fullmatch(r"[A-Z0-9]{10}", team):
+            return Response(status_code=404)
+        app_id = f"{team}.{os.environ.get('IOS_BUNDLE_ID', 'ua.koshyk.app')}"
+        body = {"applinks": {"details": [{"appIDs": [app_id],
+                                          "components": [{"/": p} for p in DEEP_LINK_PATHS]}]}}
+        return JSONResponse(body, headers={"Cache-Control": "public, max-age=3600"})
+
     @app.get("/offline", response_class=HTMLResponse)
     def offline(request: Request):
         return render(request, "offline.html", None)

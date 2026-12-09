@@ -15,20 +15,42 @@ struct KoshykApp: App {
     }
 
     var body: some Scene {
-        WindowGroup { RootView() }
+        WindowGroup {
+            RootView()
+                // Universal Links: посилання на сайт (запрошення в сім'ю /f/…, рецепт, меню) відкривають застосунок
+                .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { a in
+                    if let u = a.webpageURL { DeepLinks.shared.open(u) }
+                }
+                .onOpenURL { DeepLinks.shared.open($0) }
+        }
+    }
+}
+
+/// Посилання ззовні → екран на вкладці «Готуємо»: нативний, якщо є (Route.from), інакше — сторінка сайту.
+@MainActor
+final class DeepLinks: ObservableObject {
+    static let shared = DeepLinks()
+    @Published var route: Route?
+    @Published var tick = 0
+
+    func open(_ url: URL) {
+        guard url.host == Config.base.host else { return }
+        route = Route.from(url) ?? .web(url)
+        tick += 1
     }
 }
 
 /// Нативне нижнє меню: Рецепти · Готуємо · Профіль. Ще не переписані екрани — сайт усередині (WebScreen).
 struct RootView: View {
     @State private var tab = Int(UserDefaults.standard.string(forKey: "tab") ?? "") ?? 1   // `-tab 0` — для знімків
+    @ObservedObject private var links = DeepLinks.shared
 
     var body: some View {
         TabView(selection: $tab) {
             Stack(root: .recipes)
                 .tabItem { Label("Рецепти", systemImage: "book.closed") }
                 .tag(0)
-            Stack(root: .home, start: launchRoute())
+            Stack(root: .home, start: launchRoute(), takesLinks: true)
                 .tabItem { Label("Готуємо", systemImage: "frying.pan") }
                 .tag(1)
             Stack(root: .profile)
@@ -36,6 +58,7 @@ struct RootView: View {
                 .tag(2)
         }
         .tint(.primary)
+        .onChange(of: links.tick) { _, _ in tab = 1 }   // посилання ззовні — на «Готуємо»
     }
 
     /// Для знімків у Codemagic: `-deck "have=…"` — одразу колода, `-recipe borscht` — одразу рецепт.
@@ -100,6 +123,8 @@ struct Stack: View {
     enum Root { case web(String), recipes, home, profile }
     let root: Root
     var start: Route? = nil
+    var takesLinks = false                                   // лише «Готуємо» відкриває посилання ззовні
+    @ObservedObject private var links = DeepLinks.shared
     @State private var routes: [Route] = []
 
     var body: some View {
@@ -136,7 +161,13 @@ struct Stack: View {
                     }
                 }
         }
-        .onAppear { if routes.isEmpty, let start { routes = [start] } }
+        .onAppear {
+            if takesLinks, let r = links.route { routes = [r]; links.route = nil }   // застосунок запустили посиланням
+            else if routes.isEmpty, let start { routes = [start] }
+        }
+        .onChange(of: links.tick) { _, _ in
+            if takesLinks, let r = links.route { routes = [r]; links.route = nil }   // посилання, коли застосунок уже відкритий
+        }
     }
 
     @ViewBuilder

@@ -25,6 +25,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: ua.koshyk.app
         PRODUCT_NAME: Koshyk
+        CODE_SIGN_ENTITLEMENTS: Koshyk.entitlements   # Universal Links (applinks:my-product-cart-ua.vercel.app)
         TARGETED_DEVICE_FAMILY: "1"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         CODE_SIGN_STYLE: Automatic
