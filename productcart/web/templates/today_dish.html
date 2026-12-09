@@ -25,7 +25,7 @@
   <ul class="rp-ings" id="prod">
   {% for k, q in d.ingredients.items() %}{% set line = (o.lines|selectattr('key', 'equalto', k)|first) %}
     <li><span>{{ ingredients[k][0] }}
-      {% if line %}<small class="rp-buy">{{ uah(line.cost) }}{% if line.regular > line.cost %} <s>{{ uah(line.regular) }}</s>{% endif %}{% if k in need %} · <a class="td-toggle" href="{{ toggle[k] }}#prod" aria-label="{{ ingredients[k][0] }} насправді є вдома">є вдома</a>{% endif %}</small>
+      {% if line %}<small class="rp-buy">{{ uah(line.cost) }}{% if line.regular > line.cost %} <s><span class="sr-only">було </span>{{ uah(line.regular) }}</s>{% endif %}{% if k in need %} · <a class="td-toggle" href="{{ toggle[k] }}#prod" aria-label="{{ ingredients[k][0] }} насправді є вдома">є вдома</a>{% endif %}</small>
       {% elif k in have %}<small class="rp-home">є вдома</small>
       {% else %}<small>мабуть, є{% if k in toggle %} · <a class="td-toggle no" href="{{ toggle[k] }}#prod" aria-label="{{ ingredients[k][0] }}: немає, треба купити">немає</a>{% endif %}</small>{% endif %}</span>
       <span>{{ fmt_qty(q, ingredients[k][1]) }}</span></li>

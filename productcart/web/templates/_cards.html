@@ -11,7 +11,7 @@
     <div class="pbody">
       <h3 class="pname">{{ o.name }}</h3>
       {% if stores and stores|length > 1 and o.store_name %}<div class="pstore">{{ o.store_name }}</div>{% endif %}
-      <div class="pprice"><b>{{ uah(o.price) }}</b>{% if o.old_price %}<s>{{ uah(o.old_price) }}</s>{% endif %}</div>
+      <div class="pprice"><b>{{ uah(o.price) }}</b>{% if o.old_price %}<s><span class="sr-only">, було </span>{{ uah(o.old_price) }}</s>{% endif %}</div>
       <div class="punit">{% if up %}{{ uah(up[0]) }}/{{ up[1] }}{% endif %}{% if o.valid_to %} · до {{ o.valid_to }}{% endif %}</div>
       {% set why = [] %}{% for r in reasons %}{% if not r.startswith(('−', 'економія', 'також')) %}{% set _ = why.append(r) %}{% endif %}{% endfor %}{% if why %}<div class="pwhy"><span>{{ why[0] }}</span></div>{% endif %}
       {% if o.promo %}<div class="ppromo">{{ o.promo }}</div>{% endif %}
