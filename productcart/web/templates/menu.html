@@ -157,7 +157,7 @@
   {% for cat, rows in aisles %}{% for l, promo in rows %}{% set disc = promo and l.regular > l.cost %}
     <label class="ct-r"><input type="checkbox" checked autocomplete="off" data-buy="{{ l.key }}" data-cost="{{ l.cost|round(2) }}" data-save="{{ (l.regular - l.cost)|round(2) if disc else 0 }}">
       <span class="ct-c" aria-hidden="true"></span><span class="ct-n">{{ l.name }}</span>
-      <span class="ct-p{% if disc %} g{% endif %}">{% if disc %}<s>{{ l.regular|round|int }}</s>{% endif %}{{ uah(l.cost|round) }}</span></label>
+      <span class="ct-p{% if disc %} g{% endif %}">{# VoiceOver: «Сосиски, було 96 ₴, зараз 52 ₴», а не «Сосиски9652 ₴» #}{% if disc %}<s><span class="sr-only">, було </span>{{ l.regular|round|int }}<span class="sr-only"> ₴</span></s><span class="sr-only">, зараз </span>{% else %}<span class="sr-only">, </span>{% endif %}{{ uah(l.cost|round) }}</span></label>
   {% endfor %}{% endfor %}
   {% for x in m.extras %}<label class="ct-r"><input type="checkbox" checked autocomplete="off" data-buy="x:{{ x }}" data-cost="0" data-save="0"><span class="ct-c" aria-hidden="true"></span><span class="ct-n">{{ x }}</span><span class="ct-p"></span></label>{% endfor %}
   {% for l in m.pantry_lines if not l.buy %}

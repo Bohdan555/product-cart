@@ -214,6 +214,15 @@ def test_nearby_stores_within_radius(client):
     assert "Визначити моє місце" in client.get("/list").text
 
 
+def test_buy_prices_read_right_with_voiceover(client):
+    """Аудит UX (P0): стара й нова ціна не злипаються для VoiceOver («9652 ₴») — перед старою «було», перед новою «зараз»."""
+    register(client)
+    client.get("/menu")
+    buy = client.get("/buy").text
+    assert '<s><span class="sr-only">, було </span>' in buy and '<span class="sr-only">, зараз </span>' in buy
+    assert not re.search(r"<s>\d", buy)                       # жодної «голої» старої ціни
+
+
 def test_menu_page_and_settings(client):
     token = register(client)
     r = client.get("/menu")
