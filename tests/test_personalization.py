@@ -119,7 +119,12 @@ def test_taste_boost_from_foods_is_capped():
         assert ctx.taste(r) == min(2.0, len(r.ingredients)), r.id     # без інших сигналів — рівно стеля 2
 
 
-def test_bookmark_brings_dish_into_week_and_explains_why():
+def test_bookmark_brings_dish_into_week_and_explains_why(monkeypatch):
+    class Fixed(date):        # меню щотижня трохи перемішується (jitter) — тест не має залежати від поточного тижня
+        @classmethod
+        def today(cls):
+            return date(2026, 12, 1)
+    monkeypatch.setattr(menu, "date", Fixed)
     base = [d.recipe.id for d in week(P()).dishes]
     pick = next(r for r in menu.RECIPES if "dinner" in r.meals and r.id not in base and r.minutes <= 60
                 and menu.allowed(r, P(), 60))

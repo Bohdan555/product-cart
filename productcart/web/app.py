@@ -252,7 +252,7 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
     analytics.ph_secret[:] = [app_secret]
     admin_emails = {e.strip().lower() for e in os.environ.get("ADMIN_EMAILS", "").split(",") if e.strip()}
     tpl.env.globals.update(watch_word=watch_word, ic=icons.ic)
-    tpl.env.globals.update(kcal=menu.kcal_per_portion)
+    tpl.env.globals.update(kcal=menu.kcal_per_portion, nutrition=menu.nutrition)
     tpl.env.filters["ph"] = ph_size
     tpl.env.globals["base_url"] = base_url
     tpl.env.filters["phset"] = ph_set
@@ -3020,7 +3020,7 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
         public = rid in menu.RECIPE_BY_ID
         return JSONResponse({
             "id": r.id, "title": r.title, "emoji": r.emoji, "minutes": r.minutes, "kcal": menu.kcal_per_portion(r) or None,
-            "people": people, "photo": absu(ph_size(raw, 540, 720)) if raw else None,
+            "nutrition": menu.nutrition(r), "people": people, "photo": absu(ph_size(raw, 540, 720)) if raw else None,
             "ingredients": [{"key": k, "name": menu.INGREDIENTS[k][0], "qty": menu.fmt_qty(q, menu.INGREDIENTS[k][1]),
                              "emoji": name_visual(menu.INGREDIENTS[k][0])["emoji"]} for k, q in d.ingredients.items()],
             "extras": list(r.extras), "steps": list(r.steps),

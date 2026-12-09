@@ -195,15 +195,41 @@ struct RecipeView: View {
     }
 
     private func ingredients(_ r: RecipeDetail) -> some View {
-        VStack(spacing: 0) {
-            ForEach(r.ingredients, id: \.key) { i in
-                row(i.name, i.qty)
+        VStack(spacing: 20) {
+            VStack(spacing: 0) {
+                ForEach(r.ingredients, id: \.key) { i in
+                    row(i.name, i.qty)
+                }
+                ForEach(r.extras, id: \.self) { x in
+                    row(x, "за смаком")
+                }
             }
-            ForEach(r.extras, id: \.self) { x in
-                row(x, "за смаком")
+            .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Color(.secondarySystemGroupedBackground)))
+            if let n = r.nutrition { kbju(n) }
+        }
+    }
+
+    /// КБЖУ на 1 порцію — чотири числа в один рядок.
+    private func kbju(_ n: Nutrition) -> some View {
+        VStack(spacing: 10) {
+            Text("На 1 порцію").font(.footnote).foregroundStyle(.secondary)
+            HStack(spacing: 4) {
+                cell("\(n.kcal)", "ккал"); cell("\(n.p)", "білки, г"); cell("\(n.f)", "жири, г"); cell("\(n.c)", "вуглеводи, г")
             }
         }
+        .padding(.vertical, 14).padding(.horizontal, 12)
+        .frame(maxWidth: .infinity)
         .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Color(.secondarySystemGroupedBackground)))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("На одну порцію: \(n.kcal) ккал, білки \(n.p) г, жири \(n.f) г, вуглеводи \(n.c) г")
+    }
+
+    private func cell(_ v: String, _ t: String) -> some View {
+        VStack(spacing: 2) {
+            Text(v).font(.system(size: 22, weight: .light)).monospacedDigit()
+            Text(t).font(.caption).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
+        }
+        .frame(maxWidth: .infinity)
     }
 
     private func row(_ name: String, _ qty: String) -> some View {

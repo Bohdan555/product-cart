@@ -272,3 +272,19 @@ def test_all_recipes_pass_audit():
     assert not errors, errors[:10]
     assert not warns, warns[:10]
     assert all("швидко" not in r.likes or r.minutes <= 30 for r in menu.RECIPES)
+
+
+def test_nutrition_per_portion():
+    """КБЖУ порції: таблиця Б/Ж/В узгоджена з ккал (4·Б + 9·Ж + 4·В), є в кожного рецепта, числа правдоподібні."""
+    for k, (p, f, c) in menu.MACROS.items():
+        assert abs(4 * p + 9 * f + 4 * c - menu.KCAL[k]) <= max(5, 0.15 * menu.KCAL[k]), k
+    assert set(menu.MACROS) >= set(menu.KCAL)
+    by = menu.RECIPE_BY_ID
+    for r in menu.RECIPES:
+        n = menu.nutrition(r)
+        assert n and n["kcal"] == menu.kcal_per_portion(r), r.id
+        assert abs(4 * n["p"] + 9 * n["f"] + 4 * n["c"] - n["kcal"]) <= max(40, 0.2 * n["kcal"]), r.id
+        assert 40 <= n["kcal"] <= 1100, r.id                         # порція, а не каструля
+    om = menu.nutrition(by["omelette"])
+    assert om["p"] >= 12 and om["c"] < 10                              # омлет — білки, майже без вуглеводів
+    assert menu.nutrition(by["borscht"])["kcal"] <= 600                # борщ — 4 порції, не 8

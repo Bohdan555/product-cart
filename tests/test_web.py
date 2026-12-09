@@ -1739,3 +1739,12 @@ def test_family_rules(client):
     o2.post("/family/leave", data={"csrf": t2})
     assert o2.get("/api/v1/family").json()["role"] == "alone"
     assert "Сім'я" in client.get("/family").text
+
+
+def test_recipe_shows_kbju(client):
+    """КБЖУ на 1 порцію: на сторінці рецепта й у відповіді для застосунку — ті самі числа, що рахує menu.nutrition."""
+    from productcart import menu
+    n = menu.nutrition(menu.RECIPE_BY_ID["omelette"])
+    html = client.get("/cook/omelette").text
+    assert "rp-kb" in html and f"білки {n['p']} г" in html and f"вуглеводи {n['c']} г" in html
+    assert client.get("/api/v1/recipe/omelette").json()["nutrition"] == n

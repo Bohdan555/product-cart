@@ -33,6 +33,7 @@
 - `taste_log()` — журнал смаків; `remember_cart()` — цифра на значку; `today_need()` — що треба докупити.
 
 ## Ядро (без вебу)
+- КБЖУ порції: `menu.nutrition()` (таблиці `KCAL`, `MACROS`, поправки `KCAL_YIELD`), показ — макрос `rp.kbju()` у `_rp.html`, `.rp-kb` у CSS, `Recipe.swift` `kbju()`.
 - `models.py` — `Profile` (смаки, `dish_snooze`, `menu_hist`, кухня…), `Offer`, `DIETS`.
 - `menu.py` — довідник `INGREDIENTS`, `PANTRY_WORDS`, `SEARCH_TERMS`; підбір: `today()` (Сьогодні), `plan()`/`swap()` (тиждень), `basket()` (що купити), `allowed()`/`snoozed()`/`similar()` (фільтри й «не моє»), `matches_ingredient()`/`_var_hit`/`OTHER_PRODUCT` (акція ↔ інгредієнт).
 - `recipes_*.py` — рецепти (`_r(id, назва, хв, …)`); `RECIPE_BY_ID`.

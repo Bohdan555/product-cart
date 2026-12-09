@@ -181,8 +181,8 @@ RECIPES: list[Recipe] = [
        "Викладіть шарами: половина пюре, фарш, решта пюре.",
        "Змастіть сметаною, посипте сиром і запікайте 25 хвилин при 190 °C."),
     _r("borscht", "Борщ зі свининою", 120, {"класика"}, "свинина", "🥣",
-       {"pork": 1000, "beet": 600, "cabbage": 700, "potato": 700, "carrot": 200, "onion": 150, "tomato_paste": 70, "sour_cream": 150},
-       "Залийте свинину 3 л води й варіть годину, знімаючи піну.",
+       {"pork": 500, "beet": 300, "cabbage": 350, "potato": 350, "carrot": 100, "onion": 100, "tomato_paste": 40, "sour_cream": 100},
+       "Залийте свинину 1,5 л води й варіть годину, знімаючи піну.",
        "Додайте картоплю й капусту, варіть 15 хвилин.",
        "Обсмажте цибулю, моркву й буряк з томатною пастою 10 хвилин.",
        "Додайте засмажку в каструлю, варіть 10 хвилин і дайте настоятися.",
@@ -647,6 +647,32 @@ KCAL = {
     "quinoa": 370, "couscous": 360, "noodles": 350, "spinach": 23, "green_beans": 30, "frozen_veg": 40, "green_onion": 20,
     "lemon": 30, "olives": 150, "coconut_milk": 200, "nuts": 650, "sugar": 400, "tortilla": 300, "puff_pastry": 380,
 }
+# Білки, жири, вуглеводи (г) на 100 г / 100 мл; яйця — на 1 шт. Довідкові середні значення, узгоджені з KCAL
+# (4·Б + 9·Ж + 4·В ≈ ккал — перевіряє тест). Крупи й борошно — сухі, бобові консервовані — як у KCAL.
+MACROS = {
+    "chicken_fillet": (23, 1.5, 0), "chicken_thigh": (18, 12, 0), "minced": (16, 21, 0), "pork": (16, 21, 0),
+    "liver": (20, 6, 1), "fish": (17, 1, 0), "sausages": (11, 23, 2), "eggs": (6.3, 5, 0.4), "milk": (3, 2.5, 4.7),
+    "sour_cream": (2.6, 15, 3), "cottage": (17, 5, 2), "cheese": (25, 28, 0), "butter": (0.6, 82, 0.8),
+    "potato": (2, 0.1, 17), "carrot": (0.9, 0.2, 7), "onion": (1.4, 0.2, 9), "cabbage": (1.3, 0.1, 5.5),
+    "beet": (1.6, 0.2, 9), "mushrooms": (3.1, 0.3, 1.8), "pepper": (1, 0.3, 5.3), "tomatoes_can": (1.2, 0.2, 4.5),
+    "tomato_paste": (4.3, 0.5, 19), "rice": (7, 0.7, 77), "buckwheat": (12.6, 3.3, 62), "pasta": (12, 1.5, 71),
+    "flour": (10, 1.2, 71), "lentils": (24, 1.5, 54), "beans": (6.7, 0.5, 15), "zucchini": (0.6, 0.3, 4.6),
+    "kefir": (3, 2.5, 4), "oil": (0, 99.9, 0), "turkey": (23, 2, 0), "beef": (19, 12.5, 0), "ham": (14, 22, 1.5),
+    "tuna": (24, 5, 0), "cream": (3, 10, 4), "brynza": (18, 20, 0.5), "broccoli": (2.8, 0.4, 5),
+    "cauliflower": (2, 0.3, 4.2), "tomato": (0.9, 0.2, 3.9), "cucumber": (0.7, 0.1, 3), "eggplant": (1, 0.2, 4.5),
+    "pumpkin": (1, 0.1, 5.5), "garlic": (6.4, 0.5, 30), "greens": (2.6, 0.4, 6.3), "corn": (2.5, 1.2, 15),
+    "peas": (3.6, 0.2, 9.8), "apples": (0.4, 0.4, 11), "lavash": (9, 1.2, 56), "bread": (8, 3, 48),
+    "oats": (12.5, 6.5, 62), "bulgur": (12, 1.3, 69), "millet": (11, 3.5, 69), "chickpeas": (19, 6, 55),
+    "pelmeni": (11, 13, 27), "varenyky": (4.5, 2.5, 30), "mayo": (1, 67, 3), "soy_sauce": (6, 0, 7.5),
+    "banana": (1.1, 0.3, 21), "berries": (0.8, 0.4, 9), "avocado": (2, 14.7, 1.8), "yogurt": (4, 2.5, 8),
+    "semolina": (10.3, 1, 70), "crab_sticks": (6, 1, 14), "radish": (0.7, 0.1, 3), "lettuce": (1.4, 0.2, 2),
+    "salmon": (20, 13, 0), "shrimp": (20, 1.2, 0), "mackerel": (18, 13, 0), "herring": (17, 17, 0),
+    "chicken_wings": (18, 13, 0), "bacon": (13, 44, 0.5), "tofu": (13, 7, 2), "quinoa": (14, 6, 64),
+    "couscous": (12.8, 0.6, 74), "noodles": (11, 1.5, 72), "spinach": (2.9, 0.4, 1.4), "green_beans": (1.8, 0.2, 5),
+    "frozen_veg": (2.5, 0.3, 7), "green_onion": (1.3, 0.1, 3.5), "lemon": (0.9, 0.3, 5.5), "olives": (1, 15, 2),
+    "coconut_milk": (2, 20, 3), "nuts": (15, 60, 12), "sugar": (0, 0, 99.8), "tortilla": (8, 7, 50),
+    "puff_pastry": (6, 24, 36),
+}
 # Що реально з'їдається: стегна — без кісток (~70%), олія для смаження — приблизно половина лишається на сковорідці
 KCAL_YIELD = {"chicken_thigh": 0.7, "oil": 0.6}
 _kcal_cache: dict[str, int | None] = {}
@@ -667,6 +693,23 @@ def kcal_per_portion(rec: "Recipe") -> int | None:
     if not rec.mine:
         _kcal_cache[rec.id] = val
     return val
+
+
+def nutrition(rec: "Recipe") -> dict | None:
+    """КБЖУ однієї порції (рецепт — на 4 порції): {"kcal", "p", "f", "c"} — ккал і грами білків, жирів, вуглеводів.
+    Ті самі кількості й поправки (KCAL_YIELD), що й kcal_per_portion. None — якщо для якогось інгредієнта немає даних."""
+    kcal = kcal_per_portion(rec)
+    if kcal is None:
+        return None
+    p = f = c = 0.0
+    for k, q in rec.ingredients.items():
+        if k not in MACROS:
+            return None
+        base = q if INGREDIENTS[k][1] == "pcs" else q / 100
+        y = KCAL_YIELD.get(k, 1.0)
+        mp, mf, mc = MACROS[k]
+        p, f, c = p + base * mp * y, f + base * mf * y, c + base * mc * y
+    return {"kcal": kcal, "p": int(round(p / 4)), "f": int(round(f / 4)), "c": int(round(c / 4))}
 
 
 # ---------- кухонні прилади ----------

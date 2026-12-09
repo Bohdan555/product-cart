@@ -46,12 +46,21 @@ struct RecipeRating: Decodable, Equatable {
     let mine: Int
 }
 
+/// КБЖУ однієї порції (рахує сервер, menu.nutrition): ккал і грами білків, жирів, вуглеводів.
+struct Nutrition: Decodable {
+    let kcal: Int
+    let p: Int
+    let f: Int
+    let c: Int
+}
+
 struct RecipeDetail: Decodable {
     let id: String
     let title: String
     let emoji: String
     let minutes: Int
     let kcal: Int?
+    var nutrition: Nutrition? = nil
     let people: Int
     let photo: String?
     let ingredients: [RecipeIngredient]
