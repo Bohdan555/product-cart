@@ -116,7 +116,7 @@ def ph_set(url: str, sizes: list) -> str:
 
 def create_app(db_path: str | None = None, app_secret: str | None = None, base_url: str | None = None, push_sender=None,
                gateway: SilpoGateway | None = None, secure_cookies: bool | None = None,
-               google: GoogleAuth | None = None, telegram: Telegram | None = None, vision=None, recipe_ai=None) -> FastAPI:
+               google: GoogleAuth | None = None, telegram: Telegram | None = None, vision=None, recipe_ai=None, recipe_review=None) -> FastAPI:
     logs.setup()
     app_secret = app_secret or os.environ.get("APP_SECRET", "")
     vercel_url = os.environ.get("VERCEL_PROJECT_PRODUCTION_URL")  # Vercel задає сам, без https://
@@ -132,7 +132,9 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
     push_send = push_sender or webpush.send                    # у тестах — підробка
     vision = vision or fridge.recognize     # фото холодильника → продукти (у тестах — підробка)
     recipe_ai = recipe_ai or ai_recipes.generate   # нові рецепти від ШІ (у тестах — підробка)
+    recipe_review = recipe_review or ai_recipes.review   # ШІ-редактор для автоматичної перевірки (у тестах — підробка)
     conn.execute(ai_recipes.TABLE)
+    conn.execute(ai_recipes.REVIEWS)
     conn.execute("""CREATE TABLE IF NOT EXISTS recipe_ratings (voter TEXT NOT NULL, recipe_id TEXT NOT NULL, stars INTEGER NOT NULL,
                     at TEXT NOT NULL, PRIMARY KEY (voter, recipe_id))""")
     ai_recipes.load_approved(conn, 0)
@@ -2606,7 +2608,21 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
     # ---------- Нові рецепти від ШІ: черга на схвалення власником ----------
     QUEUE_MAX = 12
 
+    def review_recipes(oidc: str | None) -> dict:
+        """Автоматична перевірка черги (код + ШІ-редактор) і прибирання опублікованих з поганими оцінками."""
+        now = security.iso(security.now())
+        res = {"retired": ai_recipes.retire_poor(conn, now)}
+        if ai_recipes.auto_enabled():
+            try:
+                res.update(ai_recipes.auto_review(conn, recipe_review, now, oidc))
+            except Exception as e:     # немає ключа ШІ, мережа — рецепти лишаються в черзі до наступного разу
+                logs.event(log, "ai_recipes.review_error", logging.WARNING, error=str(root_error(e))[:200])
+                res["review_error"] = str(root_error(e))[:200]
+        ai_recipes.load_approved(conn, 0)
+        return res
+
     def make_recipes(n: int, oidc: str | None) -> dict:
+        t0 = time.monotonic()
         if len(ai_recipes.pending(conn)) >= QUEUE_MAX:
             return {"ok": True, "skipped": "черга повна — спершу перегляньте нові рецепти"}
         try:
@@ -2615,7 +2631,10 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
             logs.event(log, "ai_recipes.error", logging.WARNING, error=str(root_error(e))[:200])
             return {"ok": False, "error": str(root_error(e))[:200]}
         ai_recipes.save_pending(conn, ok, security.iso(security.now()))
-        return {"ok": True, "added": len(ok), "rejected": why}
+        res = {"ok": True, "added": len(ok), "rejected": why}
+        if time.monotonic() - t0 < 25:    # устигаємо в ліміт функції (60 с) — перевіряємо одразу, інакше — крон /cron/recipes-review
+            res["review"] = review_recipes(oidc)
+        return res
 
     @app.get("/cron/recipes")
     async def cron_recipes(request: Request):
@@ -2625,6 +2644,14 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
             return JSONResponse({"ok": False}, status_code=403)
         return await asyncio.to_thread(make_recipes, 3, request.headers.get("x-vercel-oidc-token"))
 
+    @app.get("/cron/recipes-review")
+    async def cron_recipes_review(request: Request):
+        """Через 30 хв після генерації (Vercel Cron): перевірити те, що не встигли, і сховати погано оцінені."""
+        secret = os.environ.get("CRON_SECRET")
+        if not (secret and secrets.compare_digest(request.headers.get("authorization", ""), f"Bearer {secret}")):
+            return JSONResponse({"ok": False}, status_code=403)
+        return await asyncio.to_thread(review_recipes, request.headers.get("x-vercel-oidc-token"))
+
     @app.get("/admin/recipes", response_class=HTMLResponse)
     def admin_recipes(request: Request):
         u, bad = admin_only(request)
@@ -2632,8 +2659,10 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
             return bad
         items = [{"d": d, "r": ai_recipes.to_recipe(d)} for d in ai_recipes.pending(conn)]
         n_ok = conn.execute("SELECT COUNT(*) AS n FROM ai_recipes WHERE status='approved'").fetchone()["n"]
+        done = {st: [dict(d, r=ai_recipes.to_recipe(d)) for d in ai_recipes.recent(conn, st)] for st in ("approved", "rejected", "hidden")}
         return render(request, "admin_recipes.html", u, items=items, n_ok=n_ok, ingredients=menu.INGREDIENTS,
-                      fmt_qty=menu.fmt_qty, msg=request.query_params.get("msg", "")[:200])
+                      fmt_qty=menu.fmt_qty, msg=request.query_params.get("msg", "")[:200], done=done,
+                      auto=ai_recipes.auto_enabled())
 
     @app.post("/admin/recipes/decide")
     async def admin_recipes_decide(request: Request):
@@ -2646,9 +2675,19 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
         rid, ok = str(form.get("id", "")), form.get("v") == "yes"
         if ai_recipes.decide(conn, rid, ok, security.iso(security.now())):
             logs.event(log, "ai_recipes.decided", id=rid, approved=ok)
-            if ok:
-                ai_recipes.load_approved(conn, 0)
+            ai_recipes.load_approved(conn, 0)      # схвалене — на сайт, сховане — геть із сайту
         return go("/admin/recipes")
+
+    @app.post("/admin/recipes/review")
+    async def admin_recipes_review(request: Request):
+        form = await request.form()
+        u, bad = admin_only(request)
+        if bad:
+            return bad
+        if not secrets.compare_digest(str(form.get("csrf", "")), u["csrf"]):
+            return HTMLResponse("Сторінка застаріла. Оновіть її.", status_code=400)
+        res = await asyncio.to_thread(review_recipes, request.headers.get("x-vercel-oidc-token"))
+        return go("/admin/recipes?msg=" + quote(review_msg(res)))
 
     @app.post("/admin/recipes/generate")
     async def admin_recipes_generate(request: Request):
@@ -2659,8 +2698,18 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
         if not secrets.compare_digest(str(form.get("csrf", "")), u["csrf"]):
             return HTMLResponse("Сторінка застаріла. Оновіть її.", status_code=400)
         res = await asyncio.to_thread(make_recipes, 3, request.headers.get("x-vercel-oidc-token"))
-        msg = res.get("skipped") or res.get("error") or f"Додано {res.get('added', 0)}" + (f", відсіяно {len(res.get('rejected') or [])}" if res.get("rejected") else "")
+        msg = res.get("skipped") or res.get("error") or f"Складено {res.get('added', 0)}" + (f", відсіяно одразу {len(res.get('rejected') or [])}" if res.get("rejected") else "")
+        if res.get("review"):
+            msg += ". " + review_msg(res["review"])
         return go("/admin/recipes?msg=" + quote(msg))
+
+    def review_msg(res: dict) -> str:
+        if res.get("review_error"):
+            return "Перевірка не вдалась, рецепти чекають у черзі: " + res["review_error"]
+        if "approved" not in res:
+            return "Автоперевірку вимкнено (AI_RECIPES_AUTO=0)" if not ai_recipes.auto_enabled() else "Черга порожня"
+        return f"Перевірено: на сайті {res['approved']}, відхилено {res['rejected']}" + \
+            (f", сховано за оцінками {len(res['retired'])}" if res.get("retired") else "")
 
     # ---------- «Готую»: рецепти страв, які людина обрала (сьогодні або на тиждень) ----------
     COOK_TTL = timedelta(days=14)
