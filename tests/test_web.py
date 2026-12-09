@@ -1365,6 +1365,7 @@ def test_ai_recipes_queue_validate_approve(tmp_path, monkeypatch):
         return [rec], ["Погана: продукт поза довідником"]
     monkeypatch.setenv("CRON_SECRET", "cron-secret")
     monkeypatch.setenv("ADMIN_EMAILS", "boss@b.ua")
+    monkeypatch.setenv("AI_RECIPES_AUTO", "0")                     # тут — ручне схвалення; автоматика — окремий тест
     app = create_app(str(tmp_path / "w.db"), "test-secret-0123456789", recipe_ai=fake)
     c = TestClient(app, follow_redirects=False)
     assert c.get("/cron/recipes").status_code == 403
@@ -1379,6 +1380,76 @@ def test_ai_recipes_queue_validate_approve(tmp_path, monkeypatch):
     assert rid in menu.RECIPE_BY_ID and "Черга порожня" in c.get("/admin/recipes").text
     assert "Курячі тефтелі в томаті з гречкою" in c.get("/recipes", params={"q": "тефтелі"}).text
     menu.RECIPES[:] = [x for x in menu.RECIPES if x.id != rid]; menu.RECIPE_BY_ID.pop(rid, None)   # не впливати на інші тести
+
+
+AUTO_GOOD = {"title": "Гречка з куркою й цибулею", "meal": "dinner", "minutes": 40, "emoji": "🍲", "likes": [],
+             "ingredients": [{"key": "chicken_fillet", "qty": 600}, {"key": "buckwheat", "qty": 300}, {"key": "onion", "qty": 150}],
+             "extras": ["сіль", "перець"], "photo_query": "buckwheat chicken onion",
+             "steps": ["Наріжте курку й цибулю.", "Обсмажте курку з цибулею 10 хвилин на середньому вогні.",
+                       "Додайте гречку, залийте водою й тушкуйте під кришкою 20 хвилин."]}
+
+
+def test_ai_recipes_auto_review(tmp_path, monkeypatch):
+    """Автоматика: код відсіює зауваження каталогу, ШІ-редактор — решту; рішення — код (усі «так» → на сайті);
+    власник може перевизначити; погано оцінене після публікації ховається саме."""
+    from fastapi.testclient import TestClient
+    from productcart import menu
+    from productcart.web import ai_recipes
+    from productcart.web.app import create_app
+    taken = {ai_recipes._norm(r.title) for r in menu.RECIPES}
+    good, _ = ai_recipes.validate(AUTO_GOOD, taken)
+    assert good and not ai_recipes.code_problems(good), ai_recipes.code_problems(good)
+    sloppy = dict(good, id="ai-sloppy-1", title="Гречка без цибулі в кроках", steps=good["steps"][1:] + ["Подавайте гарячою."])
+    sloppy["steps"] = ["Обсмажте курку 10 хвилин.", "Додайте гречку й тушкуйте 20 хвилин.", "Подавайте гарячою."]
+    assert ai_recipes.code_problems(sloppy)                          # цибуля в продуктах, але не в кроках
+    bad_taste = dict(good, id="ai-badtaste-1", title="Гречка з куркою по-новому")
+    asked = []
+
+    def fake_ai(n, deals, oidc):
+        return [good, sloppy, bad_taste], []
+
+    def fake_review(recs, oidc):
+        asked.extend(d["id"] for d in recs)
+        yes = {k: True for k in ai_recipes.CHECKS}
+        return {good["id"]: dict(yes, id=good["id"], problems=[]),
+                bad_taste["id"]: dict(yes, id=bad_taste["id"], tasty=False, problems=["кисле з солодким"])}
+
+    monkeypatch.setenv("CRON_SECRET", "cron-secret")
+    monkeypatch.setenv("ADMIN_EMAILS", "boss@b.ua")
+    monkeypatch.delenv("AI_RECIPES_AUTO", raising=False)
+    app = create_app(str(tmp_path / "a.db"), "test-secret-0123456789", recipe_ai=fake_ai, recipe_review=fake_review)
+    c = TestClient(app, follow_redirects=False)
+    try:
+        assert c.get("/cron/recipes-review").status_code == 403
+        r = c.get("/cron/recipes", headers={"authorization": "Bearer cron-secret"}).json()
+        assert r["review"]["approved"] == 1 and r["review"]["rejected"] == 2
+        assert sloppy["id"] not in asked                               # код відсіяв — редактора не питали (дешевше)
+        assert good["id"] in menu.RECIPE_BY_ID and bad_taste["id"] not in menu.RECIPE_BY_ID
+        token = register(c, "boss@b.ua")
+        page = c.get("/admin/recipes").text
+        assert "На сайті" in page and "Відхилено" in page and "кисле з солодким" in page and "перевірка кодом" in page
+        c.post("/admin/recipes/decide", data={"csrf": token, "id": bad_taste["id"], "v": "yes"})   # власник повернув
+        assert bad_taste["id"] in menu.RECIPE_BY_ID
+        c.post("/admin/recipes/decide", data={"csrf": token, "id": bad_taste["id"], "v": "no"})    # і передумав
+        assert bad_taste["id"] not in menu.RECIPE_BY_ID
+        conn = app.state.conn
+        for i, st in enumerate((1, 2, 2)):                              # люди оцінили погано
+            conn.execute("INSERT INTO recipe_ratings (voter, recipe_id, stars, at) VALUES (?, ?, ?, ?)", (f"v{i}", good["id"], st, "2026-12-09"))
+        r = c.get("/cron/recipes-review", headers={"authorization": "Bearer cron-secret"}).json()
+        assert r["retired"] == [good["id"]] and good["id"] not in menu.RECIPE_BY_ID
+        assert "Сховано за оцінками" in c.get("/admin/recipes").text
+
+        def broken_review(recs, oidc):
+            raise RuntimeError("немає ключа")
+        ai_recipes.save_pending(conn, [dict(good, id="ai-wait-1", title="Ще одна гречка з куркою")], "2026-12-09")
+        app2 = create_app(str(tmp_path / "a.db"), "test-secret-0123456789", recipe_ai=fake_ai, recipe_review=broken_review)
+        r = TestClient(app2).get("/cron/recipes-review", headers={"authorization": "Bearer cron-secret"}).json()
+        assert "review_error" in r and [d["id"] for d in ai_recipes.pending(app2.state.conn)] == ["ai-wait-1"]   # чекає
+    finally:
+        ids = {good["id"], sloppy["id"], bad_taste["id"], "ai-wait-1"}
+        menu.RECIPES[:] = [x for x in menu.RECIPES if x.id not in ids]
+        for i in ids:
+            menu.RECIPE_BY_ID.pop(i, None)
 
 
 def test_recipe_stars_rating(client):
