@@ -34,8 +34,9 @@ def stems(name: str) -> list[str]:
     return out
 
 
-def mentioned(key: str, text: str) -> bool:
-    """Продукт згадано в тексті: за назвою або за словами-варіантами з довідника (як шукаємо його в магазині)."""
+def mentioned(key: str, text: str, word_start: bool = False) -> bool:
+    """Продукт згадано в тексті: за назвою або за словами-варіантами з довідника (як шукаємо його в магазині).
+    word_start — лише з початку слова (плашки в покроковому режимі: «посоліть» ≠ «олія»)."""
     words = stems(menu.INGREDIENTS[key][0]) + [v[0][:max(3, len(v[0]) - 1)] for v in menu.INGREDIENTS[key][6] if v and len(v[0]) >= 3]
     syn = {"chicken_fillet": ["кур", "філе"], "chicken_thigh": ["кур", "стегн"], "chicken_wings": ["крил"], "fish": ["риб", "хек", "минта"],
            "eggs": ["яйц", "яєць", "яйце"], "cheese": ["сир"], "cottage": ["сир"], "pepper": ["перц", "перець"], "butter": ["масл"],
@@ -43,7 +44,8 @@ def mentioned(key: str, text: str) -> bool:
            "semolina": ["ман"], "tuna": ["тунц", "тунець"], "beef": ["яловичин", "м'ясо", "мʼясо"], "pork": ["свинин", "м'ясо", "мʼясо"],
            "mushrooms": ["гриб", "печериц"], "cabbage": ["капуст"], "sour_cream": ["сметан"], "milk": ["молок"], "onion": ["цибул"],
            "carrot": ["морк"], "potato": ["картопл", "картоп"]}.get(key, [])
-    if any(w and w in text for w in words + syn):
+    hit = (lambda w: re.search(r"(?<![а-яіїєґʼ'])" + re.escape(w), text)) if word_start else (lambda w: w in text)
+    if any(w and hit(w) for w in words + syn):
         return True
     # збірні слова: «наріжте овочі», «пюре», «яєшня», «реберця» — продукт названо загально, це не помилка
     tags = menu.INGREDIENTS[key][5]

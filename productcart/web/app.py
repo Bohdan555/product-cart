@@ -35,7 +35,7 @@ from ..render import CHAIN_NAMES, uah
 from ..sources import demo, silpo, silpo_cart
 from starlette.background import BackgroundTask, BackgroundTasks
 
-from . import ai_recipes, analytics, db, family, fridge, icons, logs, posthog, recipe_import, security, silpo_identity, taste_text, tts, unsplash, webpush
+from . import ai_recipes, analytics, db, family, fridge, icons, logs, posthog, recipe_audit, recipe_import, security, silpo_identity, taste_text, tts, unsplash, webpush
 from .analytics import verify_click
 from .google_oauth import GoogleAuth
 from .telegram import Telegram
@@ -275,7 +275,7 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
     tpl.env.globals["base_url"] = base_url
     tpl.env.filters["phset"] = ph_set
     tpl.env.globals.update(click_url=lambda o: analytics.click_url(app_secret, o), visual=offer_visual, plural=plural,
-                           name_visual=name_visual)
+                           name_visual=name_visual, step_chips=step_chips)
 
     # ---------- допоміжне ----------
     def user_of(request: Request):
@@ -3978,6 +3978,26 @@ def aisles_of(m) -> list[tuple[str, list]]:
     for l, promo in [(l, True) for l in m.promo_lines] + [(l, False) for l in m.other_lines]:
         out.setdefault(name_visual(l.name)["cat"], []).append((l, promo))
     return sorted(out.items(), key=lambda kv: AISLES.index(kv[0]) if kv[0] in AISLES else len(AISLES))
+
+
+GRAINS = ("rice", "buckwheat", "quinoa", "bulgur")
+
+
+def step_chips(steps, ings: dict) -> list[list[dict]]:
+    """Покроковий режим: до кожного кроку — продукти, які в ньому названо, з кількістю на обрані порції (ings уже
+    перераховані). «Вдвічі більше води» біля крупи → плашка «Вода» з числом. Хто що згадано — та сама логіка, що в аудиті."""
+    out = []
+    for s in steps:
+        t, row = str(s).lower(), []
+        for k, q in ings.items():
+            pasta = k == "pasta" and re.search(r"(?<!томатну )(?<!томатна )(?<!томатною )(?<![а-яіїєґ])паст", t)   # «пасту» = макарони, крім томатної
+            if k in menu.INGREDIENTS and (pasta or recipe_audit.mentioned(k, t, word_start=True)):
+                name, unit = menu.INGREDIENTS[k][0], menu.INGREDIENTS[k][1]
+                row.append({"e": name_visual(name)["emoji"], "n": name, "q": menu.fmt_qty(q, unit)})
+                if k in GRAINS and unit == "g" and "вдвічі більш" in t and "вод" in t:
+                    row.append({"e": "💧", "n": "Вода", "q": menu.fmt_qty(2 * q, "ml")})
+        out.append(row[:5])
+    return out
 
 
 def name_visual(name: str) -> dict:

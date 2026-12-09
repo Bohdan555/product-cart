@@ -3085,3 +3085,14 @@ html.ts-big .hx-line{width:150px;height:105px}
 @media (prefers-reduced-motion:reduce){.bd-new{animation:none}}
 .bd-del{display:flex;justify-content:center;margin-top:6px}
 .rp-kb-sh{font-weight:600;color:var(--ink)}
+
+/* ---- Покроковий режим (аудит UX 3A, 9.12): продукти кроку плашками, таймер — велика кнопка, запущені — темні «пігулки» вгорі ---- */
+.cm-pchips{list-style:none;margin:16px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
+.cm-pchips li{background:var(--card);border-radius:999px;padding:9px 14px;font:500 calc(16px*var(--ts,1))/1.2 var(--body)}
+.cm-pchips b{font-weight:700}
+.cm-timer{align-self:stretch;justify-content:center;width:100%;min-height:54px;margin:4px 0 0;background:transparent;color:var(--ink);box-shadow:inset 0 0 0 2px var(--ink);font:700 calc(18px*var(--ts,1))/1 var(--body)}
+.cm-timers{justify-content:center}
+.cm-chip{background:var(--ink);color:var(--bg)}
+.cm-chip.done{background:var(--sticker);color:var(--sticker-ink)}
+.cm-body{justify-content:flex-start}            /* великий шрифт: довгий крок прокручується, а не обрізається згори */
+.cm-body>:first-child{margin-top:auto}.cm-body>:last-child{margin-bottom:auto}

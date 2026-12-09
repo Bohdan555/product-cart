@@ -1,7 +1,8 @@
 {# Режим «Готую»: кроки на весь екран, таймери з кроку, екран не гасне, озвучення й «далі» голосом.
    Виклик: {% from "_cookmode.html" import cookmode with context %}{{ cookmode(title, steps, ings) }}
-   ings — список рядків «🥕 Морква — 150 г» (перший екран «Підготуйте»). #}
-{% macro cookmode(title, steps, ings, rid="") %}
+   ings — список рядків «🥕 Морква — 150 г» (перший екран «Підготуйте»);
+   chips — на кожен крок [{e, n, q}]: продукти цього кроку з кількістю (step_chips у app.py), плашками під текстом. #}
+{% macro cookmode(title, steps, ings, rid="", chips=None) %}
 <button type="button" class="btn cm-open" id="cmOpen">Готувати</button>
 <dialog class="cm" id="cm" aria-label="Покроковий режим: {{ title }}">
   <div class="cm-top">
@@ -20,7 +21,7 @@
     <button type="button" class="btn" id="cmNext">Далі</button>
   </div>
 </dialog>
-<script type="application/json" id="cmData">{{ {"title": title, "steps": steps|list, "ings": ings|list, "rid": rid}|tojson }}</script>
+<script type="application/json" id="cmData">{{ {"title": title, "steps": steps|list, "ings": ings|list, "rid": rid, "chips": chips or []}|tojson }}</script>
 <script>
 (function () {
   var D = JSON.parse(document.getElementById('cmData').textContent), $ = function (id) { return document.getElementById(id); };
@@ -51,6 +52,13 @@
       body.appendChild(ul);
     } else {
       var t = document.createElement('p'); t.className = 'cm-step'; t.textContent = p.text; body.appendChild(t);
+      var cs = (D.chips || [])[stepNo - 1] || [];          // що взяти й скільки — плашками, щоб не вертатися до списку
+      if (cs.length) {
+        var cl = document.createElement('ul'); cl.className = 'cm-pchips'; cl.setAttribute('aria-label', 'Для цього кроку');
+        cs.forEach(function (c) { var li = document.createElement('li'), b = document.createElement('b');
+          li.textContent = (c.e ? c.e + ' ' : '') + c.n + ' '; b.textContent = c.q; li.appendChild(b); cl.appendChild(li); });
+        body.appendChild(cl);
+      }
     }
     var sec = p.text ? minutesIn(p.text) : 0, tb = $('cmTimer');
     tb.hidden = !sec || timers.some(function (x) { return x.step === i; });
@@ -71,7 +79,8 @@
   // ---- таймери: живуть, поки відкрита сторінка; час рахуємо від кінця, тож не «відстають» у фоні ----
   function startTimer() {
     var sec = +$('cmTimer').dataset.sec; if (!sec) return;
-    timers.push({ step: i, end: Date.now() + sec * 1000, name: 'Крок ' + (D.ings.length ? i : i + 1) });
+    var n = D.ings.length ? i : i + 1, c0 = ((D.chips || [])[n - 1] || [])[0];   // таймер звемо за першим продуктом кроку: «🍚 Рис»
+    timers.push({ step: i, end: Date.now() + sec * 1000, name: c0 ? (c0.e ? c0.e + ' ' : '') + c0.n : 'Крок ' + n });
     $('cmTimer').hidden = true; renderTimers();
     if (!tick) tick = setInterval(renderTimers, 500);
     unlockAudio();
@@ -83,7 +92,7 @@
       if (left <= 0 && !t.rang) { t.rang = true; ring(t); }
       if (t.rang && Date.now() - t.end > 60000) return false;          // через хвилину після дзвінка — прибираємо
       var b = document.createElement('button'); b.type = 'button'; b.className = 'cm-chip' + (left <= 0 ? ' done' : '');
-      b.textContent = (left <= 0 ? '⏰ ' + t.name + ' — час!' : '⏱ ' + t.name + ' · ' + fmt(left));
+      b.textContent = (left <= 0 ? '⏰ ' + t.name + ' — час!' : (/^Крок/.test(t.name) ? '⏱ ' : '') + t.name + ' · ' + fmt(left));
       b.setAttribute('aria-label', left <= 0 ? t.name + ': час вийшов, прибрати' : t.name + ': лишилось ' + fmt(left) + ', торкніться, щоб скасувати');
       b.onclick = function () { timers = timers.filter(function (x) { return x !== t; }); renderTimers(); show(); };
       box.appendChild(b); return true;

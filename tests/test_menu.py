@@ -320,3 +320,15 @@ def test_norm_shifts_week_menu():
     target = menu.meal_target(menu.daily_norm(lose))
     assert max(kc(lose)) <= target * 1.3
     assert statistics.mean(kc(gain)) > statistics.mean(kc({})) + 100
+
+
+def test_cookmode_step_chips():
+    """Покроковий режим (аудит UX 3A): до кроку — продукти, названі в ньому, з кількістю на порції; «вдвічі більше води» → «Вода»;
+    «посоліть» ≠ олія, «томатну пасту» ≠ макарони."""
+    from productcart.web.app import step_chips
+    r = menu.RECIPE_BY_ID["chicken-zucchini"]
+    chips = step_chips(r.steps, {k: q / 2 for k, q in r.ingredients.items()})
+    assert [(c["n"], c["q"]) for c in chips[0]] == [("Рис", "150 г"), ("Вода", "300 мл")]
+    assert [c["n"] for c in chips[2]] == ["Кабачок"]                       # «посоліть» — не олія
+    assert [c["n"] for c in step_chips(["Додайте томатну пасту."], {"pasta": 300, "tomato_paste": 70})[0]] == ["Томатна паста"]
+    assert [c["n"] for c in step_chips(["Відваріть пасту 8–10 хвилин."], {"pasta": 300})[0]] == ["Макарони"]
