@@ -38,8 +38,7 @@ from starlette.background import BackgroundTask, BackgroundTasks
 from . import ai_recipes, analytics, db, family, fridge, icons, logs, posthog, recipe_import, security, silpo_identity, taste_text, tts, unsplash, webpush
 from .analytics import verify_click
 from .google_oauth import GoogleAuth
-from .telegram import Telegram
-from . import telegram as tgm
+from . import alerts          # що надсилати push-сповіщенням (бот Telegram прибрано 9.12)
 from .silpo_oauth import SilpoGateway, expires_soon, pkce_pair
 
 HERE = Path(__file__).parent
@@ -116,7 +115,7 @@ def ph_set(url: str, sizes: list) -> str:
 
 def create_app(db_path: str | None = None, app_secret: str | None = None, base_url: str | None = None, push_sender=None,
                gateway: SilpoGateway | None = None, secure_cookies: bool | None = None,
-               google: GoogleAuth | None = None, telegram: Telegram | None = None, vision=None, recipe_ai=None, recipe_review=None) -> FastAPI:
+               google: GoogleAuth | None = None, vision=None, recipe_ai=None, recipe_review=None) -> FastAPI:
     logs.setup()
     app_secret = app_secret or os.environ.get("APP_SECRET", "")
     vercel_url = os.environ.get("VERCEL_PROJECT_PRODUCTION_URL")  # Vercel задає сам, без https://
@@ -127,7 +126,6 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
     gw = gateway or SilpoGateway(conn, redirect_uri=f"{base_url}/auth/silpo/callback")
     secure = base_url.startswith("https://") if secure_cookies is None else secure_cookies
     google = google or GoogleAuth(redirect_uri=f"{base_url}/auth/google/callback")
-    tg = telegram or Telegram()
     vapid = webpush.Vapid.from_secret(app_secret, base_url)     # ключ push-сповіщень — з APP_SECRET, без нового секрету
     push_send = push_sender or webpush.send                    # у тестах — підробка
     vision = vision or fridge.recognize     # фото холодильника → продукти (у тестах — підробка)
@@ -628,13 +626,13 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
 
     @app.get("/me", response_class=HTMLResponse)
     def me_page(request: Request):
-        """Профіль: статистика, кухня (сім'я, час, смаки, свої страви), підключення («Сільпо», Telegram)."""
+        """Профіль: статистика, кухня (сім'я, час, смаки, свої страви), підключення («Сільпо»)."""
         u = user_of(request)
         p, consent = load_profile(u["id"]) if u else (guest_profile(request), False)
         mine = menu.user_recipes(p)
         days = day_labels(p)[:p.dinners]
         ctx = dict(p=p, mine=mine, days=days, taste_n=taste_counts(p), consent=consent, diets=list(DIETS),
-                   link=silpo_link(u["id"]) if u else None, chat=tg_chat(u["id"]) if u else None,
+                   link=silpo_link(u["id"]) if u else None,
                    push_n=len(push_subs(u["id"])) if u else 0,
                    likes=[TAG_LABELS.get(t, t) for t in p.likes][:4], hides=[TAG_LABELS.get(t, t) for t in p.dislikes][:3],
                    fridge_n=len(p.fridge) + len(p.fridge_other), cook_n=len(cooking_items(p)), kitchen=menu.KITCHEN,
@@ -2341,12 +2339,6 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
             later.add_task(push_user, u["id"], "🛒 Кошик у «Сільпо» зібрано",
                            f"{n_pl} {plural(n_pl, 'товар', 'товари', 'товарів')} уже в кошику. Оплатіть — рецепти збережено.",
                            "/silpo/cart", "cart")
-            chat = tg_chat(u["id"])
-            if chat:
-                later.add_task(tg.send, chat["chat_id"],
-                               f"🛒 Кошик у «Сільпо» зібрано: {n_pl} {plural(n_pl, 'товар', 'товари', 'товарів')}.\n"
-                               "Після оплати повертайтесь — рецепти вже збережено 🍳",
-                               [("Мої рецепти", f"{base_url}/cook?bought=1")])
         analytics.track(conn, u["id"], event, placed=len(res["placed"]), missing=len(res["missing"]),
                         had=res["had"], total=res["total"], checkout=bool(res["checkout"]), saving=round(saving, 2), **extra)
         if as_json:
@@ -2548,7 +2540,6 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
             "WHERE user_id IS NOT NULL GROUP BY user_id", (since,)).fetchall()}
         silpo_ = {r["user_id"]: r["store_title"] or "підключено" for r in conn.execute("SELECT user_id, store_title FROM silpo_links").fetchall()}
         push = {r["user_id"]: int(r["n"]) for r in conn.execute("SELECT user_id, COUNT(*) AS n FROM push_subs GROUP BY user_id").fetchall()}
-        tg = {r["user_id"] for r in conn.execute("SELECT user_id FROM tg_links").fetchall()}
         votes = {r["voter"]: int(r["n"]) for r in conn.execute("SELECT voter, COUNT(*) AS n FROM recipe_votes GROUP BY voter").fetchall()}
         out = []
         for r in conn.execute("SELECT u.id, u.email, u.pw_hash, u.created_at, p.data FROM users u LEFT JOIN profiles p ON p.user_id = u.id "
@@ -2561,7 +2552,7 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
             out.append({"id": r["id"], "email": r["email"], "masked": mask_email(r["email"]),
                         "via": "Google" if r["pw_hash"] == "google" else "Email", "since": (r["created_at"] or "")[:10],
                         "last": (last or "")[:10], "n30": n30, "silpo": silpo_.get(r["id"], ""),
-                        "notify": ", ".join(x for x in (f"push×{push[r['id']]}" if r["id"] in push else "", "Telegram" if r["id"] in tg else "") if x),
+                        "notify": f"push×{push[r['id']]}" if r["id"] in push else "",
                         "people": d.get("household") or "", "menu": len(d.get("menu") or []), "cooking": len(d.get("cooking") or []),
                         "likes": len(d.get("dish_likes") or []), "votes": votes.get(f"u:{r['id']}", 0),
                         "fridge": len(d.get("fridge") or []), "my_dishes": len(d.get("my_dishes") or [])})
@@ -3056,7 +3047,6 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
         u = user_of(request)
         p, consent = load_profile(u["id"]) if u else (guest_profile(request), False)
         tn = taste_counts(p)
-        chat = tg_chat(u["id"]) if u else None
         push_n = len(push_subs(u["id"])) if u else 0
         link = silpo_link(u["id"]) if u else None
         return JSONResponse({
@@ -3068,7 +3058,7 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
             "tastes": {"likes": tn[0], "dislikes": tn[1], "seen": bool(p.tastes_seen or p.food_likes or p.food_dislikes)},
             "mine": len(menu.user_recipes(p)),
             "silpo": {"linked": bool(link), "store": link["store_title"] if link else None},
-            "notify": " і ".join((["На телефон"] if push_n else []) + (["Telegram"] if chat else [])) or ("Вимкнено" if u else ""),
+            "notify": ("На телефон" if push_n else ("Вимкнено" if u else "")),
             "family_n": family_size(u["id"]) if u else 0,
             **({"nutrition": body_info(p)} if u else {})})
 
@@ -3580,7 +3570,6 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
         save_profile(u["id"], p, health)
         return go("/dishes")
 
-    # ---------- сповіщення в Telegram ----------
     # ---------- Web Push (PWA) ----------
     def push_subs(user_id: int) -> list:
         return conn.execute("SELECT endpoint, p256dh, auth FROM push_subs WHERE user_id=?", (user_id,)).fetchall()
@@ -3649,9 +3638,6 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
         analytics.track(conn, u["id"], "push_unsubscribed")
         return {"ok": True}
 
-    def tg_chat(user_id: int):
-        return conn.execute("SELECT chat_id, linked_at FROM tg_links WHERE user_id=?", (user_id,)).fetchone()
-
     def pct(x) -> int:
         try:
             return max(0, min(90, int(float(x or 0))))
@@ -3676,21 +3662,17 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
         if bad:
             return bad
         p, _ = load_profile(u["id"])
-        return render(request, "notify.html", u, p=p, chat=tg_chat(u["id"]), tg_on=tg.enabled, bot=tg.bot,
-                      push_n=len(push_subs(u["id"])),
-                      start_url=f"https://t.me/{tg.bot}?start={tgm.link_code(app_secret, u['id'])}",
-                      silpo=silpo_link(u["id"]), saved=saved)
+        return render(request, "notify.html", u, p=p, push_n=len(push_subs(u["id"])), silpo=silpo_link(u["id"]), saved=saved)
 
     @app.get("/api/v1/notify")
     def api_notify(request: Request):
-        """Сповіщення для застосунку: Telegram (підключення, акції, меню тижня, термін придатності) і слова, за акціями на які
+        """Сповіщення для застосунку (push): акції, меню тижня, термін придатності і слова, за акціями на які
         стежимо. Зберегти — POST /notify (ті самі поля: tg_deals, tg_weekly, tg_expiry, watch_default, w+wmin повторювані)."""
         u, bad = need_user(request)
         if bad:
             return JSONResponse({"guest": True}, status_code=200)
         p, _ = load_profile(u["id"])
-        return JSONResponse({"guest": False, "csrf": u["csrf"], "tg_on": bool(tg.enabled), "linked": bool(tg_chat(u["id"])),
-                             "start_url": f"https://t.me/{tg.bot}?start={tgm.link_code(app_secret, u['id'])}" if tg.enabled else None,
+        return JSONResponse({"guest": False, "csrf": u["csrf"],
                              "tg_deals": bool(p.tg_deals), "tg_weekly": bool(p.tg_weekly), "tg_expiry": bool(p.tg_expiry),
                              "expiry_on": PANTRY_ON, "watch_default": p.watch_default,
                              "watch": [{"word": w, "min": (p.watch_min or {}).get(w)} for w in p.watch]})
@@ -3702,9 +3684,6 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
         if bad:
             return bad
         p, health = load_profile(u["id"])
-        if form.get("action") == "unlink":
-            conn.execute("DELETE FROM tg_links WHERE user_id=?", (u["id"],))
-            return go("/notify")
         p.tg_deals, p.tg_weekly = bool(form.get("tg_deals")), bool(form.get("tg_weekly"))
         p.tg_expiry = bool(form.get("tg_expiry"))
         p.watch_default = pct(form.get("watch_default"))
@@ -3726,68 +3705,16 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
         if not word:
             return JSONResponse({"ok": False}, status_code=400)
         save_profile(u["id"], p, health)
-        return JSONResponse({"ok": True, "word": word, "min": p.watch_min.get(word, 0), "linked": bool(tg_chat(u["id"]))})
+        return JSONResponse({"ok": True, "word": word, "min": p.watch_min.get(word, 0)})
 
-    def tg_reply(chat: str, text: str, path: str | None = None, label: str = "Відкрити сайт"):
-        tg.send(chat, text, [(label, f"{base_url}{path}")] if path else None)
-
-    @app.post("/tg/webhook")
-    async def tg_webhook(request: Request):
-        """Повідомлення боту. Telegram підписує запити секретом, який ми задали в setWebhook."""
-        got = request.headers.get("x-telegram-bot-api-secret-token", "")
-        if not tg.enabled or not hmac.compare_digest(got, tgm.webhook_secret(app_secret)):
-            return JSONResponse({"ok": False}, status_code=403)
-        msg = (await request.json()).get("message") or {}
-        chat = msg.get("chat") or {}
-        cid, text = str(chat.get("id") or ""), (msg.get("text") or "").strip()
-        if not cid or chat.get("type") != "private":
-            return {"ok": True}
-        if text.startswith("/start"):
-            uid = tgm.check_code(app_secret, text[6:].strip())
-            if uid and conn.execute("SELECT id FROM users WHERE id=?", (uid,)).fetchone():
-                conn.execute("DELETE FROM tg_links WHERE chat_id=? OR user_id=?", (cid, uid))
-                conn.execute("INSERT INTO tg_links (user_id, chat_id, linked_at) VALUES (?, ?, ?)",
-                             (uid, cid, security.iso(security.now())))
-                analytics.track(conn, uid, "tg_linked")
-                await asyncio.to_thread(tg_reply, cid, "✅ <b>Готово!</b> Писатиму про акції, за якими ви стежите, "
-                                        "великі знижки на те, що ви купуєте, і щопонеділка — меню на тиждень.\n\n"
-                                        "Вимкнути: /stop", "/notify", "Налаштувати")
-            elif conn.execute("SELECT 1 FROM tg_links WHERE chat_id=?", (cid,)).fetchone():
-                await asyncio.to_thread(tg_reply, cid, "Ви вже підключені 👍 Налаштування — на сайті.", "/notify", "Налаштувати")
-            else:
-                await asyncio.to_thread(tg_reply, cid, "Привіт! Щоб отримувати сповіщення, відкрийте «Сповіщення» "
-                                        "на сайті й натисніть «Підключити Telegram».", "/notify")
-        elif text.startswith("/stop"):
-            conn.execute("DELETE FROM tg_links WHERE chat_id=?", (cid,))
-            await asyncio.to_thread(tg_reply, cid, "Сповіщення вимкнено. Повернутись — кнопка на сайті.", "/notify")
-        else:
-            await asyncio.to_thread(tg_reply, cid, "Я надсилаю сповіщення про акції. Налаштування — на сайті.", "/notify",
-                                    "Налаштувати")
-        return {"ok": True}
-
-    @app.get("/tg/setup")
-    def tg_setup():
-        """Під'єднує бота до сайту (setWebhook). Безпечно викликати повторно."""
-        if not tg.enabled:
-            return JSONResponse({"ok": False, "why": "немає TELEGRAM_BOT_TOKEN"}, status_code=503)
-        try:
-            tg.set_webhook(f"{base_url}/tg/webhook", tgm.webhook_secret(app_secret))
-        except Exception as e:
-            return JSONResponse({"ok": False, "why": str(e)[:200]}, status_code=502)
-        return {"ok": True, "bot": tg.bot}
-
-    async def notify_user(uid: int, chat: str | None, menu_day: bool, st: dict) -> None:
-        """Акції й меню тижня — у Telegram (якщо прив'язаний) і push на пристрої (якщо ввімкнені)."""
+    async def notify_user(uid: int, menu_day: bool, st: dict) -> None:
+        """Акції, меню тижня й «скоро зіпсується» — push на пристрої людини."""
         has_push = bool(push_subs(uid))
+        if not has_push:
+            return
 
-        async def deliver(tg_text: str, tg_btn: tuple[str, str], title: str, body: str, url: str, tag: str,
-                          telegram: bool = True, badge: int | None = None) -> bool:
-            ok = False
-            if telegram and chat and tg.enabled:
-                ok = await asyncio.to_thread(tg.send, chat, tg_text, [tg_btn]) or ok
-            if has_push:
-                ok = bool(await asyncio.to_thread(push_user, uid, title, body, url, tag, badge)) or ok
-            return ok
+        async def deliver(title: str, body: str, url: str, tag: str, badge: int | None = None) -> bool:
+            return bool(await asyncio.to_thread(push_user, uid, title, body, url, tag, badge))
 
         p, health = load_profile(uid)
         # один зведений push на всі продукти, яким лишилось ≤ 2 днів (сьогодні / завтра / за 2 дні)
@@ -3802,10 +3729,7 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
             title = f"⏳ Скоро зіпсується: {len(soon)} {plural(len(soon), 'продукт', 'продукти', 'продуктів')}"
             if approx:
                 names += " (≈ приблизно)"
-            if await deliver(f"⏳ Варто використати: {names}.\n" + ("≈ — приблизний термін за видом продукту, точна дата — на упаковці.\n" if approx else "")
-                             + "Підібрали страви з того, що є вдома.",
-                             ("Що приготувати", base_url + url), title, names, url, "expiry",
-                             telegram=False, badge=len(soon)):      # лише push на телефон + число на іконці
+            if await deliver(title, names, url, "expiry", badge=len(soon)):      # push на телефон + число на іконці
                 conn.execute("INSERT INTO tg_sent (user_id, key, sent_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING",
                              (uid, xk, security.iso(security.now())))
                 st["expiry"] = st.get("expiry", 0) + 1
@@ -3824,18 +3748,16 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
                              (uid, k, now))
 
         if p.tg_deals:
-            items = tgm.pick_deals(offers, p, sent)
-            if items and await deliver(tgm.deals_text(items), ("Усі акції", f"{base_url}/list?sort=disc"),
-                                       "🔔 Цікаві акції у «Сільпо»", tgm.deals_short(items), "/list?sort=disc", "deals"):
-                mark(tgm.offer_key(o) for o, _ in items)
+            items = alerts.pick_deals(offers, p, sent)
+            if items and await deliver("🔔 Цікаві акції у «Сільпо»", alerts.deals_short(items), "/list?sort=disc", "deals"):
+                mark(alerts.offer_key(o) for o, _ in items)
                 st["deals"] += 1
         wk = "w:%d-W%02d" % date.today().isocalendar()[:2]
         if p.tg_weekly and menu_day and wk not in sent:
             m, changed = week_menu(p, offers)
             if changed:
                 save_profile(uid, p, health)
-            if m.dishes and await deliver(tgm.menu_text(m, day_labels(p)), ("Відкрити меню", f"{base_url}/menu"),
-                                          "🍽 Меню на тиждень готове",
+            if m.dishes and await deliver("🍽 Меню на тиждень готове",
                                           ", ".join(d.title for d in m.dishes[:3]) + (" і ще" if len(m.dishes) > 3 else ""),
                                           "/menu", "menu"):
                 mark([wk])
@@ -3883,17 +3805,15 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
         db.set_setting(conn, "tg_cron_at", security.iso(security.now()))
         conn.execute("DELETE FROM tg_sent WHERE sent_at < ?", (security.iso(security.now() - timedelta(days=30)),))
         st = {"users": 0, "deals": 0, "menus": 0, "errors": 0}
-        menu_day = tgm.is_menu_day()
-        chats = {r["user_id"]: r["chat_id"] for r in conn.execute("SELECT user_id, chat_id FROM tg_links").fetchall()} \
-            if tg.enabled else {}
-        uids = set(chats) | {r["user_id"] for r in conn.execute("SELECT DISTINCT user_id FROM push_subs").fetchall()}
+        menu_day = alerts.is_menu_day()
+        uids = {r["user_id"] for r in conn.execute("SELECT DISTINCT user_id FROM push_subs").fetchall()}
         for uid in sorted(uids):
             st["users"] += 1
             try:
-                await notify_user(uid, chats.get(uid), menu_day, st)
+                await notify_user(uid, menu_day, st)
             except Exception as e:
                 st["errors"] += 1
-                log.warning("Telegram: розсилка користувачу: %s", str(root_error(e))[:300])
+                log.warning("Push: розсилка користувачу: %s", str(root_error(e))[:300])
         logs.event(log, "tg.cron", logging.WARNING if st["errors"] else logging.INFO, menu_day=menu_day, **st)
         return st
 
