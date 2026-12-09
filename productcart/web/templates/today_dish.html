@@ -32,7 +32,7 @@
   {% endfor %}
   {% for x in d.recipe.extras %}<li><span>{{ x }}</span><span>за смаком</span></li>{% endfor %}
   </ul>
-  {{ rp.kbju(d.recipe) }}
+  {{ rp.kbju(d.recipe, p if user else None) }}
 </section>
 {% if not d.recipe.steps %}<div class="rp-act">{{ cartbtn }}</div>{% endif %}
 

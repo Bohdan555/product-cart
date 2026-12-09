@@ -28,6 +28,7 @@
   {{ pf.row("/profile" if user else "/register", "clock", "Час на страву", "до " ~ p.max_minutes ~ " хв", sheet="shTime" if user else "") }}
   {{ pf.row("/profile/diets" if user else "/register", "block", "Обмеження", ns.d|join(", ") if user and p.diets else "Немає", sheet="shDiets" if user else "") }}
   {{ pf.row("/profile#kitchen" if user else "/register", "stove", "Кухня", kit_txt, sheet="shKitchen" if user else "") }}
+  {{ pf.row("/profile/body" if user else "/register", "bolt", "Моя норма", ("{:,}".format(norm.kcal).replace(",", " ") ~ " ккал на день") if norm else "Вказати", "" if norm else "deal") }}
 </div>
 
 {{ pf.gh("Рецепти й покупки") }}

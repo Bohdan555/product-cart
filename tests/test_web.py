@@ -1748,3 +1748,28 @@ def test_recipe_shows_kbju(client):
     html = client.get("/cook/omelette").text
     assert "rp-kb" in html and f"білки {n['p']} г" in html and f"вуглеводи {n['c']} г" in html
     assert client.get("/api/v1/recipe/omelette").json()["nutrition"] == n
+
+
+def test_body_norm_page_and_api(client):
+    """Моя норма: без згоди не зберігаємо; зберегли — норма в профілі, % норми в рецепті; видалити — стерто."""
+    assert client.get("/profile/body").headers["location"] == "/login"
+    tok = register(client)
+    assert "Вказати" in client.get("/me").text
+    form = {"csrf": tok, "sex": "f", "age": "32", "height": "165", "weight": "68,5", "activity": "light", "goal": "lose"}
+    r = client.post("/profile/body", data=form)
+    assert r.status_code == 400 and "згоду" in r.text
+    assert client.post("/profile/body", data=dict(form, age="7", health_consent="1")).status_code == 400
+    assert client.post("/profile/body", data=dict(form, health_consent="1")).headers["location"] == "/profile/body?saved=1"
+    page = client.get("/profile/body?saved=1").text
+    from productcart import menu
+    n = menu.daily_norm(dict(form, weight="68.5"))
+    assert "ккал на день" in page and str(n["p"]) in page
+    assert "{:,}".format(n["kcal"]).replace(",", " ") + " ккал на день" in client.get("/me").text
+    me = client.get("/api/v1/me").json()
+    assert me["nutrition"]["norm"] == n and me["nutrition"]["body"]["weight"] == 68.5
+    share = client.get("/api/v1/recipe/omelette").json()["norm_share"]
+    assert share == round(menu.kcal_per_portion(menu.RECIPE_BY_ID["omelette"]) / n["kcal"] * 100)
+    assert f"{share}% вашої денної норми" in client.get("/cook/omelette").text
+    j = client.post("/profile/body", data={"csrf": tok, "op": "delete"}, headers={"Accept": "application/json"}).json()
+    assert j["body"] is None and j["norm"] is None
+    assert client.get("/api/v1/recipe/omelette").json()["norm_share"] is None

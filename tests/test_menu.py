@@ -288,3 +288,35 @@ def test_nutrition_per_portion():
     om = menu.nutrition(by["omelette"])
     assert om["p"] >= 12 and om["c"] < 10                              # омлет — білки, майже без вуглеводів
     assert menu.nutrition(by["borscht"])["kcal"] <= 600                # борщ — 4 порції, не 8
+
+
+def test_daily_norm_and_kcal_fit():
+    """Денна норма (Міффлін — Сан-Жеор × активність × мета) і підбір страв під неї."""
+    f = dict(sex="f", age=32, height=165, weight=68, activity="light", goal="lose")
+    n = menu.daily_norm(f)
+    assert 1500 <= n["kcal"] <= 1750 and n["p"] == round(1.8 * 68)
+    assert abs(4 * n["p"] + 9 * n["f"] + 4 * n["c"] - n["kcal"]) < 15
+    m = menu.daily_norm(dict(f, sex="m", goal="keep", activity="mid", weight=80, height=180))
+    assert m["kcal"] > n["kcal"] + 800
+    assert menu.daily_norm(dict(f, age=8)) is None and menu.daily_norm({}) is None and menu.daily_norm(dict(f, sex="x")) is None
+    assert menu.daily_norm(dict(f, weight=40, height=150, age=80, activity="low"))["kcal"] == 1200   # безпечний мінімум
+    assert menu.meal_target(n, meal="breakfast") < menu.meal_target(n, meal="dinner")
+    by = menu.RECIPE_BY_ID
+    light, heavy = by["s-vitamin"], by["kyiv-cutlets"]
+    assert menu.kcal_fit(heavy, n, "lose") < menu.kcal_fit(heavy, n, "keep") < 0
+    assert menu.kcal_fit(by["omelette"], None) == 0.0
+
+
+def test_norm_shifts_week_menu():
+    """«Схуднути» — у меню тижня немає надто ситних страв; «набрати» — середні калорії вищі."""
+    import statistics
+    from productcart import planner
+    from productcart.sources import demo
+    from productcart.models import Profile
+    offs = planner.merge_nearby(demo.load())
+    lose = dict(sex="f", age=32, height=165, weight=68, activity="light", goal="lose")
+    gain = dict(sex="m", age=25, height=185, weight=75, activity="high", goal="gain")
+    kc = lambda b: [menu.kcal_per_portion(d.recipe) for d in menu.plan(offs, Profile(household=2, body=b), dinners=7).dishes]
+    target = menu.meal_target(menu.daily_norm(lose))
+    assert max(kc(lose)) <= target * 1.3
+    assert statistics.mean(kc(gain)) > statistics.mean(kc({})) + 100

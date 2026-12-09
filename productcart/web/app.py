@@ -49,7 +49,7 @@ GOOGLE_COOKIE = "pc_google"  # state і PKCE verifier незавершеного
 CART_COOKIE = "pc_cart_n"  # скільки товарів у кошику «Сільпо» (лише для значка)
 GUEST_COOKIE = "pc_guest"  # налаштування меню гостя (без реєстрації), зашифровані
 # Кнопка «←» на внутрішніх сторінках: куди повертатись (вкладки й сторінки зі своєю «←» тут не перелічені)
-BACK = {"/family": "/me", "/fridge": "/", "/pantry": "/", "/menu": "/", "/buy": "/", "/cook": "/", "/profile": "/me", "/notify": "/me",
+BACK = {"/family": "/me", "/profile/body": "/me", "/fridge": "/", "/pantry": "/", "/menu": "/", "/buy": "/", "/cook": "/", "/profile": "/me", "/notify": "/me",
         "/silpo": "/me", "/privacy": "/me", "/photos": "/me", "/admin/stats": "/me", "/login": "/", "/register": "/"}
 cur_kit: contextvars.ContextVar = contextvars.ContextVar("cur_kit", default=None)   # прилади з поточного запиту
 warm_soon: contextvars.ContextVar = contextvars.ContextVar("warm_soon", default=None)  # магазин, який варто оновити
@@ -252,7 +252,7 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
     analytics.ph_secret[:] = [app_secret]
     admin_emails = {e.strip().lower() for e in os.environ.get("ADMIN_EMAILS", "").split(",") if e.strip()}
     tpl.env.globals.update(watch_word=watch_word, ic=icons.ic)
-    tpl.env.globals.update(kcal=menu.kcal_per_portion, nutrition=menu.nutrition)
+    tpl.env.globals.update(kcal=menu.kcal_per_portion, nutrition=menu.nutrition, daily_norm=menu.daily_norm, meal_target=menu.meal_target)
     tpl.env.filters["ph"] = ph_size
     tpl.env.globals["base_url"] = base_url
     tpl.env.filters["phset"] = ph_set
@@ -620,7 +620,7 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
                    push_n=len(push_subs(u["id"])) if u else 0,
                    likes=[TAG_LABELS.get(t, t) for t in p.likes][:4], hides=[TAG_LABELS.get(t, t) for t in p.dislikes][:3],
                    fridge_n=len(p.fridge) + len(p.fridge_other), cook_n=len(cooking_items(p)), kitchen=menu.KITCHEN,
-                   fam=family.state(conn, u["id"]) if u else None)
+                   fam=family.state(conn, u["id"]) if u else None, norm=menu.daily_norm(p.body) if u else None)
         return render(request, "me.html", u, **ctx)
 
     @app.post("/client-log")
@@ -916,6 +916,60 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
             return bad
         p, consent = load_profile(u["id"])
         return profile_page(request, u, p, consent, welcome=welcome)
+
+    def norm_share(r, p: Profile) -> int | None:
+        """Яка частка денної норми людини в одній порції, %."""
+        norm, kc = menu.daily_norm(p.body), menu.kcal_per_portion(r)
+        return int(round(kc / norm["kcal"] * 100)) if norm and kc else None
+
+    tpl.env.globals.update(norm_share=norm_share)
+
+    # ---------- моя норма КБЖУ: дані тіла (здоров'я — лише зі згодою) → норма → підбір страв ----------
+    def body_info(p: Profile) -> dict:
+        norm = menu.daily_norm(p.body)
+        return {"body": p.body or None, "norm": norm,
+                "meals": {m: menu.meal_target(norm, meal=m) for m in ("breakfast", "lunch", "dinner")} if norm else None,
+                "activity": [{"key": k, "name": v[1], "note": v[2]} for k, v in menu.ACTIVITY.items()],
+                "goals": [{"key": k, "name": v[2]} for k, v in menu.GOALS.items()]}
+
+    @app.get("/profile/body", response_class=HTMLResponse)
+    def body_form(request: Request):
+        u, bad = need_user(request)
+        if bad:
+            return remember_origin(request, bad)
+        p, consent = load_profile(u["id"])
+        return render(request, "body.html", u, p=p, consent=consent, bi=body_info(p), saved=bool(request.query_params.get("saved")))
+
+    @app.post("/profile/body")
+    async def body_save(request: Request):
+        """Зберегти (або op=delete — видалити) дані тіла. Застосунок (Accept: json) отримує норму JSON-ом."""
+        form = await request.form()
+        u, bad = need_user(request, str(form.get("csrf", "")))
+        if bad:
+            return bad
+        as_json = "application/json" in (request.headers.get("accept") or "")
+        p, consent = load_profile(u["id"])
+
+        def fail(msg: str):
+            if as_json:
+                return JSONResponse({"error": msg}, status_code=400)
+            return render(request, "body.html", u, p=p, consent=consent, bi=body_info(p), error=msg, form=form, status=400)
+        if form.get("op") == "delete":
+            p.body = {}
+            analytics.track(conn, u["id"], "body_deleted")
+        else:
+            b = menu.clean_body({k: form.get(k) for k in ("sex", "age", "height", "weight", "activity", "goal")})
+            if not b:
+                return fail("Перевірте дані: вік 14–100, зріст 120–230 см, вага 35–250 кг, і оберіть стать, активність та мету.")
+            if not (consent or form.get("health_consent")):
+                return fail("Вага, зріст і мета — це дані про здоров'я. Позначте згоду, щоб ми їх врахували.")
+            p.body, consent = b, True
+            analytics.track(conn, u["id"], "body_saved", goal=b["goal"], activity=b["activity"])
+        p.menu, p.menu_skip = [], []                 # меню тижня перебудуємо під нову норму
+        save_profile(u["id"], p, consent)
+        if as_json:
+            return JSONResponse(body_info(p))
+        return go("/profile/body?saved=1" if p.body else "/me")
 
     @app.get("/profile/diets", response_class=HTMLResponse)
     def diets_form(request: Request):
@@ -2950,7 +3004,8 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
             "mine": len(menu.user_recipes(p)),
             "silpo": {"linked": bool(link), "store": link["store_title"] if link else None},
             "notify": " і ".join((["На телефон"] if push_n else []) + (["Telegram"] if chat else [])) or ("Вимкнено" if u else ""),
-            "family_n": family_size(u["id"]) if u else 0})
+            "family_n": family_size(u["id"]) if u else 0,
+            **({"nutrition": body_info(p)} if u else {})})
 
     @app.get("/api/v1/tastes")
     def api_tastes(request: Request):
@@ -3020,7 +3075,7 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
         public = rid in menu.RECIPE_BY_ID
         return JSONResponse({
             "id": r.id, "title": r.title, "emoji": r.emoji, "minutes": r.minutes, "kcal": menu.kcal_per_portion(r) or None,
-            "nutrition": menu.nutrition(r), "people": people, "photo": absu(ph_size(raw, 540, 720)) if raw else None,
+            "nutrition": menu.nutrition(r), "norm_share": norm_share(r, p), "people": people, "photo": absu(ph_size(raw, 540, 720)) if raw else None,
             "ingredients": [{"key": k, "name": menu.INGREDIENTS[k][0], "qty": menu.fmt_qty(q, menu.INGREDIENTS[k][1]),
                              "emoji": name_visual(menu.INGREDIENTS[k][0])["emoji"]} for k, q in d.ingredients.items()],
             "extras": list(r.extras), "steps": list(r.steps),

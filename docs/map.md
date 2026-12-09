@@ -33,6 +33,7 @@
 - `taste_log()` — журнал смаків; `remember_cart()` — цифра на значку; `today_need()` — що треба докупити.
 
 ## Ядро (без вебу)
+- Моя норма: `menu.daily_norm()`, `meal_target()`, `kcal_fit()` (у `Taste.taste`), поле `Profile.body`; сторінка `body.html`, `/profile/body` і `body_info()` в `app.py`, `nutrition` у `/api/v1/me`, `norm_share` у `/api/v1/recipe`; застосунок — `Body.swift`.
 - КБЖУ порції: `menu.nutrition()` (таблиці `KCAL`, `MACROS`, поправки `KCAL_YIELD`), показ — макрос `rp.kbju()` у `_rp.html`, `.rp-kb` у CSS, `Recipe.swift` `kbju()`.
 - `models.py` — `Profile` (смаки, `dish_snooze`, `menu_hist`, кухня…), `Offer`, `DIETS`.
 - `menu.py` — довідник `INGREDIENTS`, `PANTRY_WORDS`, `SEARCH_TERMS`; підбір: `today()` (Сьогодні), `plan()`/`swap()` (тиждень), `basket()` (що купити), `allowed()`/`snoozed()`/`similar()` (фільтри й «не моє»), `matches_ingredient()`/`_var_hit`/`OTHER_PRODUCT` (акція ↔ інгредієнт).

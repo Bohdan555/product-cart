@@ -205,14 +205,18 @@ struct RecipeView: View {
                 }
             }
             .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Color(.secondarySystemGroupedBackground)))
-            if let n = r.nutrition { kbju(n) }
+            if let n = r.nutrition { kbju(n, share: r.normShare) }
         }
     }
 
     /// КБЖУ на 1 порцію — чотири числа в один рядок.
-    private func kbju(_ n: Nutrition) -> some View {
+    private func kbju(_ n: Nutrition, share: Int?) -> some View {
         VStack(spacing: 10) {
-            Text("На 1 порцію").font(.footnote).foregroundStyle(.secondary)
+            HStack(spacing: 4) {
+                Text("На 1 порцію")
+                if let share { Text("· \(share)% вашої денної норми").fontWeight(.semibold).foregroundStyle(.primary) }
+            }
+            .font(.footnote).foregroundStyle(.secondary)
             HStack(spacing: 4) {
                 cell("\(n.kcal)", "ккал"); cell("\(n.p)", "білки, г"); cell("\(n.f)", "жири, г"); cell("\(n.c)", "вуглеводи, г")
             }
@@ -221,7 +225,7 @@ struct RecipeView: View {
         .frame(maxWidth: .infinity)
         .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Color(.secondarySystemGroupedBackground)))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("На одну порцію: \(n.kcal) ккал, білки \(n.p) г, жири \(n.f) г, вуглеводи \(n.c) г")
+        .accessibilityLabel("На одну порцію\(share.map { " (\($0)% вашої денної норми)" } ?? ""): \(n.kcal) ккал, білки \(n.p) г, жири \(n.f) г, вуглеводи \(n.c) г")
     }
 
     private func cell(_ v: String, _ t: String) -> some View {

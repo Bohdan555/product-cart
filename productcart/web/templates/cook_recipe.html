@@ -13,7 +13,7 @@
     {% for k, q in d.ingredients.items() %}<li><span>{{ ingredients[k][0] }}</span><span>{{ fmt_qty(q, ingredients[k][1]) }}</span></li>{% endfor %}
     {% for x in r.extras %}<li><span>{{ x }}</span><span>за смаком</span></li>{% endfor %}
   </ul>
-  {{ rp.kbju(r) }}
+  {{ rp.kbju(r, p if user else None) }}
 </section>
 {% if r.steps %}
 <section class="rc-pane" id="rcS" hidden>{{ rp.steps(r.steps) }}</section>

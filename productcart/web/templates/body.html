@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block turbocache %}no-cache{% endblock %}
+{% block title %}Моя норма — Кошик з акцій{% endblock %}
+{% block hback %}<a class="td-back hback" href="/me" aria-label="Назад">←</a>{% endblock %}
+{% block body %}
+{# Моя норма КБЖУ: стать, вік, зріст, вага, активність, мета → денна норма (menu.daily_norm) → підбір страв за калоріями.
+   Це дані про здоров'я: лише зі згодою; «Видалити мої дані» — стираємо. Одна головна дія — «Зберегти». #}
+{% set b = (form if form else (bi.body or {})) %}
+{% set n = bi.norm %}
+<div class="pf bd">
+<h1 class="pf-h">Моя норма</h1>
+{% if error %}<p class="fm-err" role="alert">{{ error }}</p>{% endif %}
+
+{% if n %}
+<div class="bd-norm{% if saved %} bd-new{% endif %}">
+  <p class="bd-k"><b>{{ "{:,}".format(n.kcal).replace(",", " ") }}</b> ккал на день</p>
+  <div class="rp-kb-r"><span><b>{{ n.p }}</b>білки, г</span><span><b>{{ n.f }}</b>жири, г</span><span><b>{{ n.c }}</b>вуглеводи, г</span></div>
+  <p class="bd-m">Сніданок ≈ {{ bi.meals.breakfast }} · обід ≈ {{ bi.meals.lunch }} · вечеря ≈ {{ bi.meals.dinner }} ккал</p>
+</div>
+<p class="fm-note">Страви, які ближчі до цих калорій, тепер показуємо першими — у колоді, меню тижня й «Рецептах».</p>
+{% else %}
+<p class="fm-lead">Вкажіть свої дані — порахуємо денну норму калорій і підбиратимемо страви під неї.</p>
+{% endif %}
+
+<form method="post" action="/profile/body" class="bd-f" data-turbo="false" novalidate>
+  <input type="hidden" name="csrf" value="{{ user.csrf }}">
+  <div class="pf-seg bd-sex" role="radiogroup" aria-label="Стать">
+    <label><input type="radio" name="sex" value="f" {% if b.sex == 'f' %}checked{% endif %}><span>Жінка</span></label>
+    <label><input type="radio" name="sex" value="m" {% if b.sex == 'm' %}checked{% endif %}><span>Чоловік</span></label>
+  </div>
+  <div class="pf-grp">
+    <label class="pf-row bd-in"><span class="pf-rt">Вік</span><input type="number" name="age" inputmode="numeric" min="14" max="100" value="{{ b.age or '' }}" placeholder="30"><i>років</i></label>
+    <label class="pf-row bd-in"><span class="pf-rt">Зріст</span><input type="number" name="height" inputmode="numeric" min="120" max="230" value="{{ b.height or '' }}" placeholder="170"><i>см</i></label>
+    <label class="pf-row bd-in"><span class="pf-rt">Вага</span><input type="text" name="weight" inputmode="decimal" value="{{ b.weight or '' }}" placeholder="70"><i>кг</i></label>
+  </div>
+  <h2 class="pf-gh">Активність</h2>
+  <div class="pf-grp">
+    {% for a in bi.activity %}<label class="pf-row bd-opt"><input type="radio" name="activity" value="{{ a.key }}" {% if b.activity == a.key %}checked{% endif %}>
+      <span class="pf-rt">{{ a.name }}<small>{{ a.note }}</small></span><i class="bd-dot" aria-hidden="true"></i></label>{% endfor %}
+  </div>
+  <h2 class="pf-gh">Мета</h2>
+  <div class="pf-seg bd-goal" role="radiogroup" aria-label="Мета">
+    {% for g in bi.goals %}<label><input type="radio" name="goal" value="{{ g.key }}" {% if b.goal == g.key %}checked{% endif %}><span>{{ g.name }}</span></label>{% endfor %}
+  </div>
+  {% if not consent %}<label class="pf-consent"><input type="checkbox" name="health_consent" value="1">
+    <span>Дозволяю використовувати ці дані для підбору страв</span></label>{% endif %}
+  <p class="pf-cap">Це дані про здоров'я. Використовуємо їх лише для підбору страв і нікому не передаємо. Норма орієнтовна (формула Міффліна — Сан-Жеора) і не замінює пораду лікаря.</p>
+  <button type="submit" class="btn">{{ "Зберегти" if n else "Порахувати" }}</button>
+</form>
+{% if n %}<form method="post" action="/profile/body" data-turbo="false" class="bd-del" onsubmit="return confirm('Видалити ваші дані й норму?')">
+  <input type="hidden" name="csrf" value="{{ user.csrf }}"><input type="hidden" name="op" value="delete">
+  <button type="submit" class="fm-renew">Видалити мої дані</button></form>{% endif %}
+</div>
+{% endblock %}

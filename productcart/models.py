@@ -78,6 +78,9 @@ class Profile:
     """Вподобання покупця. Заповнює сам покупець (анкета), частину можна підтягнути з MCP Сільпо."""
     name: str = "Мій профіль"
     household: int = 1
+    # Тіло й мета для денної норми КБЖУ (дані про здоров'я — лише зі згодою): sex m|f, age, height (см), weight (кг),
+    # activity low|light|mid|high, goal lose|keep|gain. Порожньо — норму не рахуємо й страви за калоріями не підбираємо.
+    body: dict = field(default_factory=dict)
     diets: list[str] = field(default_factory=list)          # ключі з DIETS
     likes: list[str] = field(default_factory=list)          # теги або категорії: "dairy", "fish", "coffee"…
     dislikes: list[str] = field(default_factory=list)       # теги, які не показувати взагалі

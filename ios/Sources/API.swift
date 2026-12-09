@@ -61,6 +61,7 @@ struct RecipeDetail: Decodable {
     let minutes: Int
     let kcal: Int?
     var nutrition: Nutrition? = nil
+    var normShare: Int? = nil          // % денної норми людини в одній порції (якщо вказала свої дані)
     let people: Int
     let photo: String?
     let ingredients: [RecipeIngredient]

@@ -24,6 +24,7 @@ struct MeResponse: Decodable {
     let silpo: Silpo
     let notify: String
     var familyN: Int? = nil
+    var nutrition: NormInfo? = nil
 }
 
 extension Notification.Name {
@@ -154,6 +155,7 @@ struct ProfileView: View {
                     } label: { Label("Час на страву", systemImage: "clock") }
                     row("nosign", "Обмеження", me.diets.isEmpty ? "Немає" : names(me.diets, me.dietOptions)) { sheet = "diets" }
                     row("frying.pan", "Кухня", me.kitchen.isEmpty ? "Будь-яка" : names(me.kitchen, me.kitchenOptions)) { sheet = "kitchen" }
+                    row("bolt", "Моя норма", me.nutrition?.norm.map { "\($0.kcal.formatted(.number.locale(Locale(identifier: "uk_UA")))) ккал на день" } ?? "Вказати") { sheet = "body" }
                 }
             }
             Section("Рецепти й покупки") {
@@ -239,7 +241,9 @@ struct ProfileView: View {
     @ViewBuilder
     private func sheetView(_ me: MeResponse) -> some View {
         NavigationStack {
-            if sheet == "kitchen" {
+            if sheet == "body" {
+                BodyView(initial: me.nutrition, consent: me.consent, csrf: me.csrf) { Task { await model.load() } }
+            } else if sheet == "kitchen" {
                 TogglesSheet(title: "Кухня", options: me.kitchenOptions, selected: me.kitchen,
                              note: "Пропонуємо лише страви, які можна приготувати тим, що у вас є. Нічого не вибрано — підійде будь-яка.") {
                     model.setKitchen($0)
@@ -250,7 +254,7 @@ struct ProfileView: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents(sheet == "body" ? [.large] : [.medium, .large])
         .presentationCornerRadius(28)
     }
 }

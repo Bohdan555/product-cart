@@ -18,9 +18,9 @@
 <div class="rp-ph">{% if r.id in photos %}<img src="{{ photos[r.id]|ph(540, 720) }}" srcset="{{ photos[r.id]|phset([(360, 480), (540, 720)]) }}" sizes="180px" alt="" fetchpriority="high" decoding="async">{% else %}<span class="e" aria-hidden="true">{{ r.emoji }}</span>{% endif %}</div>
 {% endmacro %}
 
-{% macro kbju(r) %}{% set n = nutrition(r) %}{% if n %}{# КБЖУ однієї порції — рахує menu.nutrition() #}
-<div class="rp-kb" aria-label="На одну порцію: {{ n.kcal }} ккал, білки {{ n.p }} г, жири {{ n.f }} г, вуглеводи {{ n.c }} г">
-  <p class="rp-kb-t" aria-hidden="true">На 1 порцію</p>
+{% macro kbju(r, p=None) %}{% set n = nutrition(r) %}{% set sh = norm_share(r, p) if p else None %}{% if n %}{# КБЖУ однієї порції — рахує menu.nutrition() #}
+<div class="rp-kb" aria-label="На одну порцію{% if sh %} ({{ sh }}% вашої денної норми){% endif %}: {{ n.kcal }} ккал, білки {{ n.p }} г, жири {{ n.f }} г, вуглеводи {{ n.c }} г">
+  <p class="rp-kb-t" aria-hidden="true">На 1 порцію{% if sh %} · <b class="rp-kb-sh">{{ sh }}% вашої денної норми</b>{% endif %}</p>
   <div class="rp-kb-r" aria-hidden="true"><span><b>{{ n.kcal }}</b>ккал</span><span><b>{{ n.p }}</b>білки, г</span><span><b>{{ n.f }}</b>жири, г</span><span><b>{{ n.c }}</b>вуглеводи, г</span></div>
 </div>{% endif %}
 {% endmacro %}

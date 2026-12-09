@@ -712,6 +712,65 @@ def nutrition(rec: "Recipe") -> dict | None:
     return {"kcal": kcal, "p": int(round(p / 4)), "f": int(round(f / 4)), "c": int(round(c / 4))}
 
 
+# ---------- денна норма КБЖУ ----------
+ACTIVITY = {"low": (1.2, "Мало руху", "сидяча робота, без спорту"), "light": (1.375, "Трохи", "прогулянки, спорт 1–2 рази на тиждень"),
+            "mid": (1.55, "Помірно", "спорт 3–5 разів на тиждень"), "high": (1.725, "Багато", "фізична робота чи щоденний спорт")}
+GOALS = {"lose": (0.85, 1.8, "Схуднути"), "keep": (1.0, 1.4, "Тримати вагу"), "gain": (1.1, 1.8, "Набрати м'язи")}
+# частка денної норми на один прийом їжі
+MEAL_SHARE = {"breakfast": 0.25, "lunch": 0.35, "dinner": 0.35}
+
+
+def clean_body(d: dict) -> dict | None:
+    """Перевірені дані тіла або None, якщо чогось бракує чи числа нереальні."""
+    try:
+        b = {"sex": str(d.get("sex", "")), "age": int(float(d.get("age"))), "height": int(float(d.get("height"))),
+             "weight": round(float(str(d.get("weight")).replace(",", ".")), 1),
+             "activity": str(d.get("activity", "")), "goal": str(d.get("goal", ""))}
+    except (TypeError, ValueError):
+        return None
+    if (b["sex"] not in ("m", "f") or not 14 <= b["age"] <= 100 or not 120 <= b["height"] <= 230
+            or not 35 <= b["weight"] <= 250 or b["activity"] not in ACTIVITY or b["goal"] not in GOALS):
+        return None
+    return b
+
+
+def daily_norm(body: dict | None) -> dict | None:
+    """Денна норма {"kcal", "p", "f", "c"}: базовий обмін за Міффліном — Сан-Жеором × активність × мета.
+    Білки — г на кг ваги за метою, жири — 30% калорій, вуглеводи — решта. Не нижче безпечного мінімуму (1200/1500 ккал)."""
+    b = clean_body(body or {})
+    if not b:
+        return None
+    bmr = 10 * b["weight"] + 6.25 * b["height"] - 5 * b["age"] + (5 if b["sex"] == "m" else -161)
+    k_goal, protein_kg, _ = GOALS[b["goal"]]
+    kcal = max(1500 if b["sex"] == "m" else 1200, bmr * ACTIVITY[b["activity"]][0] * k_goal)
+    kcal = int(round(kcal / 10) * 10)
+    p = round(protein_kg * b["weight"])
+    f = round(kcal * 0.3 / 9)
+    c = max(0, round((kcal - 4 * p - 9 * f) / 4))
+    return {"kcal": kcal, "p": p, "f": f, "c": c}
+
+
+def meal_target(norm: dict | None, r: "Recipe | None" = None, meal: str | None = None) -> int | None:
+    """Скільки ккал на один прийом: сніданок — 25% норми, обід і вечеря — по 35%."""
+    if not norm:
+        return None
+    if meal is None:
+        meal = "breakfast" if r is not None and "breakfast" in r.meals and "dinner" not in r.meals else "dinner"
+    return int(norm["kcal"] * MEAL_SHARE.get(meal, 0.35))
+
+
+def kcal_fit(rec: "Recipe", norm: dict | None, goal: str = "keep") -> float:
+    """Штраф (≤ 0) за те, що порція далеко від норми на прийом: ±15% — без штрафу, далі росте, не більше 3.
+    Схуднення — перебір карається сильніше, набір — недобір."""
+    target = meal_target(norm, rec)
+    kc = kcal_per_portion(rec)
+    if not target or not kc:
+        return 0.0
+    dev = (kc - target) / target
+    w = (3.0 if dev > 0 else 1.5) if goal == "lose" else ((3.0 if dev < 0 else 1.5) if goal == "gain" else 2.0)
+    return -min(3.0, w * max(0.0, abs(dev) - 0.15))
+
+
 # ---------- кухонні прилади ----------
 KITCHEN = {"stove": "Плита", "oven": "Духовка", "multicooker": "Мультиварка", "airfryer": "Аерогриль",
            "microwave": "Мікрохвильовка", "blender": "Блендер"}      # назва; іконка — icons.ic(ключ)
@@ -840,6 +899,7 @@ class Taste:
     """ОДНА логіка «наскільки страва під людину» для всіх екранів (колода, тиждень, головна, «Рецепти»).
     Сигнали й ваги: закладка +2; 5★ +2, 4★ +1.2; «Готую»/«Смачно» зі свайпу +1; улюблені продукти з анкети +1 кожен,
     разом не більше 2; теги з анкети +1; білок як у вподобаних +0.5; схожа на страву з 4–5★ +0.6.
+    Своя норма КБЖУ: порція далеко від норми на прийом — штраф до −3 (kcal_fit).
     Жорсткі правила (дієти, «не їм», «не моє», 1–2★) — окремо, в allowed(): уподобання їх не обходять."""
 
     def __init__(self, profile: Profile, mine: list | None = None):
@@ -854,6 +914,9 @@ class Taste:
         loved = {k for k, v in self.ratings.items() if v >= 4}
         self.like_proteins = {by[x].protein for x in self.dish_likes | self.dish_up | loved if x in by}
         self.loved = [by[x] for x in loved if x in by]
+        body = getattr(profile, "body", None) or {}
+        self.norm = daily_norm(body)                      # своя норма КБЖУ → страви ближче до неї
+        self.goal = body.get("goal", "keep")
 
     def taste(self, r: Recipe) -> float:
         st = self.ratings.get(r.id, 0)
@@ -864,6 +927,8 @@ class Taste:
             s += 0.5
         if st < 4 and any(o.id != r.id and similar(o, r) for o in self.loved):
             s += 0.6
+        if self.norm:
+            s += kcal_fit(r, self.norm, self.goal)
         return s
 
     def personal(self, r: Recipe) -> float:
