@@ -53,12 +53,8 @@ CREATE TABLE IF NOT EXISTS offers_cache (
   chain TEXT NOT NULL, store_id TEXT NOT NULL, fetched_at TEXT NOT NULL, data TEXT NOT NULL,
   PRIMARY KEY (chain, store_id)
 );
--- Telegram: чат, який людина сама прив'язала через /start, і що вже надіслали (щоб не повторюватись).
-CREATE TABLE IF NOT EXISTS tg_links (
-  user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
-  chat_id TEXT NOT NULL,
-  linked_at TEXT NOT NULL
-);
+-- Бот Telegram прибрано 9.12.2026: номери чатів більше не зберігаємо — видаляємо разом із таблицею.
+DROP TABLE IF EXISTS tg_links;
 -- Web Push: підписки браузерів/PWA (на одного користувача може бути кілька пристроїв)
 CREATE TABLE IF NOT EXISTS push_subs (
   endpoint TEXT PRIMARY KEY,
@@ -89,6 +85,7 @@ CREATE TABLE IF NOT EXISTS taste_log (
 CREATE INDEX IF NOT EXISTS ix_taste_log_user ON taste_log (user_id, ts);
 -- Озвучка рецептів (ElevenLabs): один раз згенерований mp3 на текст і голос, base64.
 CREATE TABLE IF NOT EXISTS tts_cache (h TEXT PRIMARY KEY, audio TEXT NOT NULL, chars INTEGER NOT NULL, ts TEXT NOT NULL);
+-- Що вже надіслали push-сповіщенням (щоб не повторюватись); назва — з часів бота Telegram.
 CREATE TABLE IF NOT EXISTS tg_sent (
   user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   key TEXT NOT NULL,

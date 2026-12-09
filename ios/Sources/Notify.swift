@@ -9,9 +9,6 @@ struct WatchWord: Decodable, Hashable, Identifiable {
 struct NotifyInfo: Decodable {
     let guest: Bool
     let csrf: String?
-    let tgOn: Bool?
-    let linked: Bool?
-    let startUrl: String?
     var tgDeals: Bool?
     var tgWeekly: Bool?
     var tgExpiry: Bool?
@@ -20,7 +17,7 @@ struct NotifyInfo: Decodable {
     var watch: [WatchWord]?
 }
 
-/// Сповіщення: Telegram (акції, меню тижня, термін придатності) і слова для стеження за акціями.
+/// Сповіщення: що надсилати (акції, меню тижня, термін придатності) і слова для стеження за акціями. Бот Telegram прибрано 9.12.
 /// Зберігається одразу — POST /notify з усіма полями, як форма на сайті. Push на телефон — з наступною версією (APNs).
 @Observable
 @MainActor
@@ -42,13 +39,6 @@ final class NotifyModel {
         }
     }
 
-    func unlink() {
-        guard let csrf = info?.csrf else { return }
-        Task {
-            await API.post("/notify", ["csrf": csrf, "action": "unlink"])
-            await load()
-        }
-    }
 }
 
 struct NotifyView: View {
@@ -58,24 +48,10 @@ struct NotifyView: View {
     var body: some View {
         Form {
             if let i = model.info {
-                if i.tgOn == true {
-                    Section {
-                        if i.linked == true {
-                            Label("Telegram підключено", systemImage: "checkmark.circle.fill")
-                            Button("Відключити Telegram", role: .destructive) { model.unlink() }
-                        } else if let s = i.startUrl, let u = URL(string: s) {
-                            Link(destination: u) { Label("Підключити Telegram", systemImage: "paperplane") }
-                        }
-                    } header: { Text("Telegram") } footer: {
-                        Text("Бот надсилатиме акції на ваші продукти й меню тижня. Підключили — поверніться сюди й потягніть донизу, щоб оновити.")
-                    }
-                    if i.linked == true {
-                        Section("Що надсилати") {
-                            Toggle("Акції на мої продукти", isOn: bind(\.tgDeals))
-                            Toggle("Меню на тиждень", isOn: bind(\.tgWeekly))
-                            if i.expiryOn == true { Toggle("Що скоро зіпсується", isOn: bind(\.tgExpiry)) }
-                        }
-                    }
+                Section("Що надсилати") {
+                    Toggle("Акції на мої продукти", isOn: bind(\.tgDeals))
+                    Toggle("Меню на тиждень", isOn: bind(\.tgWeekly))
+                    if i.expiryOn == true { Toggle("Що скоро зіпсується", isOn: bind(\.tgExpiry)) }
                 }
                 Section {
                     ForEach(i.watch ?? []) { w in

@@ -11,7 +11,7 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 from fastapi.testclient import TestClient
 
-from productcart.web import telegram as tgm
+from productcart.web import alerts
 from productcart.web import webpush as wp
 from productcart.web.app import create_app
 from test_web import FakeGateway, register

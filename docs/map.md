@@ -49,7 +49,7 @@
 - `taste_text.py` — фраза про смаки → ключі (Claude у межах довідника, запасний розбір кодом).
 - `unsplash.py` — фото страв (`QUERIES`, `FIX` застосовується останнім, `pick()`).
 - `db.py` — таблиці (SQLite локально, Neon на Vercel). `analytics.py`, `posthog.py`, `logs.py` — події й логи (без особистих даних).
-- `webpush.py`, `telegram.py` — сповіщення. `recipe_import.py` — імпорт свого рецепта за посиланням. `security.py` — паролі, csrf.
+- `webpush.py` — push-сповіщення, `alerts.py` — що в них надсилати (акції, день меню). `recipe_import.py` — імпорт свого рецепта за посиланням. `security.py` — паролі, csrf.
 
 ## Тести й перевірки
 - `tests/test_web.py` — сторінки й сценарії; `test_menu.py` — підбір; `test_silpo_cart.py`, `test_silpo_rate.py` — кошик «Сільпо»; решта — за назвою.
