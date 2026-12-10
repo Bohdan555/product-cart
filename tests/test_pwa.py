@@ -109,7 +109,7 @@ def test_subscribe_notify_and_cleanup(tmp_path, monkeypatch):
         state = parse_qs(urlparse(r.headers["location"]).query)["state"][0]
         c.get("/auth/silpo/callback", params={"code": "good-code", "state": state})
         c.post("/silpo/store", data={"csrf": token, "store_id": "b1", "store_title": "Франка"})
-        monkeypatch.setattr(tgm, "is_menu_day", lambda: True)
+        monkeypatch.setattr(alerts, "is_menu_day", lambda: True)
         push.sent.clear()
         monkeypatch.setenv("CRON_SECRET", "test-cron")
         st = c.get("/cron/notify", headers={"authorization": "Bearer test-cron"}).json()
