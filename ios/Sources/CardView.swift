@@ -37,6 +37,12 @@ struct CardView: View {
                     .frame(width: w * 1.68, height: h * 0.48)
                     .position(x: w / 2, y: h * 0.74)
                     .allowsHitTesting(false)
+                LinearGradient(stops: [     // і під кнопками — щоб не зливались із розмиттям
+                    .init(color: .black.opacity(0), location: max(0, 1 - 120 / h)),
+                    .init(color: .black.opacity(0.28), location: max(0, 1 - 70 / h)),
+                    .init(color: .black.opacity(0.32), location: 1),
+                ], startPoint: .top, endPoint: .bottom)
+                .allowsHitTesting(false)
                 Color.black.opacity(abs(lean) * 0.28).allowsHitTesting(false)
                 VStack(spacing: 6) {
                     Text(card.title)
