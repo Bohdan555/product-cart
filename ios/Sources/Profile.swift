@@ -129,7 +129,7 @@ struct ProfileView: View {
         .background(Theme.bg.ignoresSafeArea())
         .navigationTitle("Профіль")
         .task { if model.me == nil { await model.load() } }
-        .sheet(isPresented: Binding(get: { sheet != nil }, set: { if !$0 { sheet = nil } })) {
+        .sheet(isPresented: Binding(get: { sheet != nil }, set: { if !$0 { sheet = nil } }), onDismiss: { hideKeyboard() }) {
             if let me = model.me { sheetView(me) }
         }
     }

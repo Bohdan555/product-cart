@@ -89,6 +89,11 @@ struct BodyView: View {
             Button("Видалити", role: .destructive) { send(["op": "delete"]) }
         }
         .onAppear { if info == nil { apply(initial) } }
+        // цифрова клавіатура без «Готово»: кнопка над нею, гортання ховає; шторку закрили з відкритою клавіатурою —
+        // ховаємо її, інакше нижнє меню застосунку лишається піднятим на висоту клавіатури
+        .scrollDismissesKeyboard(.interactively)
+        .toolbar { ToolbarItemGroup(placement: .keyboard) { Spacer(); Button("Готово") { hideKeyboard() } } }
+        .onDisappear { hideKeyboard() }
     }
 
     private func normCard(_ n: Nutrition) -> some View {
@@ -151,4 +156,9 @@ struct BodyView: View {
             busy = false
         }
     }
+}
+
+/// Сховати клавіатуру (будь-яке поле в застосунку).
+@MainActor func hideKeyboard() {
+    UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
 }
