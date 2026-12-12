@@ -133,9 +133,12 @@ struct RecipeView: View {
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 8)
                 meta(r)
-                if let rt = r.rating {
-                    Button { rating = true } label: { ratingLine(rt) }
-                        .buttonStyle(.plain)
+                HStack(spacing: 8) {     // порції й оцінка — дві капсули поруч, кнопки по 44 pt
+                    portionsStepper(r)
+                    if let rt = r.rating {
+                        Button { rating = true } label: { ratingLine(rt) }
+                            .buttonStyle(.plain)
+                    }
                 }
                 Remote(url: r.photo, emoji: r.emoji)
                     .frame(width: 180, height: 240)
@@ -164,34 +167,46 @@ struct RecipeView: View {
         HStack(spacing: 8) {
             Text("\(r.minutes) хв")
             if let k = r.kcal { Text("·"); Text("\(k) ккал") }
-            Text("·")
-            HStack(spacing: 4) {
-                Button { model.changePeople(-1) } label: { Image(systemName: "minus") }
-                    .disabled((model.people ?? 1) <= 1)
-                Text(portions(model.people ?? r.people)).monospacedDigit()
-                Button { model.changePeople(1) } label: { Image(systemName: "plus") }
-                    .disabled((model.people ?? 12) >= 12)
-            }
-            .buttonStyle(.borderless)
         }
         .font(.subheadline)
         .foregroundStyle(.secondary)
     }
 
+    private func portionsStepper(_ r: RecipeDetail) -> some View {
+        let n = model.people ?? r.people
+        return HStack(spacing: 0) {
+            Button { model.changePeople(-1) } label: {
+                Image(systemName: "minus").frame(width: 44, height: 44).contentShape(Rectangle())
+            }
+            .disabled(n <= 1)
+            .accessibilityLabel("Менше порцій")
+            Text(portions(n)).monospacedDigit().frame(minWidth: 72)
+            Button { model.changePeople(1) } label: {
+                Image(systemName: "plus").frame(width: 44, height: 44).contentShape(Rectangle())
+            }
+            .disabled(n >= 12)
+            .accessibilityLabel("Більше порцій")
+        }
+        .buttonStyle(.plain)
+        .font(.subheadline.weight(.medium))
+        .sensoryFeedback(.selection, trigger: n)
+        .background(Capsule().fill(Color(.secondarySystemGroupedBackground)))
+    }
+
     private func ratingLine(_ rt: RecipeRating) -> some View {
         HStack(spacing: 6) {
-            Image(systemName: rt.count > 0 ? "star.fill" : "star").foregroundStyle(.orange)
+            Image(systemName: rt.count > 0 ? "star.fill" : "star").foregroundStyle(rt.count > 0 ? .orange : .secondary)
             if rt.count > 0 {
                 Text(String(format: "%.1f", rt.avg).replacingOccurrences(of: ".", with: ",")).bold()
                 Text("· \(rt.count) \(plural(rt.count, "оцінка", "оцінки", "оцінок"))").foregroundStyle(.secondary)
+                if rt.mine > 0 { Text("Ваша \(rt.mine)★").foregroundStyle(.secondary) }
             } else {
-                Text("Ще без оцінок").foregroundStyle(.secondary)
+                Text(rt.mine > 0 ? "Ваша \(rt.mine)★" : "Оцінити").fontWeight(.semibold)
             }
-            Text(rt.mine > 0 ? "Ваша \(rt.mine)★" : "Оцінити").bold()
         }
         .font(.subheadline)
-        .padding(.horizontal, 14).padding(.vertical, 8)
-        .background(Capsule().fill(Color.primary.opacity(0.06)))
+        .padding(.horizontal, 16).frame(height: 44)
+        .background(Capsule().fill(Color(.secondarySystemGroupedBackground)))
     }
 
     private func ingredients(_ r: RecipeDetail) -> some View {

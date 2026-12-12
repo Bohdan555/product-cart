@@ -19,7 +19,7 @@
 {% endif %}
 {% endset %}
 <div class="rp">
-{{ rp.head(d.recipe, n, plus, photos, likes) }}
+{{ rp.head(d.recipe, n, plus, photos, likes, minus) }}
 {% if d.recipe.steps %}{{ rp.tabs() }}{% endif %}
 <section class="rc-pane" id="rcP">
   <ul class="rp-ings" id="prod">

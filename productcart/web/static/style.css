@@ -3100,3 +3100,15 @@ html.ts-big .hx-line{width:150px;height:105px}
 .cm-body>:first-child{margin-top:auto}.cm-body>:last-child{margin-bottom:auto}
 /* Свайп плавніший: верхня й наступна картки — завжди на окремому шарі (без «затинки» на першому кадрі тягання) */
 #swDeck .sw-card:not([hidden]){will-change:transform}
+/* Рецепт: порції «− 2 порції +» і оцінка — дві капсули поруч (12.12); кнопки по 44 px, не перекривають одна одну */
+.rp-row{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:8px;margin:10px 0 12px}
+.rp-ppl{display:inline-flex;align-items:center;height:44px;border-radius:999px;background:var(--card);color:var(--ink)}
+.rp-pm{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;color:var(--ink)}
+.rp-pm.off{color:var(--line)}
+.rp-pm .ico{width:18px;height:18px;stroke-width:2;--ic:transparent}
+.rp-pn{font:500 calc(15px*var(--ts,1))/1 var(--body);min-width:72px;text-align:center;font-variant-numeric:tabular-nums}
+.rp-row .rp-score{margin:0;height:44px;padding:0 16px;font-size:calc(15px*var(--ts,1))}
+.rp-row .rp-score b{font-weight:600}
+.rp-row .rp-score em{border-left:0;padding-left:0;margin-left:2px;color:var(--muted);font-weight:500}
+:where(.rp-pm):active{transform:scale(.92);transition:transform .1s ease-out}
+@media (prefers-reduced-motion:reduce){:where(.rp-pm):active{transform:none}}

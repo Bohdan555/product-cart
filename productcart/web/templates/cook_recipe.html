@@ -6,7 +6,7 @@
 {% set r = it.recipe %}{% set d = it.dish %}
 {% import "_rp.html" as rp with context %}
 <div class="rp">
-{{ rp.head(r, d.people, ('/cook/' ~ r.id ~ '?n=' ~ (d.people + 1)) if d.people < 12 else '', photos, likes) }}
+{{ rp.head(r, d.people, ('/cook/' ~ r.id ~ '?n=' ~ (d.people + 1)) if d.people < 12 else '', photos, likes, ('/cook/' ~ r.id ~ '?n=' ~ (d.people - 1)) if d.people > 1 else '') }}
 {% if r.steps %}{{ rp.tabs() }}{% endif %}
 <section class="rc-pane" id="rcP">
   <ul class="rp-ings">

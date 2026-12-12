@@ -3154,7 +3154,8 @@ def create_app(db_path: str | None = None, app_secret: str | None = None, base_u
                   for k in opts[0].dish.recipe.ingredients if k in menu.ASSUMED}
         meal_q = request.query_params.get("meal") if request.query_params.get("meal") in MEALS else None
         plus = (f"/today/dish/{rid}?" + today_qs(have, t, n + 1, need) + (f"&meal={meal_q}" if meal_q else "")) if n < 12 else ""
-        return render(request, "today_dish.html", u, o=opts[0], p=p, qs=today_qs(have, t, n), is_demo=is_demo, plus=plus, likes=set(p.dish_likes),
+        minus = (f"/today/dish/{rid}?" + today_qs(have, t, n - 1, need) + (f"&meal={meal_q}" if meal_q else "")) if n > 1 else ""
+        return render(request, "today_dish.html", u, o=opts[0], p=p, qs=today_qs(have, t, n), is_demo=is_demo, plus=plus, minus=minus, likes=set(p.dish_likes),
                       link=link, photos=menu_photos(), ingredients=menu.INGREDIENTS, fmt_qty=menu.fmt_qty,
                       t=t, n=n, have=have, need=need, toggle=toggle,
                       meal=request.query_params.get("meal") if request.query_params.get("meal") in MEALS else None)

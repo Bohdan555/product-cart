@@ -338,8 +338,8 @@ function favSync(id, on, btn) {
       if (d.error) throw new Error(d.error);
       var sc = document.querySelector('.rp-score');
       if (sc) sc.innerHTML = d.n ? '<span class="rp-st" aria-hidden="true">★</span><b>' + String(d.avg.toFixed(1)).replace('.', ',') + '</b><span>· ' + d.n + ' ' +
-        (d.n % 10 === 1 && d.n % 100 !== 11 ? 'оцінка' : d.n % 10 >= 2 && d.n % 10 <= 4 && (d.n % 100 < 12 || d.n % 100 > 14) ? 'оцінки' : 'оцінок') + '</span><em>' + (d.stars ? 'Ваша ' + d.stars + '★' : 'Оцінити') + '</em>'
-        : '<span class="rp-st o" aria-hidden="true">☆</span><span>Ще без оцінок</span><em>Оцінити</em>';
+        (d.n % 10 === 1 && d.n % 100 !== 11 ? 'оцінка' : d.n % 10 >= 2 && d.n % 10 <= 4 && (d.n % 100 < 12 || d.n % 100 > 14) ? 'оцінки' : 'оцінок') + '</span>' + (d.stars ? '<em>Ваша ' + d.stars + '★</em>' : '')
+        : '<span class="rp-st o" aria-hidden="true">☆</span><b>Оцінити</b>';
       setTimeout(function () { if (window.sheet) sheet.close(); }, 650);
       if (!window.toast) return;
       if (d.hidden) toast('Більше не пропонуватимемо цю страву', { label: 'Повернути', fn: function () { paint(rs, prev); save(rs, prev); } });

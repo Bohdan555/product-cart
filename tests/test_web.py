@@ -1465,7 +1465,8 @@ def test_recipe_stars_rating(client):
     """Зірки після готування: шторка «Як вийшло?» на рецепті, середня й кількість; 1–2★ — страву не пропонуємо, 3+ — знову так."""
     q = {"have": "eggs,cheese,pepper,onion", "t": "30", "n": "2"}
     page = client.get("/today/dish/omelette", params=q).text
-    assert 'id="shRate"' in page and 'class="rs"' in page and "Ще без оцінок" in page and 'rvote' not in page
+    assert 'id="shRate"' in page and 'class="rs"' in page and "<b>Оцінити</b>" in page and "Ще без оцінок" not in page and 'rvote' not in page
+    assert 'aria-label="Менше порцій"' in page and 'aria-label="Більше порцій"' in page and "n=1" in page and "n=3" in page   # «− 2 порції +»
     d = client.post("/recipe/rate", data={"id": "omelette", "stars": "5"}).json()
     assert d["stars"] == 5 and d["avg"] == 5.0 and d["n"] == 1 and not d["hidden"]
     page = client.get("/today/dish/omelette", params=q).text

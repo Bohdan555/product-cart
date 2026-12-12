@@ -2,19 +2,25 @@
    рядок «30 хв · 560 ккал · 2 порції +», фото-«пігулка», перемикач «Продукти / Рецепт», список «назва — кількість»,
    кроки з великими номерами 01…, велика кнопка «Готувати», «Оцінка» з кошиками-персонажами. #}
 
-{% macro head(r, people, plus_href, photos, likes) %}{% set kc = kcal(r) %}
+{% macro head(r, people, plus_href, photos, likes, minus_href='') %}{% set kc = kcal(r) %}
 {% if r.id in recipe_ids %}{# свої рецепти бачить лише автор — ними не ділимось #}<button type="button" class="rp-share" data-id="{{ r.id }}" data-title="{{ r.title }}" data-text="{{ r.title }} — {{ r.minutes }} хв. Рецепт з «Кошика»"
   data-url="{{ base_url }}/cook/{{ r.id }}?s=share" aria-label="Поділитися рецептом">{{ ic("share") }}</button>{% endif %}
 <button type="button" class="rx-bm rp-bm{% if r.id in likes %} on{% endif %}" data-id="{{ r.id }}" aria-pressed="{{ 'true' if r.id in likes else 'false' }}"
   aria-label="{{ 'Прибрати з улюблених' if r.id in likes else 'Зберегти в улюблені' }}">{{ ic("bookmark") }}</button>
 <h1 class="rp-h">{{ r.title }}</h1>
-<p class="rp-meta"><span>{{ r.minutes }} хв</span>{% if kc %}<i aria-hidden="true">·</i><span>{{ kc }} ккал</span>{% endif %}<i aria-hidden="true">·</i><span>{{ people }} {{ plural(people, 'порція', 'порції', 'порцій') }}</span>{% if plus_href %}<a class="rp-plus" href="{{ plus_href }}" data-turbo-action="replace" aria-label="Більше порцій">{{ ic("plus") }}</a>{% endif %}</p>
+<p class="rp-meta"><span>{{ r.minutes }} хв</span>{% if kc %}<i aria-hidden="true">·</i><span>{{ kc }} ккал</span>{% endif %}</p>
+<div class="rp-row">{# порції й оцінка — дві капсули поруч, кнопки по 44 px #}
+<div class="rp-ppl" role="group" aria-label="Порції">
+  {%- if minus_href %}<a class="rp-pm" href="{{ minus_href }}" data-turbo-action="replace" aria-label="Менше порцій">{{ ic("minus") }}</a>{% else %}<span class="rp-pm off" aria-hidden="true">{{ ic("minus") }}</span>{% endif -%}
+  <span class="rp-pn">{{ people }} {{ plural(people, 'порція', 'порції', 'порцій') }}</span>
+  {%- if plus_href %}<a class="rp-pm" href="{{ plus_href }}" data-turbo-action="replace" aria-label="Більше порцій">{{ ic("plus") }}</a>{% else %}<span class="rp-pm off" aria-hidden="true">{{ ic("plus") }}</span>{% endif -%}
+</div>
 {% if r.id in recipe_ids %}{% set sc = rating_of(r.id) %}{% set mine = my_rating(request, user, r.id) %}
 <button type="button" class="rp-score" data-pf-sheet="shRate" aria-haspopup="dialog" data-avg="{{ sc[0] }}" data-n="{{ sc[1] }}">
-  {%- if sc[1] %}<span class="rp-st" aria-hidden="true">★</span><b>{{ ('%.1f'|format(sc[0])).replace('.', ',') }}</b><span>· {{ sc[1] }} {{ plural(sc[1], 'оцінка', 'оцінки', 'оцінок') }}</span>
-  {%- else %}<span class="rp-st o" aria-hidden="true">☆</span><span>Ще без оцінок</span>{% endif %}
-  <em>{{ ('Ваша ' ~ mine ~ '★') if mine else 'Оцінити' }}</em></button>
+  {%- if sc[1] %}<span class="rp-st" aria-hidden="true">★</span><b>{{ ('%.1f'|format(sc[0])).replace('.', ',') }}</b><span>· {{ sc[1] }} {{ plural(sc[1], 'оцінка', 'оцінки', 'оцінок') }}</span>{% if mine %}<em>Ваша {{ mine }}★</em>{% endif %}
+  {%- else %}<span class="rp-st o" aria-hidden="true">☆</span><b>{{ ('Ваша ' ~ mine ~ '★') if mine else 'Оцінити' }}</b>{% endif %}</button>
 {% endif %}
+</div>
 <div class="rp-ph">{% if r.id in photos %}<img src="{{ photos[r.id]|ph(540, 720) }}" srcset="{{ photos[r.id]|phset([(360, 480), (540, 720)]) }}" sizes="180px" alt="" fetchpriority="high" decoding="async">{% else %}<span class="e" aria-hidden="true">{{ r.emoji }}</span>{% endif %}</div>
 {% endmacro %}
 
