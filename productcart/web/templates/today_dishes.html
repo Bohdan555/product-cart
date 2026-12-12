@@ -40,7 +40,11 @@
   function layout() {
     var cs = cards();
     cs.forEach(function (c, i) { c.classList.remove('out-r', 'out-l', 'out-u', 'drag'); c.style.removeProperty('--sx'); c.hidden = i > 1; c.classList.toggle('next', i === 1); c.style.transform = ''; c.setAttribute('aria-hidden', i ? 'true' : 'false'); });
-    if (cs[1]) { var im = cs[1].querySelector('img'); if (im) im.removeAttribute('loading'); }
+    // фото наступних трьох карток вантажимо заздалегідь (і розмиту смугу, і сяйво) — щоб картка не з'являлась без фото й не «стрибала»
+    cs.slice(1, 4).forEach(function (c) {
+      [].forEach.call(c.querySelectorAll('img[loading]'), function (im) { im.removeAttribute('loading'); });
+      var b = c.querySelector('.td-blur'); if (b && b.dataset.glow && !b._pre) { b._pre = new Image(); b._pre.src = b.dataset.glow; }
+    });
     document.getElementById('swEnd').hidden = cs.length > 0;
     glow(cs[0]);
   }
@@ -72,7 +76,7 @@
     snooze(c.dataset.dish);
     gone.push({ c: c, sim: hideSimilar(c.dataset.dish) });
     layout();                                  // наступна картка — одразу зверху, можна гортати не чекаючи
-    setTimeout(function () { if (c.classList.contains('gone')) c.remove(); }, reduce ? 0 : 260);
+    setTimeout(function () { if (c.classList.contains('gone')) c.remove(); }, reduce ? 0 : 420);   // відліт триває до 330 мс — не обриваємо на льоту
   }
   function undo() {              // «↺ Назад»: остання «не моя» страва (і схожі на неї) — знову в колоді
     var g = gone.pop(); if (!g) return;

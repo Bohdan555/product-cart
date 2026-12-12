@@ -3098,3 +3098,5 @@ html.ts-big .hx-line{width:150px;height:105px}
 .cm-chip.done{background:var(--sticker);color:var(--sticker-ink)}
 .cm-body{justify-content:flex-start}            /* великий шрифт: довгий крок прокручується, а не обрізається згори */
 .cm-body>:first-child{margin-top:auto}.cm-body>:last-child{margin-bottom:auto}
+/* Свайп плавніший: верхня й наступна картки — завжди на окремому шарі (без «затинки» на першому кадрі тягання) */
+#swDeck .sw-card:not([hidden]){will-change:transform}
