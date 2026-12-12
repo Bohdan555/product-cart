@@ -31,13 +31,12 @@ struct CardView: View {
                             ], startPoint: .top, endPoint: .bottom)
                         )
                 }
-                LinearGradient(stops: [
-                    .init(color: .black.opacity(0), location: 0.4),
-                    .init(color: .black.opacity(0.42), location: 0.62),
-                    .init(color: .black.opacity(0.55), location: 0.8),
-                    .init(color: .black.opacity(0.35), location: 1),
-                ], startPoint: .top, endPoint: .bottom)
-                .allowsHitTesting(false)
+                // лише м'яка пляма під назвою й ціною (обрав власник 12.12, варіант Б): фото не сіріє
+                EllipticalGradient(colors: [.black.opacity(0.32), .black.opacity(0)], center: .center,
+                                   startRadiusFraction: 0, endRadiusFraction: 0.5)
+                    .frame(width: w * 1.68, height: h * 0.48)
+                    .position(x: w / 2, y: h * 0.74)
+                    .allowsHitTesting(false)
                 Color.black.opacity(abs(lean) * 0.28).allowsHitTesting(false)
                 VStack(spacing: 6) {
                     Text(card.title)
@@ -49,10 +48,11 @@ struct CardView: View {
                         Text(card.hint.map { "\(card.minutes) хв · \($0)" } ?? "\(card.minutes) хв")
                     }
                     .font(.system(size: 14))
-                    .opacity(0.78)
+                    .opacity(0.92)
                 }
                 .foregroundStyle(Theme.onPhoto)
-                .shadow(color: .black.opacity(0.45), radius: 7, y: 1)
+                .shadow(color: .black.opacity(0.55), radius: 2, y: 1)
+                .shadow(color: .black.opacity(0.55), radius: 9, y: 2)
                 .padding(.horizontal, 28)
                 .padding(.bottom, 96)
                 decisionWord(h: h)
